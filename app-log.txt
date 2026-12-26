@@ -1,0 +1,2 @@
+--------- beginning of main
+12-26 20:05:42.090 I/Dropframe( 2619): speakers ready in 4103 ms
