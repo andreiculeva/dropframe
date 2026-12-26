@@ -10,6 +10,7 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import io.github.andreiculeva.dropframe.engine.Analysis
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Look
@@ -124,6 +125,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 drain(video, info, sink, false)
                 audio.upTo(t + 0.5)
                 if (i % 5 == 0) progress(i / total.toFloat())
+                if (i % 60 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
             }
             video.signalEndOfInputStream()
             drain(video, info, sink, true)

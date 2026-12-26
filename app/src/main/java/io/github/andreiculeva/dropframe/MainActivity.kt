@@ -112,6 +112,8 @@ class MainActivity : Activity() {
     private var sizeLabel: TextView? = null
     private var countLabel: TextView? = null
     private var homeBox: LinearLayout? = null
+    private var stageSlot: View? = null
+    private var panelHeight = 0
     private val pictures = HashMap<Scene, Bitmap>()
     private var picturesFor: Palette? = null
     private val sceneCards = HashMap<Scene, SceneCard>()
@@ -142,6 +144,7 @@ class MainActivity : Activity() {
         }
         root.setOnApplyWindowInsetsListener { _, w -> takeInsets(w); w }
         setContentView(root)
+        root.viewTreeObserver.addOnGlobalLayoutListener { alignStage() }
 
         Session.onState = { build() }
         Session.onLook = { look() }
@@ -169,8 +172,29 @@ class MainActivity : Activity() {
         exportUi?.box?.setPadding(dp(20), dp(22), dp(20), dp(20) + insetBottom)
     }
 
+    /** The picture lives behind the interface. This keeps it lined up with the gap left for it. */
+    private fun alignStage() {
+        val v = stageSlot ?: return
+        if (v.width == 0 || !v.isAttachedToWindow) return
+        val at = IntArray(2)
+        val base = IntArray(2)
+        v.getLocationInWindow(at)
+        root.getLocationInWindow(base)
+        val x = at[0] - base[0]
+        val y = at[1] - base[1]
+        val p = stage.layoutParams as FrameLayout.LayoutParams
+        if (p.width != v.width || p.height != v.height || p.leftMargin != x || p.topMargin != y)
+            stage.layoutParams = FrameLayout.LayoutParams(v.width, v.height).apply { leftMargin = x; topMargin = y }
+    }
+
     /** On the start screen the dark fade runs behind the navigation bar; everywhere else nothing does. */
     private fun applyInsets() {
+        // While typing, keep just the text field so that the picture stays in view
+        val p = panel
+        if (p != null && panelHeight > 0) {
+            val h = if (keyboard > 0) dp(108) else panelHeight
+            if (p.layoutParams.height != h) { p.layoutParams.height = h; p.requestLayout() }
+        }
         val home = homeBox
         if (home != null) {
             ui.setPadding(insetLeft, 0, insetRight, 0)
@@ -316,6 +340,8 @@ class MainActivity : Activity() {
         wave = null; playButton = null; timeLabel = null; panel = null; tabRow = null; exportButton = null; sizeLabel = null
         sceneCards.clear()
         homeBox = null
+        stageSlot = null
+        panelHeight = 0
         ui.removeAllViews()
         when (val s = Session.state) {
             is Session.State.Ready -> editor(s.track)
@@ -412,16 +438,7 @@ class MainActivity : Activity() {
             contentDescription = getString(R.string.preview)
             setOnClickListener { if (player?.playing == true) pause() else play() }
         }
-        slot.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            // The picture lives behind the interface; keep it lined up with the gap left for it
-            val at = IntArray(2); val base = IntArray(2)
-            v.getLocationInWindow(at); root.getLocationInWindow(base)
-            val p = stage.layoutParams as FrameLayout.LayoutParams
-            val x = at[0] - base[0]; val y = at[1] - base[1]
-            if (p.width != v.width || p.height != v.height || p.leftMargin != x || p.topMargin != y) {
-                handler.post { stage.layoutParams = FrameLayout.LayoutParams(v.width, v.height).apply { leftMargin = x; topMargin = y } }
-            }
-        }
+        stageSlot = slot
 
         val a = t.analysis
         val drops = a.sections.count { it.type == SectionType.DROP }
@@ -483,13 +500,13 @@ class MainActivity : Activity() {
                 addView(column { addView(tabs, lp(MATCH, WRAP)); addView(p, lp(MATCH, 0, 1f)) }, lp(dp(if (resources.configuration.screenWidthDp > 900) 400 else 340), MATCH))
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         } else {
-            val tall = resources.configuration.screenHeightDp
+            panelHeight = dp((resources.configuration.screenHeightDp * 0.36f).toInt().coerceIn(210, 340))
             ui.addView(column {
                 addView(top.apply { setBackgroundColor(Kit.BG) }, lp(MATCH, WRAP))
                 addView(slot, lp(MATCH, 0, 1f))
                 addView(transport, lp(MATCH, WRAP))
                 addView(tabs, lp(MATCH, WRAP))
-                addView(p, lp(MATCH, dp((tall * 0.36f).toInt().coerceIn(210, 340))))
+                addView(p, lp(MATCH, panelHeight))
             }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         paintPlay()

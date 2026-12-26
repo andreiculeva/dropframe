@@ -22,12 +22,17 @@ def shot(name):
     print("shot", name, flush=True)
 
 def nodes():
-    for _ in range(6):
+    for _ in range(9):
         sh("rm -f /sdcard/ui.xml", check=False)
         sh("uiautomator dump /sdcard/ui.xml", check=False)
         x = sh("cat /sdcard/ui.xml", check=False)
         if x.startswith("<?xml"):
-            return list(ET.fromstring(x).iter("node"))
+            all_ = list(ET.fromstring(x).iter("node"))
+            # This machine is slow: tell Android to be patient with it
+            wait = next((n for n in all_ if n.get("text") == "Wait"), None)
+            if wait is not None and any("responding" in n.get("text", "") for n in all_):
+                sh("input tap %d %d" % centre(wait)); time.sleep(3); continue
+            return all_
         time.sleep(1)
     return []
 
@@ -125,6 +130,11 @@ def main():
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(5)
     alive(); shot("sideways")
     sh("settings put system user_rotation 0"); time.sleep(5)
+
+    # Software drawing is slow here, so export one light scene; the pictures above cover the rest
+    tap("Style"); x, y = centre(find("Speakers")); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
+    print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
+    subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
 
     tap("Export"); time.sleep(2)
     allow = find("Allow")

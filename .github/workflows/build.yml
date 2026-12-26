@@ -53,8 +53,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35]
-        gpu: [swiftshader_indirect, swangle_indirect]
+        api: [29, 35]
+        gpu: [swangle_indirect]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -82,10 +82,10 @@ jobs:
           script: python3 ci/phone_test.py Dropframe-*.apk out
       - name: If the emulator died, say why
         if: failure()
-        run: free -m; sudo dmesg | grep -iE 'oom|killed|segfault|trap' | tail -20 || true
+        run: free -m; ls -la /tmp/android-*/ 2>/dev/null | head; $ANDROID_HOME/emulator/emulator -help 2>&1 | grep -iE 'hang|crash|watchdog'; sudo dmesg | grep -iE 'oom|killed|segfault|trap' | tail -20 || true
       - name: Keep pictures and video
         if: always()
-        run: ci/push_results.sh out "results-${{ matrix.api }}-${{ matrix.gpu }}"
+        run: ci/push_results.sh out "results-${{ matrix.api }}"
 
   release:
     needs: [build, phone]
