@@ -90,6 +90,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
             Scene.CORRIDOR -> floatArrayOf(0.62f, 0.7f, 0.2f, 0.4f)
             Scene.HELIX -> floatArrayOf(0.7f, 0.3f, 0.8f, 0.5f)
             Scene.PENDULUM -> floatArrayOf(0.8f, 0.5f, 0.5f, 0.5f)
+            Scene.SKULL -> floatArrayOf(0.3f, 0.2f, 0.05f, 0.5f)
             Scene.SCOPE -> floatArrayOf(0.5f, 0.3f, 0.5f, 0.5f)
             else -> floatArrayOf(0.3f, 0.45f, 0.42f, 0.5f)
         }
@@ -99,6 +100,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         travel = 24.3f
         kick = 0.45f; bass = 0.6f; mid = 0.55f; high = 0.4f; hat = 0.3f; energy = 0.8f
         glow = 0.4f
+        contrast = 0.75f
         time = 15f
         Tint.linear(p.bg, from.colors, 0)
         Tint.linear(p.main, from.colors, 3)

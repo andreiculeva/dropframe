@@ -119,6 +119,27 @@ class EngineTest {
         }
     }
 
+    @Test fun movesSwellAndFade() {
+        val a = analyse(track(126f))
+        val f = Frame()
+        for (seed in 1L..4L) {
+            val tl = Timeline(a, Look(seed = seed, chaos = 1f))
+            assertTrue(tl.hits.size > 90, "only ${tl.hits.size} hits")
+            // The two slots pass a hit from one to the other, so follow each move by what it does in total
+            var before = 0f
+            var t = 0f
+            while (t < a.duration) {
+                tl.fill(t, f)
+                val now = f.moveNow[0] + f.moveNow[1]
+                assertTrue(now.isFinite() && abs(now - before) < 0.75f, "a move jumped by ${now - before} at $t")
+                for (v in listOf(f.flip, f.ink, f.lights)) assertTrue(v in 0f..1f, "$v is out of range at $t")
+                before = now
+                t += 1f / 60f
+            }
+        }
+        assertTrue(Timeline(a, Look(chaos = 0f)).hits.isEmpty())
+    }
+
     @Test fun scenesStayFreshForAWhile() {
         val a = analyse(track(126f, bars = 120))
         for (seed in 1L..6L) {

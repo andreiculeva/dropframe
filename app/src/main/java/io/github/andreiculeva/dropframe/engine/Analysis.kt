@@ -48,12 +48,12 @@ class Analysis(
         for (i in out.indices) {
             val t = i * dt
             val pace = when (sectionAt(beatAt(t))?.type) {
-                SectionType.CALM -> 0.30f
-                SectionType.BUILD -> 0.7f
-                SectionType.DROP -> 1.25f
-                else -> 0.9f
+                SectionType.CALM -> 0.40f
+                SectionType.BUILD -> 1.0f
+                SectionType.DROP -> 1.8f
+                else -> 1.35f
             }
-            x += dt * bpm / 60f * pace * (0.55f + 1.1f * kickAt(t))
+            x += dt * bpm / 60f * pace * (0.40f + 1.8f * kickAt(t))
             out[i] = x
         }
         out

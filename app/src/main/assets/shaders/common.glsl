@@ -190,7 +190,7 @@ vec3 tone(vec3 c, vec2 frag) {
     float t = abs(fract(y) - 0.5) * 2.0;
     return mix(uBg, mix(uA, uC, l * 0.6), smoothstep(-0.12, 0.12, l * 1.05 - t));
   }
-  if (uTone == 5) return ramp(pow(l, 1.15)) * (0.7 + 0.7 * l);   // heat map
+  if (uTone == 5) { l = smoothstep(0.10, 1.0, l); return ramp(l) * (0.5 + 0.9 * l); }   // heat map
   if (uTone == 6) {                       // negative on a light ground
     vec3 paper = mix(uC, uA, 0.12) * 0.80;
     vec3 ink = mix(uBg, uA * 0.55, smoothstep(0.55, 0.95, l));

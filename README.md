@@ -12,6 +12,7 @@ Everything happens on the phone. The app has no internet permission.
 - **Draws the video.** Sixty scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats. Speakers, vinyl, lasers, doodles, a skull, jellyfish, highways, planets, fractals and more.
 - **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
 - **Avoids repeating itself.** A scene comes back only after most of the others, and mirrored, framed, reprinted or merged with another one.
+- **Performs on the beat.** Kicks and hats bend, split, fold and scatter the whole picture, colors jump to clashing pairs, and beams, lasers and lamps play in front.
 - **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.
 - **Lets you steer.** Scenes, presets, palettes or your own colors, effect sliders, text, shape, quality and length.
 
@@ -23,6 +24,7 @@ Everything happens on the phone. The app has no internet permission.
 | Timeline | `engine/Timeline.kt` | Decides which scene is on when, and how hard each effect hits |
 | Scenes | `assets/shaders/` | One GLSL file per scene, plus transitions, smear, glow and finish |
 | Graphics | `gl/VisualEngine.kt` | Runs the shaders for the preview, the thumbnails and the export |
+| Skull | `gl/Skull.kt` | A lit 3D model with a moving jaw, the only scene that is not pure shader |
 | Export | `media/VideoExporter.kt` | Encodes H.264 and AAC with the phone's own encoders |
 
 The preview and the export use the same code, so the file looks like what you saw.
@@ -39,4 +41,4 @@ The signing key is in a draft release that only people with write access can see
 
 ## Licenses
 
-Archivo font: SIL Open Font License. Icons: Lucide, ISC License. Both texts are in `app/src/main/assets/licenses`. The app uses no other libraries.
+Archivo font: SIL Open Font License. Icons: Lucide, ISC License. Skull model: [Babylon.js Assets](https://github.com/BabylonJS/Assets), CC BY 4.0. Bone surface: photograph by [J. Yamashita, AIST](https://github.com/yamashita-juli/Dry-skulls-CT-and-STL), CC BY 4.0. Texts and changes are in `app/src/main/assets/licenses`. The app uses no other libraries.

@@ -1,0 +1,11 @@
+Skull model
+"Skull" from Babylon.js Assets, https://github.com/BabylonJS/Assets
+Licensed under Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: turned to a right-handed space, scaled, shadows and tooth areas computed, repacked.
+
+Bone surface
+Made from a photograph in: Yamashita, J. (2019). CT images and STL data of human dry skull specimens.
+National Institute of Advanced Industrial Science and Technology (AIST), Japan.
+https://github.com/yamashita-juli/Dry-skulls-CT-and-STL
+Licensed under Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: a patch was cropped, evened out in brightness, given more contrast and made to tile.

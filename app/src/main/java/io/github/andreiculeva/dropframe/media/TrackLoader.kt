@@ -1,9 +1,11 @@
 package io.github.andreiculeva.dropframe.media
 
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import io.github.andreiculeva.dropframe.engine.Analysis
 import io.github.andreiculeva.dropframe.engine.Analyzer
 import java.io.File
@@ -27,6 +29,21 @@ class TrackLoader(private val context: Context, private val uri: Uri) {
         private set
 
     fun load(): Track {
+        // The phone's decoders live in a process of their own, which Android sometimes restarts
+        for (attempt in 1..2) {
+            try {
+                return read()
+            } catch (e: MediaCodec.CodecException) {
+                Log.w("Dropframe", "The decoder stopped at ${(progress * 100).toInt()} %, attempt $attempt", e)
+                wave.fill(0f)
+                progress = 0f
+                Thread.sleep(600)
+            }
+        }
+        return read()
+    }
+
+    private fun read(): Track {
         val dir = File(context.cacheDir, "pcm").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, "track-${System.nanoTime()}.pcm")

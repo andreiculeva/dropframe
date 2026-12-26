@@ -12,11 +12,11 @@ import kotlin.math.sin
  */
 enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float) {
     SPEAKERS("speakers", 0.15f, 1f, 1f, 0f, 0f),
-    DOODLES("doodles", 0.55f, 0.75f, 0f, 0.4f, 0.3f),
+    DOODLES("doodles", 0.3f, 0.35f, 0f, 0.4f, 0.3f),
     LASERS("lasers", 0.15f, 1f, 0.4f, 0.1f, 0.6f),
     AURORA("aurora", 1f, 0.15f, -0.1f, 0.7f, 0f),
     VINYL("vinyl", 0.6f, 0.7f, 0.6f, 0.2f, 0.2f),
-    SKULL("skull", 0.3f, 0.9f, 0.7f, 0.2f, -0.2f),
+    SKULL("skull", 0.4f, 1f, 0.7f, 0.2f, -0.2f),
     CRAWLER("crawler", 0.2f, 0.8f, 0.6f, -0.2f, 0.4f),
     JELLY("jelly", 1f, 0.2f, 0.2f, 0.4f, -0.4f),
     SWARM("swarm", 0.8f, 0.5f, -0.2f, 0.3f, 0.7f),
@@ -26,7 +26,7 @@ enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Floa
     SHATTER("shatter", 0.4f, 0.8f, 0.1f, 0.2f, 0.7f),
     CIRCUIT("circuit", 0.4f, 0.8f, 0f, 0f, 0.9f),
     HELIX("helix", 0.8f, 0.6f, 0.2f, 0.5f, 0.1f),
-    PLANET("planet", 1f, 0.3f, 0.3f, 0.5f, -0.4f),
+    PLANET("planet", 0.7f, 0.15f, 0.3f, 0.5f, -0.4f),
     WARP("warp", 0.1f, 1f, 0.4f, -0.2f, 0.7f),
     STAIRS("stairs", 0.7f, 0.6f, 0.3f, 0.2f, 0f),
     GEARS("gears", 0.3f, 0.8f, 0.6f, -0.2f, 0.4f),
@@ -36,11 +36,11 @@ enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Floa
     BLOBS("blobs", 0.8f, 0.6f, 0.8f, 0f, -0.4f),
     FRACTAL("fractal", 0.3f, 1f, 0.5f, 0.2f, 0.2f),
     JULIA("julia", 0.8f, 0.4f, 0f, 0.5f, 0.1f),
-    FLOWER("flower", 1f, 0.3f, -0.1f, 0.8f, 0f),
+    FLOWER("flower", 0.6f, 0.15f, -0.1f, 0.8f, 0f),
     HIGHWAY("highway", 0.4f, 0.9f, 0.7f, 0.2f, 0f),
-    RAIN("rain", 1f, 0.2f, -0.4f, 0.5f, 0.4f),
+    RAIN("rain", 0.6f, 0.1f, -0.4f, 0.5f, 0.4f),
     BOUNCE("bounce", 0.3f, 0.9f, 1f, 0f, 0f),
-    FACADE("facade", 0.8f, 0.5f, 0.2f, 0.4f, 0.1f),
+    FACADE("facade", 0.5f, 0.25f, 0.2f, 0.4f, 0.1f),
     ECLIPSE("eclipse", 1f, 0.4f, 0.5f, 0.4f, -0.3f),
     SCALES("scales", 0.7f, 0.5f, 0.3f, 0.1f, 0.3f),
     INKBLOT("inkblot", 0.8f, 0.5f, 0.3f, 0.4f, -0.2f),
@@ -48,19 +48,19 @@ enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Floa
     CONSOLE("console", 0.4f, 0.8f, 0.3f, 0.3f, 0.5f),
     CODE("code", 0.1f, 0.8f, 0f, -0.2f, 0.9f),
     TRAILS("trails", 0.6f, 0.8f, 0.2f, 0.2f, 0.5f),
-    SHROOMS("shrooms", 0.7f, 0.6f, 0.5f, 0.3f, -0.1f),
-    MOTH("moth", 0.9f, 0.4f, 0f, 0.6f, 0.2f),
+    SHROOMS("shrooms", 0.35f, 0.25f, 0.5f, 0.3f, -0.1f),
+    MOTH("moth", 0.6f, 0.2f, 0f, 0.6f, 0.2f),
     CUBES("cubes", 0.3f, 0.9f, 0.6f, 0f, 0.4f),
-    CASSETTE("cassette", 0.6f, 0.6f, 0.3f, 0.4f, 0.1f),
-    KEYS("keys", 0.6f, 0.6f, -0.2f, 1f, 0.2f),
-    PENDULUM("pendulum", 0.9f, 0.5f, 0.2f, 0.2f, 0.3f),
+    CASSETTE("cassette", 0.35f, 0.35f, 0.3f, 0.4f, 0.1f),
+    KEYS("keys", 0.3f, 0.3f, -0.2f, 1f, 0.2f),
+    PENDULUM("pendulum", 0.55f, 0.25f, 0.2f, 0.2f, 0.3f),
     CLOCK("clock", 0.6f, 0.6f, 0.2f, 0f, 0.7f),
     KNOT("knot", 0.7f, 0.7f, 0.5f, 0.3f, 0f),
     OCEAN("ocean", 1f, 0.2f, 0.3f, 0.4f, -0.3f),
     PIPES("pipes", 0.2f, 0.8f, 0.7f, 0f, 0.1f),
-    BALLOONS("balloons", 0.9f, 0.4f, 0.2f, 0.6f, -0.1f),
-    CONFETTI("confetti", 0.2f, 0.9f, 0.1f, 0.2f, 0.8f),
-    DOMINOES("dominoes", 0.4f, 0.7f, 0.4f, 0.1f, 0.4f),
+    BALLOONS("balloons", 0.35f, 0.12f, 0.2f, 0.6f, -0.1f),
+    CONFETTI("confetti", 0.1f, 0.45f, 0.1f, 0.2f, 0.8f),
+    DOMINOES("dominoes", 0.2f, 0.35f, 0.4f, 0.1f, 0.4f),
     SHAPES("shapes", 0.3f, 0.7f, 0.4f, 0f, 0.5f),
     BLOCKS("blocks", 0.12f, 1f, 0.8f, 0f, 0.2f),
     TUNNEL("tunnel", 0.25f, 0.9f, 0.5f, 0f, 0.5f),
@@ -89,7 +89,10 @@ enum class Tone(val odds: Float, val fine: Boolean) {
 }
 
 /** Ways to make one picture out of two scenes. The numbers match fuse.frag, which treats 0 as none. */
-enum class Fuse { NONE, THROUGH, GLASS, CUTOUT, EXPOSURE }
+enum class Fuse { NONE, THROUGH, GLASS, CUTOUT, EXPOSURE, STRIPS, TILES, RINGS;
+    /** The two scenes trade places on the beat. */
+    val busy get() = this >= STRIPS
+}
 
 /** Four sRGB colours, 0xRRGGBB: background, main, second and highlight. */
 data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, val light: Int) {
@@ -97,7 +100,17 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
         const val CUSTOM = "custom"
         /** Not a palette of its own: every phrase of the track gets a different one. */
         const val MIX = "mix"
-        val all = listOf(
+        /** Pairs that fight each other. "Mix" draws on these most. */
+        private val clashing = listOf(
+            Palette("clash", 0x020203, 0xFF0048, 0x00F0FF, 0xFFFFFF),
+            Palette("poison", 0x030104, 0x39FF14, 0xFF00C8, 0xFFFFFF),
+            Palette("overheat", 0x030202, 0xFF5200, 0x0A3CFF, 0xFFF1C4),
+            Palette("laser", 0x010103, 0x00FF5E, 0x7A00FF, 0xF2FFF6),
+            Palette("siren", 0x020204, 0xFF0A0A, 0x0A2BFF, 0xFFFFFF),
+            Palette("battery", 0x030302, 0xFFE800, 0x5B00FF, 0xFFFFFF),
+            Palette("candy", 0x040104, 0xFF1FD0, 0xC4FF00, 0xFFFFFF),
+        )
+        val all = clashing + listOf(
             Palette("redline", 0x050304, 0xFF1D0F, 0x4DA3C7, 0xF4F7F8),
             Palette("voltage", 0x030304, 0xFFE600, 0xFF2BE0, 0xFFFFFF),
             Palette("mono", 0x040404, 0xF2F2F0, 0x7C7F82, 0xFFFFFF),
@@ -111,11 +124,13 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
             Palette("copper", 0x070504, 0xD9793F, 0x2F8F8A, 0xFFE4CF),
         )
         val mix = all[0].copy(id = MIX)
+        /** What "mix" uses: everything except the quiet ones. */
+        val loud = all.filter { it.id !in setOf("mono", "glacier", "copper", "deepsea", "sodium") }
         fun byId(id: String) = if (id == MIX) mix else all.firstOrNull { it.id == id }
     }
 }
 
-enum class ColorMode { FIXED, SWAP, DROPS }
+enum class ColorMode { FIXED, SWAP, DROPS, BEAT }
 enum class CutRate(val factor: Float) { SLOW(2f), NORMAL(1f), FAST(0.5f) }
 /** How long scenes take to turn into each other, in beats before and after the beat they meet on. */
 enum class Blend(val beats: Float) { SHORT(1f), MEDIUM(2.25f), LONG(4.5f) }
@@ -125,16 +140,21 @@ enum class TextPlace { BACK, CORNER }
 data class Look(
     val scenes: Set<Scene> = Scene.entries.toSet(),
     val palette: Palette = Palette.mix,
-    val colorMode: ColorMode = ColorMode.SWAP,
+    val colorMode: ColorMode = ColorMode.BEAT,
     val cutRate: CutRate = CutRate.NORMAL,
     val blend: Blend = Blend.MEDIUM,
     /** How often scenes get mirrored, framed, reprinted or fused with one another. */
-    val variety: Float = 0.65f,
-    val glitch: Float = 0.5f,
+    val variety: Float = 0.8f,
+    /** How hard and how often the beat tears at the whole picture. */
+    val chaos: Float = 0.8f,
+    /** Beams, lasers and lamps in front of the scenes. */
+    val lights: Float = 0.7f,
+    val contrast: Float = 0.75f,
+    val glitch: Float = 0.65f,
     val smear: Float = 0.45f,
     val glow: Float = 0.5f,
-    val punch: Float = 0.5f,
-    val flash: Float = 0.35f,
+    val punch: Float = 0.75f,
+    val flash: Float = 0.5f,
     val grain: Float = 0.35f,
     val timecode: Boolean = false,
     val text: String = "",

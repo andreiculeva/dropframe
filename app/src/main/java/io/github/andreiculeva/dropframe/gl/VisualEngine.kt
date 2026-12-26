@@ -62,6 +62,8 @@ class VisualEngine(private val assets: AssetManager) {
     /** The set of buffers for one picture size. */
     private class Chain(val w: Int, val h: Int) {
         val scene = Target(w, h)
+        /** The picture with the beat's moves, colour flips and lights on it. */
+        val riff = Target(w, h)
         /** Only needed while one scene turns into another. */
         val next by lazy { Target(w, h) }
         val mixed by lazy { Target(w, h) }
@@ -75,7 +77,7 @@ class VisualEngine(private val assets: AssetManager) {
         val s1 = Target(maxOf(1, w / 16), maxOf(1, h / 16))
         val s2 = Target(s1.w, s1.h)
         var last = 0
-        fun free() { scene.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; q1.free(); q2.free(); s1.free(); s2.free() }
+        fun free() { scene.free(); riff.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; q1.free(); q2.free(); s1.free(); s2.free() }
     }
 
     private val programs = HashMap<String, Program>()
@@ -87,6 +89,7 @@ class VisualEngine(private val assets: AssetManager) {
     private var chain: Chain? = null
     private var small: Chain? = null
     private val code = IntArray(20)
+    private var skull: Skull? = null
 
     /** Call once per GL context. Safe to call again after the context was lost. */
     fun create() {
@@ -94,6 +97,7 @@ class VisualEngine(private val assets: AssetManager) {
         refused.clear()
         chain = null
         small = null
+        skull = null
         common = read("common.glsl")
         GL.glGenVertexArrays(1, vao, 0)
         GL.glBindVertexArray(vao[0])
@@ -125,6 +129,7 @@ class VisualEngine(private val assets: AssetManager) {
         scenes.forEach { sceneProgram(it) }
         program("transition")
         program("fuse")
+        program("riff")
     }
 
     /** Draws [f] at [w] x [h] into framebuffer [out] (0 is the window). */
@@ -170,6 +175,7 @@ class VisualEngine(private val assets: AssetManager) {
     fun release() {
         chain?.free(); chain = null
         small?.free(); small = null
+        skull?.free(); skull = null
         programs.values.forEach { GL.glDeleteProgram(it.id) }
         programs.clear()
         GL.glDeleteTextures(1, textTex, 0)
@@ -194,6 +200,31 @@ class VisualEngine(private val assets: AssetManager) {
                 GL.glUniform3fv(it.loc("uGlowCol"), 1, f.light, 0)
             }
         }
+        if (f.moveNow[0] > 0f || f.moveNow[1] > 0f || f.moveWas[0] > 0f || f.moveWas[1] > 0f || f.lights > 0f || f.flip > 0f || f.ink > 0f) {
+            val plain = picture
+            picture = c.riff
+            pass(program("riff"), picture.fbo[0], c.w, c.h) {
+                bind(it, "uImg", 0, plain.tex[0])
+                GL.glUniform2i(it.loc("uKind"), f.move[0], f.move[1])
+                it.set("uNow", f.moveNow[0], f.moveNow[1])
+                it.set("uWas", f.moveWas[0], f.moveWas[1])
+                GL.glUniform4fv(it.loc("uRnd"), 1, f.moveSeed, 0)
+                it.set("uBeat", f.beat)
+                it.set("uTime", f.time)
+                it.set("uTravel", f.travel)
+                it.set("uKick", f.kick)
+                it.set("uFlip", f.flip)
+                it.set("uFlipRnd", f.flipSeed[0], f.flipSeed[1])
+                it.set("uInk", f.ink)
+                GL.glUniform1i(it.loc("uRig"), f.rig)
+                it.set("uLights", f.lights)
+                it.set("uRigRnd", f.rigSeed[0], f.rigSeed[1])
+                GL.glUniform3fv(it.loc("uBg"), 1, f.colors, 0)
+                GL.glUniform3fv(it.loc("uA"), 1, f.colors, 3)
+                GL.glUniform3fv(it.loc("uB"), 1, f.colors, 6)
+                GL.glUniform3fv(it.loc("uC"), 1, f.colors, 9)
+            }
+        }
         val prev = c.history[c.last]
         c.last = c.last xor 1
         val cur = c.history[c.last]
@@ -213,6 +244,7 @@ class VisualEngine(private val assets: AssetManager) {
             bind(it, "uText", 3, textTex[0])
             it.set("uGlitch", f.glitch)
             it.set("uGlow", f.glow)
+            it.set("uContrast", f.contrast)
             it.set("uFlash", f.flash)
             it.set("uGrain", f.grain)
             it.set("uTime", f.time)
@@ -261,7 +293,12 @@ class VisualEngine(private val assets: AssetManager) {
     }
 
     private fun paintScene(f: Frame, l: Layer, scene: Scene, seed: FloatArray, out: Target) {
-        pass(sceneProgram(scene), out.fbo[0], out.w, out.h) {
+        val p = sceneProgram(scene)
+        // The skull is the one scene with a solid model behind it
+        val drawn = if (scene == Scene.SKULL && scene !in refused) (skull ?: Skull(assets, ::link).also { skull = it }).draw(f, l, seed, minOf(out.w, out.h)) else 0
+        GL.glBindVertexArray(vao[0])
+        pass(p, out.fbo[0], out.w, out.h) {
+            if (drawn != 0) bind(it, "uSkull", 0, drawn)
             it.set("uT", l.beats)
             it.set("uBeat", f.beat)
             it.set("uTravel", f.travel)
@@ -346,9 +383,12 @@ class VisualEngine(private val assets: AssetManager) {
 
     private fun program(name: String): Program = programs.getOrPut(name) {
         val isScene = Scene.byId(name) != null
-        val body = (if (isScene) common else "") + read("$name.frag")
-        val vs = compile(name, GL.GL_VERTEX_SHADER, VERTEX)
-        val fs = compile(name, GL.GL_FRAGMENT_SHADER, "$HEAD$body")
+        Program(link(name, VERTEX, "$HEAD${if (isScene) common else ""}${read("$name.frag")}"))
+    }
+
+    private fun link(name: String, vertex: String, fragment: String): Int {
+        val vs = compile(name, GL.GL_VERTEX_SHADER, vertex)
+        val fs = compile(name, GL.GL_FRAGMENT_SHADER, fragment)
         val id = GL.glCreateProgram()
         GL.glAttachShader(id, vs)
         GL.glAttachShader(id, fs)
@@ -358,7 +398,7 @@ class VisualEngine(private val assets: AssetManager) {
         check(ok[0] != 0) { "Could not link $name: ${GL.glGetProgramInfoLog(id)}" }
         GL.glDeleteShader(vs)
         GL.glDeleteShader(fs)
-        Program(id)
+        return id
     }
 
     private fun compile(name: String, type: Int, src: String): Int {
@@ -373,15 +413,15 @@ class VisualEngine(private val assets: AssetManager) {
 
     private fun read(file: String) = assets.open("shaders/$file").bufferedReader().use { it.readText() }
 
-    private companion object {
+    companion object {
         /** One of the simplest shaders in the app. */
-        val STAND_IN = Scene.DOTS
+        private val STAND_IN = Scene.DOTS
         const val HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
-        const val VERTEX = "#version 300 es\nvoid main() {\n" +
+        private const val VERTEX = "#version 300 es\nvoid main() {\n" +
             "  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);\n" +
             "  gl_Position = vec4(p, 0.0, 1.0);\n}\n"
 
-        fun smoothClamped() {
+        internal fun smoothClamped() {
             GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MIN_FILTER, GL.GL_LINEAR)
             GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
             GL.glTexParameteri(GL.GL_TEXTURE_2D, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)

@@ -378,7 +378,7 @@ class MainActivity : Activity() {
         Kit.setAccent(l.palette.main)
         val t = Session.track
         if (t != null) preview.show(t.analysis, l, TextArt.overlay(l, t.analysis.bpm))
-        else preview.show(demo, Look(palette = l.palette, scenes = l.scenes, glitch = 0.35f, flash = 0f, seed = demoStart), TextArt.overlay(Look(), 0f))
+        else preview.show(demo, Look(palette = l.palette, scenes = l.scenes, chaos = 0.55f, lights = 0.6f, glitch = 0.35f, flash = 0f, seed = demoStart), TextArt.overlay(Look(), 0f))
         exportButton?.let { it.background = rippled(rounded(Kit.accent, dpf(6f)), dpf(6f), 0x33000000); it.setTextColor(Kit.onAccent) }
         wave?.invalidate()
         paintTabs()
@@ -401,11 +401,12 @@ class MainActivity : Activity() {
     private fun nextPicture(p: Palette, i: Int) {
         if (!resumed) { picturesFor = null; return }   // onResume starts over
         val s = Scene.entries.getOrNull(i) ?: return
-        val colors = if (p.id == Palette.MIX) Palette.all[i * 7 % Palette.all.size] else p
+        val colors = if (p.id == Palette.MIX) Palette.loud[i * 5 % Palette.loud.size] else p
         preview.thumbnail(s, colors, 248, 140) { b ->
             if (picturesFor != p || isDestroyed) return@thumbnail
             if (b == null) { picturesFor = null; return@thumbnail }
-            if (b != null) { pictures[s] = b; sceneCards[s]?.picture = b }
+            pictures[s] = b
+            sceneCards[s]?.picture = b
             handler.postDelayed({ if (picturesFor == p) nextPicture(p, i + 1) }, 40)
         }
     }
@@ -745,19 +746,19 @@ class MainActivity : Activity() {
             l.copy(scenes = setOf(Scene.SHAPES, Scene.TUNNEL, Scene.DOTS, Scene.CORRIDOR, Scene.ARC, Scene.RIBBONS, Scene.TRAILS, Scene.HIGHWAY, Scene.LASERS, Scene.WARP, Scene.CIRCUIT, Scene.SCOPE), palette = named("voltage"), colorMode = ColorMode.SWAP, glow = 0.8f, grain = 0.15f)
         },
         R.string.preset_industrial to { l ->
-            l.copy(scenes = setOf(Scene.BLOCKS, Scene.MACHINE, Scene.GEARS, Scene.PIPES, Scene.CRAWLER, Scene.SPEAKERS, Scene.CONSOLE, Scene.FRACTAL, Scene.CODE, Scene.CIRCUIT, Scene.CUBES, Scene.BARS), palette = named("redline"), colorMode = ColorMode.FIXED, glitch = 0.65f, glow = 0.3f, punch = 0.7f, grain = 0.5f)
+            l.copy(scenes = setOf(Scene.BLOCKS, Scene.MACHINE, Scene.GEARS, Scene.PIPES, Scene.CRAWLER, Scene.SPEAKERS, Scene.CONSOLE, Scene.FRACTAL, Scene.CODE, Scene.CIRCUIT, Scene.CUBES, Scene.BARS, Scene.SKULL), palette = named("redline"), colorMode = ColorMode.FIXED, glitch = 0.65f, glow = 0.3f, punch = 0.7f, grain = 0.5f)
         },
         R.string.preset_dream to { l ->
-            l.copy(scenes = setOf(Scene.LIQUID, Scene.AURORA, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, cutRate = CutRate.SLOW, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
+            l.copy(scenes = setOf(Scene.LIQUID, Scene.AURORA, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, cutRate = CutRate.SLOW, colorMode = ColorMode.SWAP, chaos = 0.15f, lights = 0.3f, contrast = 0.4f, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
         },
         R.string.preset_creepy to { l ->
             l.copy(scenes = setOf(Scene.SKULL, Scene.CRAWLER, Scene.IRIS, Scene.MOTH, Scene.INKBLOT, Scene.JELLY, Scene.SMOKE, Scene.CLOCK, Scene.STAIRS, Scene.SCALES, Scene.ECLIPSE), palette = named("infrared"), colorMode = ColorMode.FIXED, grain = 0.6f)
         },
         R.string.preset_mono to { l -> l.copy(scenes = Scene.entries.toSet(), palette = named("mono"), colorMode = ColorMode.FIXED, grain = 0.6f) },
         R.string.preset_broken to { l ->
-            l.copy(scenes = Scene.entries.toSet(), variety = 1f, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
+            l.copy(scenes = Scene.entries.toSet(), variety = 1f, chaos = 1f, lights = 1f, contrast = 1f, colorMode = ColorMode.BEAT, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
         },
-        R.string.preset_clean to { l -> l.copy(variety = 0.25f, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
+        R.string.preset_clean to { l -> l.copy(variety = 0.25f, chaos = 0f, lights = 0f, contrast = 0.5f, colorMode = ColorMode.SWAP, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
     )
 
     private fun colorPanel(b: LinearLayout) {
@@ -779,7 +780,7 @@ class MainActivity : Activity() {
         mark()
         b.addView(strip(views), lp(MATCH, WRAP))
         b.heading(R.string.color_changes)
-        b.choice(listOf(R.string.color_fixed, R.string.color_swap, R.string.color_drops), Session.look.colorMode.ordinal) {
+        b.choice(listOf(R.string.color_fixed, R.string.color_swap, R.string.color_drops, R.string.color_beat), Session.look.colorMode.ordinal) {
             Session.setLook(Session.look.copy(colorMode = ColorMode.entries[it]))
         }
     }
@@ -796,6 +797,13 @@ class MainActivity : Activity() {
         "infrared" -> R.string.palette_infrared
         "glacier" -> R.string.palette_glacier
         "toxic" -> R.string.palette_toxic
+        "clash" -> R.string.palette_clash
+        "poison" -> R.string.palette_poison
+        "overheat" -> R.string.palette_overheat
+        "laser" -> R.string.palette_laser
+        "siren" -> R.string.palette_siren
+        "battery" -> R.string.palette_battery
+        "candy" -> R.string.palette_candy
         else -> R.string.palette_copper
     }
 
@@ -846,6 +854,9 @@ class MainActivity : Activity() {
             SliderView(this, getString(name), v) { Session.setLook(Session.look.set(it)); warning.visibility = if (Session.look.flash > 0.7f) View.VISIBLE else View.GONE },
             lp(MATCH, WRAP, l = dp(16), r = dp(16), b = dp(8)),
         )
+        add(R.string.fx_chaos, l.chaos) { copy(chaos = it) }
+        add(R.string.fx_lights, l.lights) { copy(lights = it) }
+        add(R.string.fx_contrast, l.contrast) { copy(contrast = it) }
         add(R.string.fx_glitch, l.glitch) { copy(glitch = it) }
         add(R.string.fx_smear, l.smear) { copy(smear = it) }
         add(R.string.fx_glow, l.glow) { copy(glow = it) }

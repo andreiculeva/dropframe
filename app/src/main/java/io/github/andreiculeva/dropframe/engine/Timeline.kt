@@ -32,6 +32,12 @@ class Layer {
     val colors = FloatArray(12)
 }
 
+/** Moves of the whole picture on a hit. The numbers match move() in riff.frag, where 0 is none. */
+enum class Move(val odds: Float, val decay: Float) {
+    PUNCH(1.6f, 0.15f), RIBBONS(1.4f, 0.12f), FOLD(1f, 0.22f), COPIES(1.1f, 0.17f), ROLL(0.7f, 0.16f), STREAKS(1.1f, 0.15f), SHOCK(1.3f, 0.26f),
+    WHIRL(0.9f, 0.18f), TILES(1.2f, 0.13f), ZIGZAG(1f, 0.13f), KALEIDOSCOPE(1f, 0.24f), SPLIT(1f, 0.14f), BULGE(1f, 0.18f), SLATS(0.8f, 0.14f)
+}
+
 /** What to draw at one instant. Reused between frames; [Timeline.fill] overwrites everything. */
 class Frame {
     val from = Layer()
@@ -55,6 +61,24 @@ class Frame {
 
     /** Highlight colour for flashes and text, blended across transitions. */
     val light = FloatArray(3)
+    /** All four colours, blended across transitions. */
+    val colors = FloatArray(12)
+
+    /** The hit that just landed and the one about to. 0 is none, otherwise a [Move] plus one. */
+    val move = IntArray(2)
+    val moveNow = FloatArray(2)
+    val moveWas = FloatArray(2)
+    val moveSeed = FloatArray(4)
+    /** Part of the picture in negative. */
+    var flip = 0f
+    val flipSeed = FloatArray(2)
+    /** Everything printed in the palette's own colours. */
+    var ink = 0f
+    /** Which club lights are on, 0 for none. */
+    var rig = 0
+    var lights = 0f
+    val rigSeed = FloatArray(2)
+    var contrast = 0f
 
     var glitch = 0f
     var smear = 0f
@@ -83,6 +107,133 @@ class Timeline(private val a: Analysis, private val look: Look) {
     }
 
     val cuts: List<Cut> = plan()
+
+    /** One hit of a [Move], at its loudest at [at] seconds. */
+    class Hit(val at: Float, val move: Move, val strength: Float, val seed0: Float, val seed1: Float)
+    private class Flip(val from: Float, val to: Float, val seed0: Float, val seed1: Float)
+    private class Rig(val from: Float, val to: Float, val kind: Int, val strength: Float, val seed0: Float, val seed1: Float)
+
+    private val flips = ArrayList<Flip>()
+    private val inks = ArrayList<Flip>()
+    private val rigs = ArrayList<Rig>()
+    val hits: List<Hit> = perform()
+
+    /**
+     * The performance on top of the scenes. A pattern of moves holds for four bars, the way a
+     * drum loop does, then changes: busy enough to feel wild, regular enough to feel played.
+     */
+    private fun perform(): List<Hit> {
+        val rnd = Random(look.seed xor 0x5EED)
+        val out = ArrayList<Hit>()
+        val recent = ArrayDeque<Move>()
+        val recentRigs = ArrayDeque<Int>()
+        fun pick(): Move {
+            val free = Move.entries.filter { it !in recent }
+            var r = rnd.nextFloat() * free.sumOf { it.odds.toDouble() }.toFloat()
+            val m = free.firstOrNull { r -= it.odds; r <= 0f } ?: free.last()
+            recent.addLast(m); if (recent.size > 6) recent.removeFirst()
+            return m
+        }
+        fun kick(beat: Float): Float {
+            val t = a.timeOfBeat(beat.toDouble())
+            val i = a.kicks.lastAt(t + 0.06f)
+            return if (i >= 0 && a.kicks.times[i] > t - 0.06f) a.kicks.strengths[i] else 0f
+        }
+        for (s in a.sections) {
+            val length = s.toBeat - s.fromBeat
+            var at = 0
+            while (at < length) {
+                val end = min(length, at + 16)
+                val hard = when (s.type) { SectionType.CALM -> 0.22f; SectionType.BUILD -> 0.7f; SectionType.GROOVE -> 0.8f; SectionType.DROP -> 1f }
+                // One bar in eight half-beat steps: which move, if any, falls on each
+                val main = pick(); val answer = pick(); val spice = pick()
+                val steps = arrayOfNulls<Move>(8)
+                if (s.type == SectionType.CALM) steps[0] = main
+                else {
+                    steps[0] = main; steps[2] = answer; steps[4] = main; steps[6] = if (rnd.nextFloat() < 0.5f) answer else spice
+                    for (i in intArrayOf(1, 3, 5, 7)) if (rnd.nextFloat() < (0.12f + 0.38f * look.chaos) * hard * hard) steps[i] = spice
+                }
+                val s0 = FloatArray(8) { rnd.nextFloat() }; val s1 = FloatArray(8) { rnd.nextFloat() }
+                for (b in at until end) for (half in 0..1) {
+                    val beat = s.fromBeat + b + half * 0.5f
+                    val left = length - b - half * 0.5f
+                    val i = (b % 4) * 2 + half
+                    var m = steps[i]
+                    var push = (if (half == 0) 0.45f + 0.55f * kick(beat) else 0.55f) * hard
+                    if (s.type == SectionType.BUILD) {
+                        // The last bars before a drop fill up
+                        if (left <= 8f && m == null) m = spice
+                        push *= 0.45f + 0.75f * (1f - left / length)
+                    }
+                    if (b == 0 && half == 0 && s.type == SectionType.DROP) push = 1.25f
+                    // The last bar of four breaks out of the pattern
+                    if (b % 16 >= 14 && s.type != SectionType.CALM) { m = Move.entries[(b * 5 + half * 3 + (s0[0] * 50).toInt()) % Move.entries.size]; push *= 1.1f }
+                    if (m == null || look.chaos < 0.02f) continue
+                    out.add(Hit(a.timeOfBeat(beat.toDouble()), m, look.chaos * push, s0[i], s1[i]))
+                    if (s.type == SectionType.BUILD && left <= 2f)
+                        out.add(Hit(a.timeOfBeat(beat + 0.25), answer, look.chaos * push * 0.8f, s1[i], s0[i]))
+                }
+                if (s.type != SectionType.CALM) {
+                    // At most one colour flip every two beats
+                    val first = 1 + rnd.nextInt(2) * 2
+                    if (rnd.nextFloat() < 0.75f * look.chaos * hard) for (b in at + first until end step if (rnd.nextFloat() < 0.4f) 4 else 8)
+                        flips.add(Flip(s.fromBeat + b.toFloat(), s.fromBeat + b + (if (rnd.nextFloat() < 0.6f) 0.5f else 1f), rnd.nextFloat(), rnd.nextFloat()))
+                    if (rnd.nextFloat() < 0.55f * look.chaos * hard) {
+                        val from = s.fromBeat + at + 4f * rnd.nextInt(3)
+                        inks.add(Flip(from, from + 4f, 0f, 0f))
+                    }
+                }
+                val kinds = if (s.type == SectionType.CALM) listOf(1, 3, 6) else listOf(1, 2, 3, 4, 5, 6)
+                val k = (kinds.filter { it !in recentRigs }.ifEmpty { kinds }).random(rnd)
+                recentRigs.addLast(k); if (recentRigs.size > 3) recentRigs.removeFirst()
+                rigs.add(Rig((s.fromBeat + at).toFloat(), (s.fromBeat + end).toFloat(), k, when (s.type) { SectionType.CALM -> 0.45f; SectionType.DROP -> 1f; else -> 0.8f }, rnd.nextFloat(), rnd.nextFloat()))
+                at = end
+            }
+        }
+        out.sortBy { it.at }
+        return out
+    }
+
+    /** Strength of a hit at [t]: it swells for a moment, lands, and is gone before the next. */
+    private fun swell(h: Hit, next: Float, t: Float): Float {
+        val into = t - h.at
+        if (into < 0f) return h.strength * ease(1f + into / RISE)
+        val room = ease((next - t) / 0.12f)
+        return h.strength * exp(-into / h.move.decay) * room
+    }
+
+    private fun ease(x: Float): Float { val c = x.coerceIn(0f, 1f); return c * c * (3f - 2f * c) }
+
+    /** Fades something in and out over [edge] beats at both ends. */
+    private fun window(beat: Float, from: Float, to: Float, edge: Float) = ease((beat - from + edge) / edge) * ease((to - beat) / edge)
+
+    private fun performAt(t: Float, beat: Float, f: Frame) {
+        var lo = 0
+        var hi = hits.size - 1
+        var last = -1
+        while (lo <= hi) { val mid = (lo + hi) ushr 1; if (hits[mid].at <= t) { last = mid; lo = mid + 1 } else hi = mid - 1 }
+        for (slot in 0..1) {
+            val h = hits.getOrNull(last + slot)
+            if (h == null) { f.move[slot] = 0; f.moveNow[slot] = 0f; f.moveWas[slot] = 0f; continue }
+            val next = hits.getOrNull(last + slot + 1)?.at ?: (h.at + 9f)
+            f.move[slot] = h.move.ordinal + 1
+            f.moveNow[slot] = swell(h, next, t)
+            f.moveWas[slot] = swell(h, next, t - 0.014f)
+            f.moveSeed[slot * 2] = h.seed0
+            f.moveSeed[slot * 2 + 1] = h.seed1
+        }
+        f.flip = 0f
+        for (x in flips) if (beat > x.from - 0.2f && beat < x.to) { f.flip = window(beat, x.from, x.to, 0.18f); f.flipSeed[0] = x.seed0; f.flipSeed[1] = x.seed1 }
+        f.ink = 0f
+        for (x in inks) if (beat > x.from - 0.5f && beat < x.to) f.ink = 0.85f * window(beat, x.from, x.to, 0.5f)
+        f.rig = 0
+        f.lights = 0f
+        val r = rigs.lastOrNull { it.from <= beat } ?: return
+        f.rig = r.kind
+        f.lights = look.lights * r.strength * ease((beat - r.from) / 0.5f + 0.15f) * ease((r.to - beat) / 0.5f + 0.15f)
+        f.rigSeed[0] = r.seed0
+        f.rigSeed[1] = r.seed1
+    }
 
     /** Loudness of one band between two beats, compared with the whole track. 1 is average. */
     private class Band(private val curve: FloatArray, private val rate: Float) {
@@ -124,7 +275,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
                 val fit = x.calm + (x.hard - x.calm) * hardness
                 val ears = exp(1.5f * (x.low * l + x.mid * m + x.high * h))
                 val ago = lastUse[x]?.let { (used - it) / (pool.size * 0.85f) } ?: 1f
-                (fit * fit + 0.01f) * ears * (min(1f, ago).pow(6) + 1e-6f)
+                (fit * fit * fit + 0.004f) * ears * (min(1f, ago).pow(9) + 1e-7f)
             }
             lastUse[s] = used++
             return s
@@ -133,7 +284,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
         /** A new palette for each phrase when "all palettes" is on. */
         fun nextPalette() {
             if (look.palette.id != Palette.MIX) return
-            if (colors.isEmpty()) { colors.addAll(Palette.all.shuffled(rnd)); if (colors.last() == palette && colors.size > 1) colors.add(0, colors.removeAt(colors.size - 1)) }
+            if (colors.isEmpty()) { colors.addAll(Palette.loud.shuffled(rnd)); if (colors.last() == palette && colors.size > 1) colors.add(0, colors.removeAt(colors.size - 1)) }
             palette = colors.removeAt(colors.size - 1)
         }
 
@@ -141,8 +292,8 @@ class Timeline(private val a: Analysis, private val look: Look) {
             val scene = choose(hardness, beat, beat + length)
             var fuse = Fuse.NONE
             var mate = scene
-            if (length >= 4f && rnd.nextFloat() < 0.26f * look.variety && pool.size > 1) {
-                fuse = Fuse.entries[1 + rnd.nextInt(Fuse.entries.size - 1)]
+            if (length >= 4f && rnd.nextFloat() < (0.25f + 0.35f * hardness * look.chaos) * look.variety && pool.size > 1) {
+                fuse = draw(Fuse.entries) { if (it == Fuse.NONE) 0f else if (it.busy) 1.6f * hardness * look.chaos else 1f }
                 mate = choose(hardness, beat, beat + length, except = scene)
             }
             var tone = Tone.PLAIN
@@ -175,9 +326,9 @@ class Timeline(private val a: Analysis, private val look: Look) {
             if (length <= 0) continue
             if (s.type == SectionType.DROP) drops++
             val hardness = when (s.type) {
-                SectionType.CALM -> 0f
-                SectionType.BUILD -> 0.6f
-                SectionType.GROOVE -> 0.65f
+                SectionType.CALM -> 0.2f
+                SectionType.BUILD -> 0.8f
+                SectionType.GROOVE -> 0.9f
                 SectionType.DROP -> 1f
             }
             if (s.type == SectionType.BUILD) {
@@ -254,11 +405,26 @@ class Timeline(private val a: Analysis, private val look: Look) {
         Tint.linear(if (c.swap) p.second else p.main, l.colors, 3)
         Tint.linear(if (c.swap) p.main else p.second, l.colors, 6)
         Tint.linear(p.light, l.colors, 9)
-        if (c.turn != 0f) {
-            Tint.rotate(l.colors, 3, c.turn)
-            Tint.rotate(l.colors, 6, c.turn)
+        var turn = c.turn
+        if (look.colorMode == ColorMode.BEAT) {
+            // Every two beats the colours lurch somewhere else. A palette someone chose keeps its hues and only trades places.
+            val at = (beat + 0.15f) / 2f
+            val step = floor(at).toInt()
+            val g = ease((at - step) * 2f / 0.3f)
+            if (look.palette.id == Palette.MIX) turn += hue(step - 1) + (hue(step) - hue(step - 1)) * g
+            else {
+                val k = if (step % 2 == 0) 1f - g else g
+                for (i in 3..5) { val x = l.colors[i]; val y = l.colors[i + 3]; l.colors[i] = x + (y - x) * k; l.colors[i + 3] = y + (x - y) * k }
+            }
+        }
+        if (turn != 0f) {
+            Tint.rotate(l.colors, 3, turn)
+            Tint.rotate(l.colors, 6, turn)
         }
     }
+
+    /** Jumps of a third or half of the colour circle, coming home once a bar. */
+    private fun hue(step: Int): Float = when (Math.floorMod(step, 2)) { 0 -> 0f; else -> JUMPS[Math.floorMod(step / 2, JUMPS.size)] }
 
     fun fill(t: Float, f: Frame) {
         val beat = a.beatAt(t + 0.004f).toFloat()
@@ -288,7 +454,12 @@ class Timeline(private val a: Analysis, private val look: Look) {
             paint(f.from, c, beat)
             swell = 0f
         }
-        for (i in 0..2) f.light[i] = if (f.mix > 0f) f.from.colors[9 + i] * (1f - f.mix) + f.to.colors[9 + i] * f.mix else f.from.colors[9 + i]
+        for (i in 0..11) f.colors[i] = if (f.mix > 0f) f.from.colors[i] * (1f - f.mix) + f.to.colors[i] * f.mix else f.from.colors[i]
+        for (i in 0..2) f.light[i] = f.colors[9 + i]
+        performAt(t + 0.004f, beat, f)
+        // A scene change is an effect of its own, so the moves step back for it
+        for (i in 0..1) { f.moveNow[i] *= 1f - 0.5f * swell; f.moveWas[i] *= 1f - 0.5f * swell }
+        f.contrast = look.contrast
 
         f.kick = a.kickAt(t + 0.004f)
         f.hat = a.hatAt(t + 0.004f)
@@ -319,7 +490,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
         val inPhrase = Math.floorMod(floor(beat).toInt(), 16)
         val frac = beat - floor(beat)
         val fill = if (inPhrase == 15 && s != null && s.type != SectionType.CALM) 0.6f * sin(PI.toFloat() * frac) else 0f
-        f.glitch = look.glitch * min(1f, 0.22f * swell + fill + 0.8f * f.drop + 0.35f * f.build * f.build * f.kick)
+        f.glitch = look.glitch * min(1f, 0.22f * swell + fill + 0.8f * f.drop + 0.35f * f.build * f.build * f.kick + (if (s?.type == SectionType.CALM) 0f else 0.45f * look.chaos * f.hat * f.energy))
         f.smear = look.smear * min(1f, 0.32f * swell + 0.35f * fill + 0.25f * f.drop)
         f.glow = look.glow * (0.75f + 0.35f * f.kick + 0.5f * f.drop + 0.25f * swell)
         f.grain = look.grain
@@ -330,9 +501,9 @@ class Timeline(private val a: Analysis, private val look: Look) {
         val rising = if (s?.type == SectionType.BUILD) f.build * f.build * f.build else 0f
         f.flash = look.flash * min(1f, hit * 1.1f + 0.45f * rising * pulse)
 
-        val lift = look.punch * (0.055f * f.kick * (0.4f + 0.6f * f.energy) + 0.10f * f.drop)
+        val lift = look.punch * (0.10f * f.kick * (0.4f + 0.6f * f.energy) + 0.10f * f.drop)
         f.zoom = 1f + lift - look.punch * 0.10f * f.build * f.build
-        val sh = look.punch * (0.022f * f.drop + 0.0035f * f.kick)
+        val sh = look.punch * (0.030f * f.drop + 0.012f * f.kick * f.energy)
         f.shakeX = sh * noise(t * 23f)
         f.shakeY = sh * noise(t * 19f + 71f)
     }
@@ -348,5 +519,11 @@ class Timeline(private val a: Analysis, private val look: Look) {
         var h = x.toInt() * 374761393 + 668265263
         h = (h xor (h ushr 13)) * 1274126177
         return ((h xor (h ushr 16)) and 0xFFFF) / 32767.5f - 1f
+    }
+
+    private companion object {
+        /** Seconds a move takes to swell. */
+        const val RISE = 0.075f
+        val JUMPS = floatArrayOf(110f, 180f, 250f, 145f)
     }
 }

@@ -1,6 +1,7 @@
 // Everything that happens to the finished picture: glitches, glow, text, flash and grain.
 uniform vec2 uRes;
 uniform sampler2D uImg, uBloomA, uBloomB, uText;
+uniform float uContrast;
 uniform float uGlitch, uGlow, uFlash, uGrain, uTime, uBeat, uKick, uHasText;
 uniform vec4 uTextBox;   // centre and half size, in uv
 uniform float uTextAmt;
@@ -86,7 +87,11 @@ void main() {
   vec3 col = vec3(dec(texture(uImg, uv + ca).rgb).r, dec(texture(uImg, uv).rgb).g, dec(texture(uImg, uv - ca).rgb).b);
 
   vec3 glow = dec(texture(uBloomA, uv).rgb) * 0.75 + dec(texture(uBloomB, uv).rgb) * 1.05;
-  col += glow * uGlow;
+  // Large bright areas are pulled down around their detail and glow less, so nothing washes out
+  float wide = dot(dec(texture(uBloomB, uv).rgb), vec3(0.25, 0.62, 0.13));
+  float here = dot(col, vec3(0.25, 0.62, 0.13));
+  col *= max(0.0, here - 0.62 * uContrast * min(wide, here * 1.2)) / (here + 1e-5);
+  col += glow * uGlow / (1.0 + 2.2 * uContrast * wide);
 
   if (uHasText > 0.5) {
     vec2 q = (uv - uTextBox.xy) / uTextBox.zw * 0.5 + 0.5;
@@ -104,6 +109,11 @@ void main() {
 
   vec2 v = frag / uRes - 0.5;
   col *= 1.0 - 0.42 * smoothstep(0.15, 0.75, dot(v, v) * 1.6);
+
+  // Contrast: blacks go down, lights go up, colours come forward
+  float y0 = dot(col, vec3(0.25, 0.62, 0.13));
+  float y1 = y0 * mix(1.0, 0.18 + 1.25 * smoothstep(0.0, 0.42, y0), uContrast);
+  col = max(vec3(0.0), y1 + (col * (y1 / (y0 + 1e-5)) - y1) * (1.0 + 0.40 * uContrast));
 
   // Soft shoulder that keeps the hue, then lets very bright light go white
   float m = max(col.r, max(col.g, col.b)) + 1e-5;

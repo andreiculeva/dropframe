@@ -168,6 +168,9 @@ object Session {
             .put("cutRate", l.cutRate.name)
             .put("blend", l.blend.name)
             .put("variety", l.variety.toDouble())
+            .put("chaos", l.chaos.toDouble())
+            .put("lights", l.lights.toDouble())
+            .put("contrast", l.contrast.toDouble())
             .put("fx", JSONArray(listOf(l.glitch, l.smear, l.glow, l.punch, l.flash, l.grain).map { it.toDouble() }))
             .put("timecode", l.timecode)
             .put("text", l.text)
@@ -188,13 +191,21 @@ object Session {
             val fx = j.getJSONArray("fx")
             fun f(i: Int) = fx.getDouble(i).toFloat().coerceIn(0f, 1f)
             val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
-            look = Look(
+            val fresh = Look()
+            // Settings from before these existed: keep what was picked by hand, take the new effects
+            val old = !j.has("chaos")
+            fun g(name: String) = j.getDouble(name).toFloat().coerceIn(0f, 1f)
+            look = if (old) fresh.copy(
+                scenes = scenes.ifEmpty { Scene.entries.toSet() },
+                palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
+                timecode = j.getBoolean("timecode"), text = j.getString("text"), textPlace = TextPlace.valueOf(j.getString("textPlace")), seed = j.getLong("seed"),
+            ) else Look(
                 scenes = scenes.ifEmpty { Scene.entries.toSet() },
                 palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
                 colorMode = ColorMode.valueOf(j.getString("colorMode")),
                 cutRate = CutRate.valueOf(j.getString("cutRate")),
                 blend = Blend.valueOf(j.getString("blend")),
-                variety = j.getDouble("variety").toFloat().coerceIn(0f, 1f),
+                variety = g("variety"), chaos = g("chaos"), lights = g("lights"), contrast = g("contrast"),
                 glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),
                 timecode = j.getBoolean("timecode"),
                 text = j.getString("text"),
