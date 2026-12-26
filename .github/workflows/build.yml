@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, next]
   workflow_dispatch:
 
 permissions:
@@ -46,10 +46,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: Dropframe-*.apk }
       - name: Offer the test build
-        if: github.ref == 'refs/heads/dev'
+        if: github.ref != 'refs/heads/main'
         run: |
           gh release delete preview --yes --cleanup-tag 2>/dev/null || true
-          gh release create preview Dropframe-*.apk --prerelease --target "$GITHUB_SHA" --title "Test build" --notes "Built from the dev branch, before the emulator tests have run."
+          gh release create preview Dropframe-*.apk --prerelease --target "$GITHUB_SHA" --title "Test build" --notes "Built before the emulator tests have run."
 
   phone:
     needs: build
