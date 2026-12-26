@@ -188,7 +188,7 @@ vec3 tone(vec3 c, vec2 frag) {
   if (uTone == 4) {                       // engraving
     float y = (rot(0.35) * frag / unit).y * 78.0;
     float t = abs(fract(y) - 0.5) * 2.0;
-    return mix(uBg, mix(uA, uC, l * 0.6), smoothstep(-0.12, 0.12, l * 1.05 - t));
+    return mix(uBg, mix(uB, uA, smoothstep(0.35, 0.7, l)) * (0.7 + 0.5 * l), smoothstep(-0.12, 0.12, l * 1.05 - t));
   }
   if (uTone == 5) { l = smoothstep(0.10, 1.0, l); return ramp(l) * (0.5 + 0.9 * l); }   // heat map
   if (uTone == 6) {                       // negative on a light ground

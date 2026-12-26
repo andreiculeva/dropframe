@@ -113,7 +113,7 @@ void main() {
   // Contrast: blacks go down, lights go up, colours come forward
   float y0 = dot(col, vec3(0.25, 0.62, 0.13));
   float y1 = y0 * mix(1.0, 0.18 + 1.25 * smoothstep(0.0, 0.42, y0), uContrast);
-  col = max(vec3(0.0), y1 + (col * (y1 / (y0 + 1e-5)) - y1) * (1.0 + 0.40 * uContrast));
+  col = max(vec3(0.0), y1 + (col * (y1 / (y0 + 1e-5)) - y1) * (1.0 + 0.60 * uContrast));
 
   // Soft shoulder that keeps the hue, then lets very bright light go white
   float m = max(col.r, max(col.g, col.b)) + 1e-5;

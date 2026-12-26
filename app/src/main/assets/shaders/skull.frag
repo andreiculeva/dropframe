@@ -61,7 +61,7 @@ vec3 scene(vec2 p) {
     }
   } else {
     // A ring of heads turning around a big one
-    float n = 6.0 + floor(uSeed.z * 3.0), s = 2.0 * PI / n;
+    float n = uSeed.z < 0.5 ? 6.0 : 8.0, s = 2.0 * PI / n;
     float t = a + 0.22 * uTravel, id = floor(t / s + 0.5);
     float at = id * s - 0.22 * uTravel;
     vec2 c = vec2(cos(at), sin(at)) * (1.08 + 0.16 * uKick);

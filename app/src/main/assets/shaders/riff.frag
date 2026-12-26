@@ -149,7 +149,7 @@ vec3 rig(vec2 p) {
     vec2 q = p - vec2(aim(1, 4.0) * 0.9, aim(2, 4.0) * 0.5); float l = length(q), a = atan(q.y, q.x);
     for (int i = 0; i < 3; i++) {
       float t = a * float(4 + i * 3) + (i == 1 ? -1.0 : 1.0) * uTravel * 0.35 + float(i);
-      c += lamp(i) * pow(0.5 + 0.5 * cos(t), 14.0) * exp(-l * 0.55) * smoothstep(0.05, 0.5, l) * (0.25 + uKick);
+      c += lamp(i) * pow(0.5 + 0.5 * cos(t), 14.0) * exp(-l * 0.55) * smoothstep(0.30, 1.15, l) * (0.3 + 1.2 * uKick);
     }
     return c * 0.9 * haze;
   }
