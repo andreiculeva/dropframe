@@ -320,7 +320,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
         val frac = beat - floor(beat)
         val fill = if (inPhrase == 15 && s != null && s.type != SectionType.CALM) 0.6f * sin(PI.toFloat() * frac) else 0f
         f.glitch = look.glitch * min(1f, 0.22f * swell + fill + 0.8f * f.drop + 0.35f * f.build * f.build * f.kick)
-        f.smear = look.smear * min(1f, 0.30f * swell + 0.28f * f.kick * f.energy + 0.35f * fill)
+        f.smear = look.smear * min(1f, 0.30f * swell + 0.12f * f.kick * f.energy + 0.35f * fill)
         f.glow = look.glow * (0.75f + 0.35f * f.kick + 0.5f * f.drop + 0.25f * swell)
         f.grain = look.grain
 

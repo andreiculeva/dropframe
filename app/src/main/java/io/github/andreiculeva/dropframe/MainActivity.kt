@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     private var exportButton: TextView? = null
     private var sizeLabel: TextView? = null
     private var countLabel: TextView? = null
+    private var homeBox: LinearLayout? = null
     private val pictures = HashMap<Scene, Bitmap>()
     private var picturesFor: Palette? = null
     private val sceneCards = HashMap<Scene, SceneCard>()
@@ -163,12 +164,18 @@ class MainActivity : Activity() {
             k = maxOf(0, w.systemWindowInsetBottom - b)
         }
         if (t == insetTop && b == insetBottom && l == insetLeft && r == insetRight && k == keyboard) return
-        val typing = k != keyboard
         insetTop = t; insetBottom = b; insetLeft = l; insetRight = r; keyboard = k
-        ui.setPadding(l, t, r, b + k)
-        sheets.setPadding(0, 0, 0, 0)
-        if (!typing) ui.requestLayout()
+        applyInsets()
         exportUi?.box?.setPadding(dp(20), dp(22), dp(20), dp(20) + insetBottom)
+    }
+
+    /** On the start screen the dark fade runs behind the navigation bar; everywhere else nothing does. */
+    private fun applyInsets() {
+        val home = homeBox
+        if (home != null) {
+            ui.setPadding(insetLeft, 0, insetRight, 0)
+            home.setPadding(dp(24), dp(120), dp(24), dp(24) + insetBottom)
+        } else ui.setPadding(insetLeft, insetTop, insetRight, insetBottom + keyboard)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); incoming(intent) }
@@ -308,11 +315,13 @@ class MainActivity : Activity() {
     private fun build() {
         wave = null; playButton = null; timeLabel = null; panel = null; tabRow = null; exportButton = null; sizeLabel = null
         sceneCards.clear()
+        homeBox = null
         ui.removeAllViews()
         when (val s = Session.state) {
             is Session.State.Ready -> editor(s.track)
             else -> home(s)
         }
+        applyInsets()
         look()
     }
 
@@ -369,8 +378,8 @@ class MainActivity : Activity() {
         val box = column {
             gravity = Gravity.BOTTOM
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(dark, 0xE60A0A0B.toInt(), 0x000A0A0B))
-            setPadding(dp(24), dp(120), dp(24), dp(28))
         }
+        homeBox = box
         box.addView(label(getString(R.string.app_name), 40f, Kit.wide).apply { letterSpacing = -0.03f }, lp(MATCH, WRAP))
         when (s) {
             is Session.State.Loading -> {

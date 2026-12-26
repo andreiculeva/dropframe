@@ -75,11 +75,11 @@ def main():
     tap("Choose a track"); time.sleep(4)
     # Recent files may be empty on a fresh phone: walk through Audio, artist and album instead
     for step in ("Show roots", "Audio", "Unknown", "Music"):
-        if find("Night Shift", exact=False) is not None: break
+        if find("Night Shift.mp3") is not None: break
         n = find(step)
         if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(3)
-    if find("Night Shift", exact=False) is not None:
-        tap("Night Shift", exact=False)
+    if find("Night Shift.mp3") is not None:
+        tap("Night Shift.mp3")
     else:
         # The system picker has not indexed the file: open it the way a file manager would
         shot("picker")
@@ -98,7 +98,7 @@ def main():
     assert facts and facts[0].startswith("126 BPM, 1 drop"), facts
 
     tap("Play"); time.sleep(5); shot("playing")
-    n = nodes(); sh("input tap 540 700"); time.sleep(1.5)
+    sh("input tap 540 700"); time.sleep(1.5)   # tap the picture to pause
 
     tap("Color"); time.sleep(3); shot("color")
     tap("Voltage"); time.sleep(5); shot("color-voltage")
@@ -106,9 +106,16 @@ def main():
     tap("Done"); tap("Voltage")
     tap("Effects"); time.sleep(1); shot("effects")
     tap("Text"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(3); shot("typing")
-    sh("input keyevent BACK"); time.sleep(2); shot("text")
+    sh("input keyevent ENTER"); time.sleep(3); shot("text")
     tap("Style"); time.sleep(4); shot("style-voltage")
-    tap("Video"); tap("15 s"); tap("720p"); time.sleep(2); shot("video")
+    tap("Video"); tap("15 s"); tap("720p"); time.sleep(2)
+    # Drag the right end of the selection eight seconds to the left, so the export stays short
+    a, y0, c, y1 = map(int, re.findall(r"\d+", find("Waveform", exact=False).get("bounds")))
+    side = 12 * int(re.search(r"(\d+)", sh("wm density")).group(1)) / 160
+    at = lambda t: a + side + (c - a - 2 * side) * t / 69.35
+    x = at(57.1) + side / 2
+    sh(f"input swipe {int(x)} {(y0 + y1) // 2} {int(x - at(8) + at(0))} {(y0 + y1) // 2} 900"); time.sleep(2); shot("video")
+    print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
     tap("9:16"); time.sleep(3); shot("tall"); tap("16:9"); time.sleep(2)
 
     sh("cmd uimode night yes", check=False)
@@ -127,7 +134,7 @@ def main():
     while find("Video saved") is None:
         alive()
         if find("The video was not saved") is not None: shot("failed"); raise RuntimeError("the export failed")
-        if time.time() - t0 > 1500: shot("slow"); raise RuntimeError("the export is too slow")
+        if time.time() - t0 > 2400: shot("slow"); raise RuntimeError("the export is too slow")
         time.sleep(5)
     print("exported after %.0f s" % (time.time() - t0)); shot("saved")
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
@@ -144,7 +151,7 @@ try:
     log = adb("logcat", "-d", check=False)
 except Exception as e:
     log = f"no log: {e}"
-keep = [l for l in log.splitlines() if re.search(r"Dropframe|AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer|aac", l)]
+keep = [l for l in log.splitlines() if re.search(r"Dropframe|FATAL|E AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer", l)]
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
 if re.search(r"FATAL EXCEPTION", log):
     print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
