@@ -68,7 +68,7 @@
     <string name="fx_punch">Kick punch</string>
     <string name="fx_flash">Flashes</string>
     <string name="fx_grain">Grain</string>
-    <string name="flash_warning">Above 70 the picture can flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy. Warn viewers before you share it.</string>
+    <string name="flash_warning">With these settings the picture can flash more than three times a second, which can trigger seizures in people with photosensitive epilepsy. Warn viewers before you share it.</string>
     <string name="your_text">Your text</string>
     <string name="text_hint">Your name or a title</string>
     <string name="text_place">Where it goes</string>

@@ -842,16 +842,17 @@ class MainActivity : Activity() {
 
     private fun effectsPanel(b: LinearLayout) {
         val l = Session.look
+        fun strobes() = Session.look.run { flash > 0.7f || chaos > 0.3f }
         val warning = row(
             icon(R.drawable.ic_warning, Kit.TEXT).apply { layoutParams = lp(dp(22), dp(22), r = dp(12)); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER },
             label(getString(R.string.flash_warning), 13f).apply { layoutParams = lp(0, WRAP, 1f) },
         ).apply {
             background = rounded(Kit.RAISED, dpf(6f))
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            visibility = if (l.flash > 0.7f) View.VISIBLE else View.GONE
+            visibility = if (strobes()) View.VISIBLE else View.GONE
         }
         fun add(name: Int, v: Float, set: Look.(Float) -> Look) = b.addView(
-            SliderView(this, getString(name), v) { Session.setLook(Session.look.set(it)); warning.visibility = if (Session.look.flash > 0.7f) View.VISIBLE else View.GONE },
+            SliderView(this, getString(name), v) { Session.setLook(Session.look.set(it)); warning.visibility = if (strobes()) View.VISIBLE else View.GONE },
             lp(MATCH, WRAP, l = dp(16), r = dp(16), b = dp(8)),
         )
         add(R.string.fx_chaos, l.chaos) { copy(chaos = it) }
@@ -862,8 +863,8 @@ class MainActivity : Activity() {
         add(R.string.fx_glow, l.glow) { copy(glow = it) }
         add(R.string.fx_punch, l.punch) { copy(punch = it) }
         add(R.string.fx_flash, l.flash) { copy(flash = it) }
-        b.addView(warning, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(2), b = dp(12)))
         add(R.string.fx_grain, l.grain) { copy(grain = it) }
+        b.addView(warning, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(6), b = dp(12)))
     }
 
     private fun textPanel(b: LinearLayout) {

@@ -67,7 +67,7 @@
     <string name="fx_punch">Colpo di cassa</string>
     <string name="fx_flash">Flash</string>
     <string name="fx_grain">Grana</string>
-    <string name="flash_warning">Sopra 70 l\'immagine può lampeggiare più di tre volte al secondo e provocare crisi in chi soffre di epilessia fotosensibile. Avvisa chi guarda prima di condividere il video.</string>
+    <string name="flash_warning">Con queste impostazioni l\'immagine può lampeggiare più di tre volte al secondo e provocare crisi in chi soffre di epilessia fotosensibile. Avvisa chi guarda prima di condividere il video.</string>
     <string name="your_text">Il tuo testo</string>
     <string name="text_hint">Il tuo nome o un titolo</string>
     <string name="text_place">Posizione</string>
