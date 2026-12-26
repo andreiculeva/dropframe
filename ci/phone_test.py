@@ -108,8 +108,10 @@ def main():
     print("facts:", facts)
     assert facts and facts[0].startswith("126 BPM, 1 drop"), facts
 
-    tap("Play"); time.sleep(5); shot("playing")
-    sh("input tap 540 700"); time.sleep(1.5)   # tap the picture to pause
+    # The scene pictures are drawn first; with no real graphics chip that keeps this machine busy
+    t0 = time.time()
+    while time.time() - t0 < 420 and "corridor ready" not in adb("logcat", "-d", "-s", "Dropframe:I", check=False): time.sleep(5)
+    print("scene pictures after %.0f s" % (time.time() - t0)); shot("pictures")
 
     tap("Color"); time.sleep(3); shot("color")
     tap("Clash"); time.sleep(5); shot("color-clash")
@@ -136,7 +138,12 @@ def main():
     sh("settings put system user_rotation 0"); time.sleep(5)
 
     # One scene for the export: the skull, the only one with a model behind it
-    tap("Style"); x, y = centre(find("Skull")); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
+    tap("Style")
+    for _ in range(10):
+        n = find("Skull")
+        if n is not None: break
+        time.sleep(3)
+    x, y = centre(n); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
     print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
     subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
 
@@ -166,6 +173,7 @@ def main():
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Night Shift - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
     tap("Done"); time.sleep(2); alive(); shot("after")
+    tap("Play"); time.sleep(6); alive(); shot("playing")
 
 try:
     main()
