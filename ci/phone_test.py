@@ -112,30 +112,31 @@ def main():
     sh("input tap 540 700"); time.sleep(1.5)   # tap the picture to pause
 
     tap("Color"); time.sleep(3); shot("color")
-    tap("Voltage"); time.sleep(5); shot("color-voltage")
+    tap("Clash"); time.sleep(5); shot("color-clash")
     tap("Your colors"); time.sleep(3); shot("custom")
-    tap("Done"); tap("Voltage")
+    tap("Done"); tap("Clash")
     tap("Effects"); time.sleep(1); shot("effects")
     tap("Text"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(3); shot("typing")
     sh("input keyevent ENTER"); time.sleep(3); shot("text")
-    tap("Style"); time.sleep(4); shot("style-voltage")
+    tap("Style"); time.sleep(4); shot("style-clash")
     tap("Video"); tap("15 s"); tap("720p", scroll=True, wait=60); time.sleep(2)
-    # Drag the right end of the selection eight seconds to the left, so the export stays short
+    # Drag the right end of the selection to the left until two seconds are left: drawing is slow here
     a, y0, c, y1 = map(int, re.findall(r"\d+", find("Waveform", exact=False).get("bounds")))
     side = 12 * int(re.search(r"(\d+)", sh("wm density")).group(1)) / 160
     at = lambda t: a + side + (c - a - 2 * side) * t / 69.35
     x = at(57.1) + side / 2
-    sh(f"input swipe {int(x)} {(y0 + y1) // 2} {int(x - at(8) + at(0))} {(y0 + y1) // 2} 900"); time.sleep(2); shot("video")
+    sh(f"input swipe {int(x)} {(y0 + y1) // 2} {int(x - at(12.6) + at(0))} {(y0 + y1) // 2} 900"); time.sleep(2); shot("video")
     print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
-    tap("9:16", scroll=True, wait=60); time.sleep(3); shot("tall"); tap("16:9"); time.sleep(2)
+    tap("9:16", scroll=True, wait=60); time.sleep(3); shot("tall"); tap("1:1"); time.sleep(3); shot("square")
+    print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
 
     sh("cmd uimode night yes", check=False)
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(5)
     alive(); shot("sideways")
     sh("settings put system user_rotation 0"); time.sleep(5)
 
-    # Software drawing is slow here, so export one light scene; the pictures above cover the rest
-    tap("Style"); x, y = centre(find("Speakers")); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
+    # One scene for the export: the skull, the only one with a model behind it
+    tap("Style"); x, y = centre(find("Skull")); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
     print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
     subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
 
