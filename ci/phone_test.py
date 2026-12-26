@@ -68,6 +68,8 @@ def main():
     # Airplane mode: nothing here may need a network
     sh("cmd connectivity airplane-mode enable", check=False)
     sh("logcat -c", check=False)
+    # Streamed, so that the last lines survive even if the emulator itself dies
+    subprocess.Popen(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
     sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(12)
     alive(); shot("start")
@@ -75,6 +77,7 @@ def main():
     tap("Choose a track"); time.sleep(4)
     # Recent files may be empty on a fresh phone: walk through Audio, artist and album instead
     for step in ("Show roots", "Audio", "Unknown", "Music"):
+        time.sleep(2)
         if find("Night Shift.mp3") is not None: break
         n = find(step)
         if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(3)

@@ -67,7 +67,8 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
     /** Draws a small still of one scene. The first one of each also compiles it for the preview. */
     fun thumbnail(s: Scene, palette: Palette, width: Int, height: Int, done: (Bitmap?) -> Unit) = queueEvent {
         val b = if (!ready) null else try {
-            engine.thumbnail(still(s, palette), width, height)
+            val began = System.nanoTime()
+            engine.thumbnail(still(s, palette), width, height).also { Log.i("Dropframe", "${s.id} ready in ${(System.nanoTime() - began) / 1_000_000} ms") }
         } catch (e: Exception) {
             Log.e("Dropframe", "Thumbnail ${s.id} failed", e)
             null

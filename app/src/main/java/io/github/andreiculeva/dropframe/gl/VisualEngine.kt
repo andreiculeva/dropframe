@@ -4,6 +4,7 @@ import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.opengl.GLES30 as GL
 import android.opengl.GLUtils
+import android.util.Log
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Fuse
 import io.github.andreiculeva.dropframe.engine.Layer
@@ -119,7 +120,7 @@ class VisualEngine(private val assets: AssetManager) {
 
     /** Compiles everything a video needs up front, so that nothing stutters on first appearance. */
     fun warm(scenes: Collection<Scene>) {
-        scenes.forEach { program(it.id) }
+        scenes.forEach { sceneProgram(it) }
         program("transition")
         program("fuse")
     }
@@ -237,8 +238,23 @@ class VisualEngine(private val assets: AssetManager) {
         }
     }
 
+    /** Scenes this phone's graphics driver refused. They are drawn as [STAND_IN] instead. */
+    val refused = HashSet<Scene>()
+
+    private fun sceneProgram(scene: Scene): Program {
+        if (scene !in refused) {
+            try {
+                return program(scene.id)
+            } catch (e: IllegalStateException) {
+                Log.e("Dropframe", "This phone cannot run ${scene.id}", e)
+                refused.add(scene)
+            }
+        }
+        return program(STAND_IN.id)
+    }
+
     private fun paintScene(f: Frame, l: Layer, scene: Scene, seed: FloatArray, out: Target) {
-        pass(program(scene.id), out.fbo[0], out.w, out.h) {
+        pass(sceneProgram(scene), out.fbo[0], out.w, out.h) {
             it.set("uT", l.beats)
             it.set("uBeat", f.beat)
             it.set("uTravel", f.travel)
@@ -351,6 +367,8 @@ class VisualEngine(private val assets: AssetManager) {
     private fun read(file: String) = assets.open("shaders/$file").bufferedReader().use { it.readText() }
 
     private companion object {
+        /** One of the simplest shaders in the app. */
+        val STAND_IN = Scene.DOTS
         const val HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
         const val VERTEX = "#version 300 es\nvoid main() {\n" +
             "  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);\n" +
