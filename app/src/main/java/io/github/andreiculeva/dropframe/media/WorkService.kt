@@ -112,10 +112,14 @@ class WorkService : Service() {
         private fun busy() = Exports.state is Exports.State.Running || Session.state is Session.State.Loading
 
         fun start(context: Context) {
+            val intent = Intent(context, WorkService::class.java)
             try {
-                context.startForegroundService(Intent(context, WorkService::class.java))
-            } catch (e: Exception) {
-                Log.w("Dropframe", "Could not start the background service", e)
+                // The app is on screen here, so an ordinary start is allowed, and the service moves itself to
+                // the foreground. Asking for a foreground service instead would let Android crash the app
+                // whenever a busy phone takes too long over it.
+                context.startService(intent)
+            } catch (_: IllegalStateException) {
+                runCatching { context.startForegroundService(intent) }.onFailure { Log.w("Dropframe", "Could not start the background service", it) }
             }
         }
 

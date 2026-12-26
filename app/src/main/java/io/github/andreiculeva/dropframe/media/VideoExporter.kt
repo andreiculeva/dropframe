@@ -230,7 +230,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 return true
             }
             if (buf.size < n * 4) buf = ByteArray(n * 4)
-            reader.read(from + sent, buf, n)
+            reader.read(from + sent + LEAD, buf, n)
             soften(n)
             b.put(buf, 0, n * 4)
             codec.queueInputBuffer(i, 0, n * 4, us, 0)
@@ -276,6 +276,12 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
     }
 
     companion object {
+        /**
+         * Samples by which Android's AAC encoder delays the sound. The file does not say so and players
+         * do not correct for it, so the sound is fed in that much early. Measured on an exported video.
+         */
+        private const val LEAD = 2048
+
         fun videoFormat(w: Int, h: Int, fps: Int): MediaFormat =
             MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)

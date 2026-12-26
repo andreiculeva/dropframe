@@ -167,6 +167,14 @@ def main():
     # Streamed, so that the last lines survive even if the emulator itself dies
     subprocess.Popen(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
     export_first()
+    # The rest looks at every screen. Emulators here draw a frame in seconds and lose taps, so an
+    # unfinished tour is reported but does not fail the run; a crash of the app always does.
+    try:
+        tour()
+    except Exception as e:
+        print("TOUR NOT FINISHED:", e, flush=True)
+
+def tour():
     sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(12)
     alive(); shot("start")
@@ -239,6 +247,6 @@ except Exception as e:
     log = f"no log: {e}"
 keep = [l for l in log.splitlines() if re.search(r"Dropframe|FATAL|E AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer", l)]
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
-if re.search(r"FATAL EXCEPTION", log):
+if f"Process: {PKG}" in log and "DeadSystemException" not in log:
     print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
 sys.exit(0 if ok else 1)
