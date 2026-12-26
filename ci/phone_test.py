@@ -63,6 +63,29 @@ def tap(text, exact=True, wait=20, scroll=False):
     shot("missing")
     raise RuntimeError(f"'{text}' is not on screen. Seen: {[n.get('text') or n.get('content-desc') for n in nodes() if n.get('text') or n.get('content-desc')]}")
 
+def go(text, then, scroll=False, tries=12):
+    """Taps something until the screen shows what it leads to. This machine can miss a tap."""
+    for i in range(tries):
+        if find(then, exact=False) is not None: return
+        n = find(text)
+        if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(4)
+        elif scroll:
+            w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups())
+            sh(f"input swipe {w // 2} {int(h * .88)} {w // 2} {int(h * .74)} 400"); time.sleep(2)
+        else: time.sleep(2)
+    shot("missing")
+    raise RuntimeError(f"'{text}' did not lead to '{then}'. Seen: {[n.get('text') or n.get('content-desc') for n in nodes() if n.get('text') or n.get('content-desc')]}")
+
+def pick(text, tries=12):
+    """Taps one of a row of choices until it is the selected one."""
+    for i in range(tries):
+        n = find(text)
+        if n is not None and n.get("selected") == "true": return
+        if n is not None: sh("input tap %d %d" % centre(n))
+        time.sleep(4)
+    shot("missing")
+    raise RuntimeError(f"'{text}' could not be selected")
+
 def alive():
     if not sh(f"pidof {PKG}", check=False).strip():
         raise RuntimeError("the app is not running")
@@ -113,15 +136,14 @@ def main():
     while time.time() - t0 < 420 and "corridor ready" not in adb("logcat", "-d", "-s", "Dropframe:I", check=False): time.sleep(5)
     print("scene pictures after %.0f s" % (time.time() - t0)); shot("pictures")
 
-    tap("Color"); time.sleep(3); shot("color")
-    tap("Clash"); time.sleep(5); shot("color-clash")
-    tap("Your colors"); time.sleep(3); shot("custom")
-    tap("Done"); tap("Clash")
-    tap("Effects"); time.sleep(1); shot("effects")
-    tap("Text"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(3); shot("typing")
-    sh("input keyevent ENTER"); time.sleep(3); shot("text")
-    tap("Style"); time.sleep(4); shot("style-clash")
-    tap("Video"); tap("15 s"); tap("720p", scroll=True, wait=60); time.sleep(2)
+    go("Color", "All palettes"); shot("color")
+    tap("Clash"); time.sleep(6); shot("color-clash")
+    go("Effects", "Club lights"); shot("effects")
+    go("Text", "Your name or a title"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(5)
+    sh("input keyevent ENTER"); time.sleep(5); shot("text")
+    go("Style", "scenes on"); shot("style-clash")
+    go("Video", "Part of the track")
+    pick("15 s"); pick("720p")
     # Drag the right end of the selection to the left until two seconds are left: drawing is slow here
     a, y0, c, y1 = map(int, re.findall(r"\d+", find("Waveform", exact=False).get("bounds")))
     side = 12 * int(re.search(r"(\d+)", sh("wm density")).group(1)) / 160
@@ -129,7 +151,7 @@ def main():
     x = at(57.1) + side / 2
     sh(f"input swipe {int(x)} {(y0 + y1) // 2} {int(x - at(12.6) + at(0))} {(y0 + y1) // 2} 900"); time.sleep(2); shot("video")
     print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
-    tap("9:16", scroll=True, wait=60); time.sleep(3); shot("tall"); tap("1:1"); time.sleep(3); shot("square")
+    pick("9:16"); shot("tall"); pick("1:1"); shot("square")
     print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
 
     sh("cmd uimode night yes", check=False)
@@ -138,18 +160,26 @@ def main():
     sh("settings put system user_rotation 0"); time.sleep(5)
 
     # One scene for the export: the skull, the only one with a model behind it
-    tap("Style")
+    go("Style", "scenes on")
     for _ in range(10):
         n = find("Skull")
         if n is not None: break
         time.sleep(3)
-    x, y = centre(n); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(3); shot("one-scene")
+    x, y = centre(n)
+    for _ in range(6):
+        if find("1 of 60 scenes on", exact=False) is not None: break
+        sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
+    shot("one-scene")
     print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
     subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
 
-    tap("Export"); time.sleep(3)
-    if find("Allow") is not None: shot("ask"); tap("Allow"); time.sleep(2)
-    time.sleep(6); shot("exporting")
+    for _ in range(8):
+        if find("Allow") is not None: shot("ask"); tap("Allow"); time.sleep(3)
+        if find("Exporting", exact=False) is not None or find("Cancel") is not None: break
+        n = find("Export")
+        if n is not None: sh("input tap %d %d" % centre(n))
+        time.sleep(4)
+    shot("exporting")
     # Leave the app and do not come back: the export has to finish by itself
     sh("input keyevent HOME"); time.sleep(4)
     t0 = time.time()
