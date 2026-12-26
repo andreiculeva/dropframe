@@ -1,0 +1,1292 @@
+--------- beginning of main
+12-26 20:05:46.636 I/Dropframe( 2364): speakers ready in 1088 ms
+12-26 20:05:51.714 I/Dropframe( 2364): doodles ready in 976 ms
+12-26 20:05:56.160 I/Dropframe( 2364): lasers ready in 2604 ms
+12-26 20:05:58.409 I/Dropframe( 2364): aurora ready in 1791 ms
+12-26 20:06:01.183 I/Dropframe( 2364): vinyl ready in 1819 ms
+12-26 20:06:06.450 I/Dropframe( 2364): skull ready in 1712 ms
+12-26 20:06:09.935 I/Dropframe( 2364): crawler ready in 3139 ms
+12-26 20:06:12.997 I/Dropframe( 2364): jelly ready in 2909 ms
+12-26 20:06:15.926 I/Dropframe( 2364): swarm ready in 2787 ms
+--------- beginning of crash
+12-26 20:06:20.128 E/AndroidRuntime( 1230): FATAL EXCEPTION: main
+12-26 20:06:20.128 E/AndroidRuntime( 1230): Process: com.google.android.apps.nexuslauncher, PID: 1230
+12-26 20:06:20.128 E/AndroidRuntime( 1230): java.lang.NullPointerException: mNativeObject of Surface(name=TaskFragment{93bfeb0 mode=fullscreen})/@0xa96f8c2 is null. Have you called release() already?
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.view.SurfaceControl.checkNotReleased(SurfaceControl.java:1600)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.view.SurfaceControl.-$$Nest$mcheckNotReleased(Unknown Source:0)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.view.SurfaceControl$Transaction.reparent(SurfaceControl.java:3475)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at com.google.android.apps.nexuslauncher.overlay.d.a(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:25)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at com.google.android.apps.nexuslauncher.overlay.b.run(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:91)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.os.Handler.handleCallback(Handler.java:959)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.os.Looper.loopOnce(Looper.java:232)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.os.Looper.loop(Looper.java:317)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at java.lang.reflect.Method.invoke(Native Method)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-26 20:06:20.128 E/AndroidRuntime( 1230): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-26 20:06:20.707 I/Dropframe( 2364): smoke ready in 4371 ms
+12-26 20:06:23.088 I/Dropframe( 2364): arc ready in 0 ms
+12-26 20:06:24.001 E/Dropframe( 2364): This phone cannot run coral
+12-26 20:06:24.001 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile coral: 
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.001 E/Dropframe( 2364): Thumbnail coral failed
+12-26 20:06:24.001 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.042 E/Dropframe( 2364): This phone cannot run shatter
+12-26 20:06:24.042 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile shatter: 
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.042 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.064 E/Dropframe( 2364): Thumbnail shatter failed
+12-26 20:06:24.064 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.064 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.110 E/Dropframe( 2364): This phone cannot run circuit
+12-26 20:06:24.110 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile circuit: 
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.110 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.115 E/Dropframe( 2364): Thumbnail circuit failed
+12-26 20:06:24.115 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.115 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.156 E/Dropframe( 2364): This phone cannot run helix
+12-26 20:06:24.156 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile helix: 
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.156 E/Dropframe( 2364): Thumbnail helix failed
+12-26 20:06:24.156 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.156 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.210 E/Dropframe( 2364): This phone cannot run planet
+12-26 20:06:24.210 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile planet: 
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.210 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.214 E/Dropframe( 2364): Thumbnail planet failed
+12-26 20:06:24.214 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.214 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.262 E/Dropframe( 2364): This phone cannot run warp
+12-26 20:06:24.262 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile warp: 
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.262 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.263 E/Dropframe( 2364): Thumbnail warp failed
+12-26 20:06:24.263 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.263 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.340 E/Dropframe( 2364): This phone cannot run stairs
+12-26 20:06:24.340 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile stairs: 
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.340 E/Dropframe( 2364): Thumbnail stairs failed
+12-26 20:06:24.340 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.340 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.393 I/Dropframe( 2364): gears ready in 5 ms
+12-26 20:06:24.480 E/Dropframe( 2364): This phone cannot run digits
+12-26 20:06:24.480 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile digits: 
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.480 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.514 E/Dropframe( 2364): Thumbnail digits failed
+12-26 20:06:24.514 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.514 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.577 I/Dropframe( 2364): scope ready in 0 ms
+12-26 20:06:24.724 E/Dropframe( 2364): This phone cannot run ribbons
+12-26 20:06:24.724 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile ribbons: 
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.724 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.731 E/Dropframe( 2364): Thumbnail ribbons failed
+12-26 20:06:24.731 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.731 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.775 E/Dropframe( 2364): This phone cannot run blobs
+12-26 20:06:24.775 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile blobs: 
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.775 E/Dropframe( 2364): Thumbnail blobs failed
+12-26 20:06:24.775 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.775 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.822 E/Dropframe( 2364): This phone cannot run fractal
+12-26 20:06:24.822 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile fractal: 
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.822 E/Dropframe( 2364): Thumbnail fractal failed
+12-26 20:06:24.822 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.822 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.864 E/Dropframe( 2364): This phone cannot run julia
+12-26 20:06:24.864 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile julia: 
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.864 E/Dropframe( 2364): Thumbnail julia failed
+12-26 20:06:24.864 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.864 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.919 E/Dropframe( 2364): This phone cannot run flower
+12-26 20:06:24.919 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile flower: 
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.919 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.920 E/Dropframe( 2364): Thumbnail flower failed
+12-26 20:06:24.920 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.920 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.963 E/Dropframe( 2364): This phone cannot run highway
+12-26 20:06:24.963 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile highway: 
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.963 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:24.982 E/Dropframe( 2364): Thumbnail highway failed
+12-26 20:06:24.982 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:24.982 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.034 E/Dropframe( 2364): This phone cannot run rain
+12-26 20:06:25.034 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile rain: 
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.034 E/Dropframe( 2364): Thumbnail rain failed
+12-26 20:06:25.034 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.034 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.096 E/Dropframe( 2364): This phone cannot run bounce
+12-26 20:06:25.096 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile bounce: 
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.096 E/Dropframe( 2364): Thumbnail bounce failed
+12-26 20:06:25.096 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.096 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.202 I/Dropframe( 2364): facade ready in 5 ms
+12-26 20:06:25.249 E/Dropframe( 2364): This phone cannot run eclipse
+12-26 20:06:25.249 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile eclipse: 
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.249 E/Dropframe( 2364): Thumbnail eclipse failed
+12-26 20:06:25.249 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.249 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.300 E/Dropframe( 2364): This phone cannot run scales
+12-26 20:06:25.300 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile scales: 
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.300 E/Dropframe( 2364): Thumbnail scales failed
+12-26 20:06:25.300 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.300 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.342 E/Dropframe( 2364): This phone cannot run inkblot
+12-26 20:06:25.342 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile inkblot: 
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.342 E/Dropframe( 2364): Thumbnail inkblot failed
+12-26 20:06:25.342 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.342 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.392 E/Dropframe( 2364): This phone cannot run terrain
+12-26 20:06:25.392 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile terrain: 
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.392 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.404 E/Dropframe( 2364): Thumbnail terrain failed
+12-26 20:06:25.404 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.404 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.445 E/Dropframe( 2364): This phone cannot run console
+12-26 20:06:25.445 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile console: 
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.445 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.449 E/Dropframe( 2364): Thumbnail console failed
+12-26 20:06:25.449 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.449 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.491 E/Dropframe( 2364): This phone cannot run code
+12-26 20:06:25.491 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile code: 
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.491 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.502 E/Dropframe( 2364): Thumbnail code failed
+12-26 20:06:25.502 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.502 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.551 E/Dropframe( 2364): This phone cannot run trails
+12-26 20:06:25.551 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile trails: 
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.551 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.562 E/Dropframe( 2364): Thumbnail trails failed
+12-26 20:06:25.562 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.562 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.623 E/Dropframe( 2364): This phone cannot run shrooms
+12-26 20:06:25.623 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile shrooms: 
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.623 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.632 E/Dropframe( 2364): Thumbnail shrooms failed
+12-26 20:06:25.632 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.632 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.676 E/Dropframe( 2364): This phone cannot run moth
+12-26 20:06:25.676 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile moth: 
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.676 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.677 E/Dropframe( 2364): Thumbnail moth failed
+12-26 20:06:25.677 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.677 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.726 E/Dropframe( 2364): This phone cannot run cubes
+12-26 20:06:25.726 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile cubes: 
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.726 E/Dropframe( 2364): Thumbnail cubes failed
+12-26 20:06:25.726 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.726 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.841 I/Dropframe( 2364): cassette ready in 32 ms
+12-26 20:06:25.888 E/Dropframe( 2364): This phone cannot run keys
+12-26 20:06:25.888 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile keys: 
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.888 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:25.891 E/Dropframe( 2364): Thumbnail keys failed
+12-26 20:06:25.891 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:25.891 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.042 I/Dropframe( 2364): pendulum ready in 0 ms
+12-26 20:06:26.196 E/Dropframe( 2364): This phone cannot run clock
+12-26 20:06:26.196 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile clock: 
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.196 E/Dropframe( 2364): Thumbnail clock failed
+12-26 20:06:26.196 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.196 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.413 E/Dropframe( 2364): This phone cannot run knot
+12-26 20:06:26.413 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile knot: 
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.413 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.414 E/Dropframe( 2364): Thumbnail knot failed
+12-26 20:06:26.414 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.414 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.495 E/Dropframe( 2364): This phone cannot run ocean
+12-26 20:06:26.495 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile ocean: 
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.495 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.503 E/Dropframe( 2364): Thumbnail ocean failed
+12-26 20:06:26.503 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.503 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.545 E/Dropframe( 2364): This phone cannot run pipes
+12-26 20:06:26.545 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile pipes: 
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.545 E/Dropframe( 2364): Thumbnail pipes failed
+12-26 20:06:26.545 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.545 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.608 E/Dropframe( 2364): This phone cannot run balloons
+12-26 20:06:26.608 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile balloons: 
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.608 E/Dropframe( 2364): Thumbnail balloons failed
+12-26 20:06:26.608 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.608 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.658 E/Dropframe( 2364): This phone cannot run confetti
+12-26 20:06:26.658 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile confetti: 
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.658 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.672 E/Dropframe( 2364): Thumbnail confetti failed
+12-26 20:06:26.672 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.672 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.720 E/Dropframe( 2364): This phone cannot run dominoes
+12-26 20:06:26.720 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dominoes: 
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.720 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:26.736 E/Dropframe( 2364): Thumbnail dominoes failed
+12-26 20:06:26.736 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:26.736 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.006 I/Dropframe( 2364): shapes ready in 167 ms
+12-26 20:06:27.245 E/Dropframe( 2364): This phone cannot run blocks
+12-26 20:06:27.245 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile blocks: 
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.245 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.247 E/Dropframe( 2364): Thumbnail blocks failed
+12-26 20:06:27.247 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.247 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.319 E/Dropframe( 2364): This phone cannot run tunnel
+12-26 20:06:27.319 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile tunnel: 
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.319 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.320 E/Dropframe( 2364): Thumbnail tunnel failed
+12-26 20:06:27.320 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.320 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.377 E/Dropframe( 2364): This phone cannot run dots
+12-26 20:06:27.377 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.377 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.450 E/Dropframe( 2364): Thumbnail dots failed
+12-26 20:06:27.450 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.450 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.588 E/Dropframe( 2364): This phone cannot run machine
+12-26 20:06:27.588 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile machine: 
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.588 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.589 E/Dropframe( 2364): Thumbnail machine failed
+12-26 20:06:27.589 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.589 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.653 E/Dropframe( 2364): This phone cannot run iris
+12-26 20:06:27.653 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile iris: 
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.653 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.665 E/Dropframe( 2364): Thumbnail iris failed
+12-26 20:06:27.665 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.665 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.749 E/Dropframe( 2364): This phone cannot run bars
+12-26 20:06:27.749 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile bars: 
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.749 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.750 E/Dropframe( 2364): Thumbnail bars failed
+12-26 20:06:27.750 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.750 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.830 I/Dropframe( 2364): liquid ready in 0 ms
+12-26 20:06:27.946 E/Dropframe( 2364): This phone cannot run orb
+12-26 20:06:27.946 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile orb: 
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:27.946 E/Dropframe( 2364): Thumbnail orb failed
+12-26 20:06:27.946 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:27.946 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:28.001 E/Dropframe( 2364): This phone cannot run corridor
+12-26 20:06:28.001 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile corridor: 
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.l(Unknown Source:10)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:06:28.001 E/Dropframe( 2364): Thumbnail corridor failed
+12-26 20:06:28.001 E/Dropframe( 2364): java.lang.IllegalStateException: Could not compile dots: 
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.c(Unknown Source:57)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.h(Unknown Source:54)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.l(Unknown Source:36)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.g(Unknown Source:0)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.f(Unknown Source:18)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.k(Unknown Source:26)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at c.g.n(Unknown Source:71)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at e.f.run(Unknown Source:26)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.guardedRun(GLSurfaceView.java:1502)
+12-26 20:06:28.001 E/Dropframe( 2364): 	at android.opengl.GLSurfaceView$GLThread.run(GLSurfaceView.java:1272)
+12-26 20:07:38.519 I/Dropframe( 2364): speakers ready in 3597 ms
+12-26 20:07:45.099 I/Dropframe( 2364): doodles ready in 1818 ms
+12-26 20:07:53.036 I/Dropframe( 2364): lasers ready in 4960 ms
+12-26 20:07:58.190 I/Dropframe( 2364): aurora ready in 228 ms
+12-26 20:08:02.078 I/Dropframe( 2364): vinyl ready in 659 ms
+12-26 20:08:02.437 I/Dropframe( 2364): skull ready in 240 ms
+12-26 20:08:02.888 I/Dropframe( 2364): crawler ready in 410 ms
+12-26 20:08:03.016 I/Dropframe( 2364): jelly ready in 87 ms
+12-26 20:08:03.109 I/Dropframe( 2364): swarm ready in 51 ms
+12-26 20:08:03.214 I/Dropframe( 2364): smoke ready in 65 ms
+12-26 20:08:03.511 I/Dropframe( 2364): arc ready in 256 ms
+12-26 20:08:03.743 I/Dropframe( 2364): coral ready in 190 ms
+12-26 20:08:04.024 I/Dropframe( 2364): shatter ready in 240 ms
+12-26 20:08:04.244 I/Dropframe( 2364): circuit ready in 179 ms
+12-26 20:08:04.475 I/Dropframe( 2364): helix ready in 191 ms
+12-26 20:08:04.814 I/Dropframe( 2364): planet ready in 298 ms
+12-26 20:08:05.032 I/Dropframe( 2364): warp ready in 176 ms
+12-26 20:08:05.245 I/Dropframe( 2364): stairs ready in 170 ms
+12-26 20:08:05.481 I/Dropframe( 2364): gears ready in 194 ms
+12-26 20:08:05.714 I/Dropframe( 2364): digits ready in 192 ms
+12-26 20:08:05.975 I/Dropframe( 2364): scope ready in 220 ms
+12-26 20:08:06.258 I/Dropframe( 2364): ribbons ready in 242 ms
+12-26 20:08:06.520 I/Dropframe( 2364): blobs ready in 220 ms
+12-26 20:08:06.805 I/Dropframe( 2364): fractal ready in 245 ms
+12-26 20:08:07.015 I/Dropframe( 2364): julia ready in 168 ms
+12-26 20:08:07.344 I/Dropframe( 2364): flower ready in 288 ms
+12-26 20:08:07.609 I/Dropframe( 2364): highway ready in 225 ms
+12-26 20:08:07.978 I/Dropframe( 2364): rain ready in 328 ms
+12-26 20:08:08.279 I/Dropframe( 2364): bounce ready in 260 ms
+12-26 20:08:08.532 I/Dropframe( 2364): facade ready in 211 ms
+12-26 20:08:08.812 I/Dropframe( 2364): eclipse ready in 239 ms
+12-26 20:08:09.049 I/Dropframe( 2364): scales ready in 195 ms
+12-26 20:08:09.457 I/Dropframe( 2364): inkblot ready in 363 ms
+12-26 20:08:10.155 I/Dropframe( 2364): terrain ready in 655 ms
+12-26 20:08:10.485 I/Dropframe( 2364): console ready in 289 ms
+12-26 20:08:10.864 I/Dropframe( 2364): code ready in 338 ms
+12-26 20:08:11.319 I/Dropframe( 2364): trails ready in 342 ms
+12-26 20:08:11.734 I/Dropframe( 2364): shrooms ready in 374 ms
+12-26 20:08:12.079 I/Dropframe( 2364): moth ready in 304 ms
+12-26 20:08:12.390 I/Dropframe( 2364): cubes ready in 271 ms
+12-26 20:08:12.806 I/Dropframe( 2364): cassette ready in 323 ms
+12-26 20:08:13.355 I/Dropframe( 2364): keys ready in 357 ms
+12-26 20:08:13.735 I/Dropframe( 2364): pendulum ready in 339 ms
+12-26 20:08:14.257 I/Dropframe( 2364): clock ready in 400 ms
+12-26 20:08:14.537 I/Dropframe( 2364): knot ready in 238 ms
+12-26 20:08:14.933 I/Dropframe( 2364): ocean ready in 352 ms
+12-26 20:08:15.818 I/Dropframe( 2364): pipes ready in 769 ms
+12-26 20:08:20.435 I/Dropframe( 2364): balloons ready in 614 ms
+12-26 20:08:28.130 I/Dropframe( 2364): confetti ready in 1595 ms
+12-26 20:08:32.219 I/Dropframe( 2364): dominoes ready in 1574 ms
+12-26 20:08:33.973 I/Dropframe( 2364): shapes ready in 1609 ms
+12-26 20:08:34.836 I/Dropframe( 2364): blocks ready in 653 ms
+12-26 20:08:35.681 I/Dropframe( 2364): tunnel ready in 567 ms
+12-26 20:08:36.001 I/Dropframe( 2364): dots ready in 278 ms
+12-26 20:08:36.269 I/Dropframe( 2364): machine ready in 227 ms
+12-26 20:08:36.739 I/Dropframe( 2364): iris ready in 428 ms
+12-26 20:08:36.940 I/Dropframe( 2364): bars ready in 160 ms
+12-26 20:08:37.172 I/Dropframe( 2364): liquid ready in 191 ms
+12-26 20:08:37.444 I/Dropframe( 2364): orb ready in 230 ms
+12-26 20:08:37.695 I/Dropframe( 2364): corridor ready in 209 ms
+12-26 20:08:45.719 I/Dropframe( 2364): speakers ready in 412 ms
+12-26 20:08:45.908 I/Dropframe( 2364): doodles ready in 138 ms
+12-26 20:08:45.993 I/Dropframe( 2364): lasers ready in 42 ms
+12-26 20:08:46.107 I/Dropframe( 2364): aurora ready in 73 ms
+12-26 20:08:46.217 I/Dropframe( 2364): vinyl ready in 68 ms
+12-26 20:08:46.316 I/Dropframe( 2364): skull ready in 58 ms
+12-26 20:08:46.682 I/Dropframe( 2364): crawler ready in 325 ms
+12-26 20:08:46.767 I/Dropframe( 2364): jelly ready in 44 ms
+12-26 20:08:46.850 I/Dropframe( 2364): swarm ready in 42 ms
+12-26 20:08:46.947 I/Dropframe( 2364): smoke ready in 55 ms
+12-26 20:08:47.062 I/Dropframe( 2364): arc ready in 75 ms
+12-26 20:08:47.151 I/Dropframe( 2364): coral ready in 48 ms
+12-26 20:08:47.243 I/Dropframe( 2364): shatter ready in 52 ms
+12-26 20:08:47.313 I/Dropframe( 2364): circuit ready in 29 ms
+12-26 20:08:47.407 I/Dropframe( 2364): helix ready in 52 ms
+12-26 20:08:47.513 I/Dropframe( 2364): planet ready in 65 ms
+12-26 20:08:47.595 I/Dropframe( 2364): warp ready in 41 ms
+12-26 20:08:47.698 I/Dropframe( 2364): stairs ready in 61 ms
+12-26 20:08:47.843 I/Dropframe( 2364): gears ready in 104 ms
+12-26 20:08:47.936 I/Dropframe( 2364): digits ready in 52 ms
+12-26 20:08:48.040 I/Dropframe( 2364): scope ready in 62 ms
+12-26 20:08:48.196 I/Dropframe( 2364): ribbons ready in 115 ms
+12-26 20:08:48.329 I/Dropframe( 2364): blobs ready in 90 ms
+12-26 20:08:48.428 I/Dropframe( 2364): fractal ready in 57 ms
+12-26 20:08:48.509 I/Dropframe( 2364): julia ready in 40 ms
+12-26 20:08:48.675 I/Dropframe( 2364): flower ready in 124 ms
+12-26 20:08:48.811 I/Dropframe( 2364): highway ready in 96 ms
+12-26 20:08:49.055 I/Dropframe( 2364): rain ready in 200 ms
+12-26 20:08:49.233 I/Dropframe( 2364): bounce ready in 135 ms
+12-26 20:08:49.396 I/Dropframe( 2364): facade ready in 123 ms
+12-26 20:08:49.488 I/Dropframe( 2364): eclipse ready in 52 ms
+12-26 20:08:49.575 I/Dropframe( 2364): scales ready in 47 ms
+12-26 20:08:49.679 I/Dropframe( 2364): inkblot ready in 63 ms
+12-26 20:08:49.877 I/Dropframe( 2364): terrain ready in 156 ms
+12-26 20:08:49.960 I/Dropframe( 2364): console ready in 42 ms
+12-26 20:08:50.040 I/Dropframe( 2364): code ready in 39 ms
+12-26 20:08:50.176 I/Dropframe( 2364): trails ready in 95 ms
+12-26 20:08:50.382 I/Dropframe( 2364): shrooms ready in 162 ms
+12-26 20:08:50.558 I/Dropframe( 2364): moth ready in 133 ms
+12-26 20:08:50.642 I/Dropframe( 2364): cubes ready in 43 ms
+12-26 20:08:50.740 I/Dropframe( 2364): cassette ready in 57 ms
+12-26 20:08:50.808 I/Dropframe( 2364): keys ready in 26 ms
+12-26 20:08:50.903 I/Dropframe( 2364): pendulum ready in 54 ms
+12-26 20:08:51.007 I/Dropframe( 2364): clock ready in 62 ms
+12-26 20:08:55.305 I/Dropframe( 2364): knot ready in 279 ms
+12-26 20:08:55.587 I/Dropframe( 2364): speakers ready in 276 ms
+12-26 20:08:55.735 I/Dropframe( 2364): doodles ready in 107 ms
+12-26 20:08:55.859 I/Dropframe( 2364): lasers ready in 83 ms
+12-26 20:08:56.021 I/Dropframe( 2364): aurora ready in 120 ms
+12-26 20:08:56.109 I/Dropframe( 2364): vinyl ready in 47 ms
+12-26 20:08:56.226 I/Dropframe( 2364): skull ready in 76 ms
+12-26 20:08:56.640 I/Dropframe( 2364): crawler ready in 368 ms
+12-26 20:08:56.775 I/Dropframe( 2364): jelly ready in 93 ms
+12-26 20:08:56.890 I/Dropframe( 2364): swarm ready in 73 ms
+12-26 20:08:57.107 I/Dropframe( 2364): smoke ready in 171 ms
+12-26 20:08:57.328 I/Dropframe( 2364): arc ready in 181 ms
+12-26 20:08:57.408 I/Dropframe( 2364): coral ready in 37 ms
+12-26 20:08:57.505 I/Dropframe( 2364): shatter ready in 56 ms
+12-26 20:08:57.575 I/Dropframe( 2364): circuit ready in 29 ms
+12-26 20:08:57.679 I/Dropframe( 2364): helix ready in 62 ms
+12-26 20:08:57.772 I/Dropframe( 2364): planet ready in 52 ms
+12-26 20:08:57.853 I/Dropframe( 2364): warp ready in 41 ms
+12-26 20:08:57.942 I/Dropframe( 2364): stairs ready in 46 ms
+12-26 20:08:58.160 I/Dropframe( 2364): gears ready in 176 ms
+12-26 20:08:58.301 I/Dropframe( 2364): digits ready in 97 ms
+12-26 20:08:58.397 I/Dropframe( 2364): scope ready in 55 ms
+12-26 20:08:58.514 I/Dropframe( 2364): ribbons ready in 77 ms
+12-26 20:08:58.621 I/Dropframe( 2364): blobs ready in 65 ms
+12-26 20:08:58.721 I/Dropframe( 2364): fractal ready in 59 ms
+12-26 20:08:58.834 I/Dropframe( 2364): julia ready in 68 ms
+12-26 20:08:59.172 I/Dropframe( 2364): flower ready in 280 ms
+12-26 20:08:59.411 I/Dropframe( 2364): highway ready in 197 ms
+12-26 20:08:59.616 I/Dropframe( 2364): rain ready in 163 ms
+12-26 20:08:59.707 I/Dropframe( 2364): bounce ready in 50 ms
+12-26 20:08:59.786 I/Dropframe( 2364): facade ready in 38 ms
+12-26 20:08:59.878 I/Dropframe( 2364): eclipse ready in 51 ms
+12-26 20:08:59.954 I/Dropframe( 2364): scales ready in 35 ms
+12-26 20:09:00.063 I/Dropframe( 2364): inkblot ready in 66 ms
+12-26 20:09:00.414 I/Dropframe( 2364): terrain ready in 310 ms
+12-26 20:09:00.525 I/Dropframe( 2364): console ready in 71 ms
+12-26 20:09:00.721 I/Dropframe( 2364): code ready in 147 ms
+12-26 20:09:00.959 I/Dropframe( 2364): trails ready in 196 ms
+12-26 20:09:01.188 I/Dropframe( 2364): shrooms ready in 187 ms
+12-26 20:09:01.293 I/Dropframe( 2364): moth ready in 58 ms
+12-26 20:09:01.385 I/Dropframe( 2364): cubes ready in 52 ms
+12-26 20:09:01.472 I/Dropframe( 2364): cassette ready in 45 ms
+12-26 20:09:01.544 I/Dropframe( 2364): keys ready in 32 ms
+12-26 20:09:01.675 I/Dropframe( 2364): pendulum ready in 90 ms
+12-26 20:09:01.836 I/Dropframe( 2364): clock ready in 118 ms
+12-26 20:09:02.024 I/Dropframe( 2364): knot ready in 143 ms
+12-26 20:09:02.116 I/Dropframe( 2364): ocean ready in 49 ms
+12-26 20:09:02.301 I/Dropframe( 2364): pipes ready in 143 ms
+12-26 20:09:02.392 I/Dropframe( 2364): balloons ready in 50 ms
+12-26 20:09:02.500 I/Dropframe( 2364): confetti ready in 67 ms
+12-26 20:09:06.860 I/Dropframe( 2364): speakers ready in 212 ms
+12-26 20:09:07.104 I/Dropframe( 2364): doodles ready in 194 ms
+12-26 20:09:07.202 I/Dropframe( 2364): lasers ready in 58 ms
+12-26 20:09:07.354 I/Dropframe( 2364): aurora ready in 111 ms
+12-26 20:09:07.466 I/Dropframe( 2364): vinyl ready in 70 ms
+12-26 20:09:07.709 I/Dropframe( 2364): skull ready in 202 ms
+12-26 20:09:08.190 I/Dropframe( 2364): crawler ready in 441 ms
+12-26 20:09:08.318 I/Dropframe( 2364): jelly ready in 86 ms
+12-26 20:09:08.410 I/Dropframe( 2364): swarm ready in 50 ms
+12-26 20:09:08.531 I/Dropframe( 2364): smoke ready in 81 ms
+12-26 20:09:08.833 I/Dropframe( 2364): arc ready in 256 ms
+12-26 20:09:09.011 I/Dropframe( 2364): coral ready in 132 ms
+12-26 20:09:09.118 I/Dropframe( 2364): shatter ready in 65 ms
+12-26 20:09:09.198 I/Dropframe( 2364): circuit ready in 38 ms
+12-26 20:09:09.310 I/Dropframe( 2364): helix ready in 72 ms
+12-26 20:09:09.458 I/Dropframe( 2364): planet ready in 104 ms
+12-26 20:09:09.548 I/Dropframe( 2364): warp ready in 49 ms
+12-26 20:09:09.748 I/Dropframe( 2364): stairs ready in 156 ms
+12-26 20:09:09.828 I/Dropframe( 2364): gears ready in 39 ms
+12-26 20:09:09.902 I/Dropframe( 2364): digits ready in 32 ms
+12-26 20:09:09.998 I/Dropframe( 2364): scope ready in 54 ms
+12-26 20:09:10.148 I/Dropframe( 2364): ribbons ready in 106 ms
+12-26 20:09:10.259 I/Dropframe( 2364): blobs ready in 71 ms
+12-26 20:09:10.357 I/Dropframe( 2364): fractal ready in 58 ms
+12-26 20:09:10.431 I/Dropframe( 2364): julia ready in 32 ms
+12-26 20:09:10.525 I/Dropframe( 2364): flower ready in 53 ms
+12-26 20:09:10.625 I/Dropframe( 2364): highway ready in 59 ms
+12-26 20:09:10.804 I/Dropframe( 2364): rain ready in 139 ms
+12-26 20:09:10.913 I/Dropframe( 2364): bounce ready in 66 ms
+12-26 20:09:10.994 I/Dropframe( 2364): facade ready in 40 ms
+12-26 20:09:11.076 I/Dropframe( 2364): eclipse ready in 41 ms
+12-26 20:09:11.169 I/Dropframe( 2364): scales ready in 52 ms
+12-26 20:09:11.262 I/Dropframe( 2364): inkblot ready in 51 ms
+12-26 20:09:11.470 I/Dropframe( 2364): terrain ready in 168 ms
+12-26 20:09:11.545 I/Dropframe( 2364): console ready in 34 ms
+12-26 20:09:11.623 I/Dropframe( 2364): code ready in 36 ms
+12-26 20:09:11.741 I/Dropframe( 2364): trails ready in 77 ms
+12-26 20:09:11.894 I/Dropframe( 2364): shrooms ready in 113 ms
+12-26 20:09:12.014 I/Dropframe( 2364): moth ready in 78 ms
+12-26 20:09:12.115 I/Dropframe( 2364): cubes ready in 60 ms
+12-26 20:09:12.244 I/Dropframe( 2364): cassette ready in 87 ms
+12-26 20:09:12.332 I/Dropframe( 2364): keys ready in 46 ms
+12-26 20:09:12.456 I/Dropframe( 2364): pendulum ready in 83 ms
+12-26 20:09:12.569 I/Dropframe( 2364): clock ready in 71 ms
+12-26 20:09:12.678 I/Dropframe( 2364): knot ready in 68 ms
+12-26 20:09:12.800 I/Dropframe( 2364): ocean ready in 81 ms
+12-26 20:09:13.069 I/Dropframe( 2364): pipes ready in 228 ms
+12-26 20:09:13.285 I/Dropframe( 2364): balloons ready in 175 ms
+12-26 20:09:13.478 I/Dropframe( 2364): confetti ready in 152 ms
+12-26 20:09:13.559 I/Dropframe( 2364): dominoes ready in 39 ms
+12-26 20:09:13.677 I/Dropframe( 2364): shapes ready in 77 ms
+12-26 20:09:13.799 I/Dropframe( 2364): blocks ready in 81 ms
+12-26 20:09:13.880 I/Dropframe( 2364): tunnel ready in 38 ms
+12-26 20:09:13.957 I/Dropframe( 2364): dots ready in 36 ms
+12-26 20:09:14.036 I/Dropframe( 2364): machine ready in 37 ms
+12-26 20:09:14.150 I/Dropframe( 2364): iris ready in 74 ms
+12-26 20:09:14.283 I/Dropframe( 2364): bars ready in 91 ms
+12-26 20:09:14.442 I/Dropframe( 2364): liquid ready in 113 ms
+12-26 20:09:14.543 I/Dropframe( 2364): orb ready in 59 ms
+12-26 20:09:14.628 I/Dropframe( 2364): corridor ready in 44 ms
+12-26 20:15:04.249 E/AndroidRuntime( 5567): FATAL EXCEPTION: main
+12-26 20:15:04.249 E/AndroidRuntime( 5567): PID: 5567
+12-26 20:15:04.249 E/AndroidRuntime( 5567): java.lang.IllegalStateException: Error while registering UiTestAutomationService for user 0.
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.app.UiAutomationConnection.registerUiTestAutomationServiceLocked(UiAutomationConnection.java:654)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.app.UiAutomationConnection.connect(UiAutomationConnection.java:119)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.app.UiAutomation.connectWithTimeout(UiAutomation.java:385)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.app.UiAutomation.connect(UiAutomation.java:330)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at com.android.uiautomator.core.UiAutomationShellWrapper.connect(UiAutomationShellWrapper.java:36)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at com.android.commands.uiautomator.DumpCommand.run(DumpCommand.java:78)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at com.android.commands.uiautomator.Launcher.main(Launcher.java:83)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:369)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): Caused by: android.os.DeadObjectException
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.os.BinderProxy.transactNative(Native Method)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.os.BinderProxy.transact(BinderProxy.java:586)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.view.accessibility.IAccessibilityManager$Stub$Proxy.registerUiTestAutomationService(IAccessibilityManager.java:1097)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	at android.app.UiAutomationConnection.registerUiTestAutomationServiceLocked(UiAutomationConnection.java:651)
+12-26 20:15:04.249 E/AndroidRuntime( 5567): 	... 8 more
+12-26 20:15:04.251 E/AndroidRuntime( 5567): Error reporting crash
+12-26 20:15:04.251 E/AndroidRuntime( 5567): java.lang.RuntimeException: Bad file descriptor
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.BinderProxy.transactNative(Native Method)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.BinderProxy.transact(BinderProxy.java:586)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:441)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.ServiceManager.rawGetService(ServiceManager.java:428)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.os.ServiceManager.getService(ServiceManager.java:175)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.app.ActivityManager$3.create(ActivityManager.java:5692)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.app.ActivityManager$3.create(ActivityManager.java:5689)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.util.Singleton.get(Singleton.java:44)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at android.app.ActivityManager.getService(ActivityManager.java:5680)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:170)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+12-26 20:15:04.251 E/AndroidRuntime( 5567): 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
