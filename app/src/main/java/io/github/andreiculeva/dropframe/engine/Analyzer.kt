@@ -444,6 +444,8 @@ class Analyzer(private val inputRate: Int) {
             }
         }
 
+        bassSections(n, f, driving)?.let { return it }
+
         // Runs of beats with and without drive
         class Run(var on: Boolean, var from: Int, var to: Int)
         val runs = ArrayList<Run>()
@@ -495,6 +497,80 @@ class Analyzer(private val inputRate: Int) {
                     out.add(Section(SectionType.GROOVE, r.from, r.to, 0.2f))
                 }
             }
+        }
+        return out
+    }
+
+    /**
+     * Club tracks rarely stop the kick: what comes and goes is the bass under it. Where the low
+     * end clearly has two levels, a drop is the bar in which it returns, and everything between
+     * drops is groove, breakdown or build-up. Null when a track is not made that way.
+     */
+    private fun bassSections(n: Int, f: BeatFeatures, driving: BooleanArray): List<Section>? {
+        val bars = n / 4
+        if (bars < 16) return null
+        val level = FloatArray(bars) { b -> (0..3).map { f.low[b * 4 + it] }.sorted().let { (it[1] + it[2]) / 2f } }
+        val kicking = BooleanArray(bars) { b -> (0..3).count { driving[b * 4 + it] } >= 2 }
+        // Split the bars into two groups, quiet and heavy, where the groups differ most
+        val sorted = level.copyOf().also { it.sort() }
+        val sum = DoubleArray(bars + 1).also { for (i in 0 until bars) it[i + 1] = it[i] + sorted[i] }
+        var cut = 0f
+        var apart = 0f
+        var bestSpread = 0.0
+        for (i in 1 until bars) {
+            val lo = sum[i] / i
+            val hi = (sum[bars] - sum[i]) / (bars - i)
+            val spread = i.toDouble() * (bars - i) * (hi - lo) * (hi - lo)
+            if (spread > bestSpread) { bestSpread = spread; cut = ((lo + hi) / 2).toFloat(); apart = (lo / max(hi, 1e-6)).toFloat() }
+        }
+        if (bestSpread <= 0.0 || apart > 0.75f) return null
+        val full = BooleanArray(bars) { kicking[it] && level[it] > cut }
+        // Lone bars either way are fills, not sections
+        for (b in 1 until bars - 1) if (full[b - 1] == full[b + 1] && full[b] && !full[b - 1]) full[b] = false
+        val share = full.count { it } / bars.toFloat()
+        if (share < 0.12f || share > 0.93f) return null
+
+        val out = ArrayList<Section>()
+        fun add(type: SectionType, from: Int, to: Int, strength: Float) {
+            if (to <= from) return
+            val last = out.lastOrNull()
+            if (last != null && last.type == type && type != SectionType.DROP) { out.removeAt(out.size - 1); out.add(Section(type, last.fromBeat, to, last.strength)) }
+            else out.add(Section(type, from, to, strength))
+        }
+        var b = 0
+        var groove = 0f
+        var calm = 0f
+        while (b < bars) {
+            var e = b
+            while (e < bars && full[e] == full[b]) e++
+            val from = b * 4
+            val to = if (e == bars) n else e * 4
+            if (full[b]) {
+                if (groove + calm < 5f) add(SectionType.GROOVE, from, to, 0.2f)
+                else {
+                    val mid = min(to, from + 64)
+                    add(SectionType.DROP, from, mid, (0.30f + min(0.45f, groove / 128f) + calm / 64f).coerceAtMost(1f))
+                    add(SectionType.GROOVE, mid, to, 0.2f)
+                }
+                groove = 0f
+                calm = 0f
+            } else {
+                val len = to - from
+                val build = if (e == bars || b == 0 && len < 16) 0 else when { len >= 32 -> 16; len >= 16 -> 8; len >= 8 -> 4; else -> len }
+                // With the kick still going it is a groove; without it, a breakdown
+                var k = b
+                while (k < e && k * 4 < to - build) {
+                    var j = k
+                    while (j < e && j * 4 < to - build && kicking[j] == kicking[k]) j++
+                    val stop = if (j == e) to - build else min(j * 4, to - build)
+                    add(if (kicking[k]) SectionType.GROOVE else SectionType.CALM, k * 4, stop, 0.3f)
+                    if (kicking[k]) groove += stop - k * 4 else calm += stop - k * 4
+                    k = j
+                }
+                add(SectionType.BUILD, to - build, to, 0.5f)
+                if (kicking[e - 1]) groove += build else calm += build
+            }
+            b = e
         }
         return out
     }

@@ -75,6 +75,26 @@ class EngineTest {
         assertTrue(at > start + 2 && at < start + 12, "a 15 second clip should contain the drop")
     }
 
+    /** The kick never stops, the way club tracks are built; only the bass leaves and returns. */
+    @Test fun findsTheReturnOfTheBass() {
+        val x = track(129f, bars = 48)
+        val beat = 60f / 129f
+        for (i in x.indices) x[i] *= 0.5f
+        for (b in 0 until 48 * 4) {
+            val at = 0.21f + b * beat
+            val i0 = (at * rate).toInt()
+            for (i in 0 until (0.2f * rate).toInt()) if (i0 + i < x.size) {
+                val t = i / rate.toFloat()
+                if (b in 32 until 64) x[i0 + i] += 0.12f * exp(-t * 14) * sin(2 * PI.toFloat() * 55 * t)
+                if (b < 64 || b in 96 until 156 || b >= 160) x[i0 + i] += 0.5f * exp(-t * 6) * sin(2 * PI.toFloat() * 50 * t)
+            }
+        }
+        val a = analyse(x)
+        val drops = a.sections.filter { it.type == SectionType.DROP }.map { it.fromBeat }
+        assertTrue(drops.any { abs(a.timeOfBeat(it.toDouble()) - (0.21f + 96 * beat)) < 0.03f }, "no drop where the bass returns: $drops")
+        assertTrue(drops.size <= 3, "too many drops: $drops")
+    }
+
     @Test fun blockSizeDoesNotMatter() {
         val x = track(126f, bars = 16)
         assertEquals(analyse(x, block = 4096).beats.toList(), analyse(x, block = 777).beats.toList())
