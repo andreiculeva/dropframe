@@ -6,30 +6,97 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * The visual worlds. [calm] and [hard] say how well each one suits breakdowns and drops;
- * the timeline uses them as odds when it picks what to show.
+ * The visual worlds. The numbers say when each one fits the music, and the timeline uses them as
+ * odds: [calm] and [hard] for breakdowns and drops, then how much it likes a passage that is heavy
+ * in the bass ([low]), in voices and synths ([mid]) or in hats and percussion ([high]).
  */
-enum class Scene(val id: String, val calm: Float, val hard: Float) {
-    SHAPES("shapes", 0.45f, 1.0f),
-    BLOCKS("blocks", 0.12f, 1.0f),
-    TUNNEL("tunnel", 0.30f, 1.0f),
-    DOTS("dots", 1.00f, 0.55f),
-    MACHINE("machine", 0.90f, 0.60f),
-    IRIS("iris", 1.00f, 0.35f),
-    BARS("bars", 0.04f, 0.70f),
-    LIQUID("liquid", 1.00f, 0.45f),
-    ORB("orb", 0.50f, 0.90f),
-    CORRIDOR("corridor", 0.20f, 1.0f);
+enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float) {
+    SPEAKERS("speakers", 0.15f, 1f, 1f, 0f, 0f),
+    VINYL("vinyl", 0.6f, 0.7f, 0.6f, 0.2f, 0.2f),
+    DANCERS("dancers", 0.15f, 1f, 0.8f, 0.3f, 0f),
+    CROWD("crowd", 0.3f, 1f, 0.6f, 0.3f, 0.2f),
+    MOUTH("mouth", 0.4f, 0.6f, -0.3f, 1f, 0f),
+    SKULL("skull", 0.3f, 0.9f, 0.7f, 0.2f, -0.2f),
+    CRAWLER("crawler", 0.2f, 0.8f, 0.6f, -0.2f, 0.4f),
+    JELLY("jelly", 1f, 0.2f, 0.2f, 0.4f, -0.4f),
+    SWARM("swarm", 0.8f, 0.5f, -0.2f, 0.3f, 0.7f),
+    SMOKE("smoke", 1f, 0.2f, 0f, 0.6f, -0.5f),
+    ARC("arc", 0.15f, 1f, 0.3f, 0f, 1f),
+    CORAL("coral", 0.8f, 0.4f, 0.3f, 0.2f, 0f),
+    SHATTER("shatter", 0.4f, 0.8f, 0.1f, 0.2f, 0.7f),
+    CIRCUIT("circuit", 0.4f, 0.8f, 0f, 0f, 0.9f),
+    HELIX("helix", 0.8f, 0.6f, 0.2f, 0.5f, 0.1f),
+    PLANET("planet", 1f, 0.3f, 0.3f, 0.5f, -0.4f),
+    WARP("warp", 0.1f, 1f, 0.4f, -0.2f, 0.7f),
+    STAIRS("stairs", 0.7f, 0.6f, 0.3f, 0.2f, 0f),
+    GEARS("gears", 0.3f, 0.8f, 0.6f, -0.2f, 0.4f),
+    DIGITS("digits", 0.15f, 0.9f, -0.2f, 0f, 1f),
+    SCOPE("scope", 0.4f, 0.8f, 0.3f, 0.5f, 0.5f),
+    RIBBONS("ribbons", 1f, 0.4f, 0.2f, 0.8f, -0.2f),
+    BLOBS("blobs", 0.8f, 0.6f, 0.8f, 0f, -0.4f),
+    FRACTAL("fractal", 0.3f, 1f, 0.5f, 0.2f, 0.2f),
+    JULIA("julia", 0.8f, 0.4f, 0f, 0.5f, 0.1f),
+    FLOWER("flower", 1f, 0.3f, -0.1f, 0.8f, 0f),
+    HIGHWAY("highway", 0.4f, 0.9f, 0.7f, 0.2f, 0f),
+    RAIN("rain", 1f, 0.2f, -0.4f, 0.5f, 0.4f),
+    BOUNCE("bounce", 0.3f, 0.9f, 1f, 0f, 0f),
+    FACADE("facade", 0.8f, 0.5f, 0.2f, 0.4f, 0.1f),
+    ECLIPSE("eclipse", 1f, 0.4f, 0.5f, 0.4f, -0.3f),
+    SCALES("scales", 0.7f, 0.5f, 0.3f, 0.1f, 0.3f),
+    INKBLOT("inkblot", 0.8f, 0.5f, 0.3f, 0.4f, -0.2f),
+    TERRAIN("terrain", 0.9f, 0.5f, 0.4f, 0.3f, -0.1f),
+    CONSOLE("console", 0.4f, 0.8f, 0.3f, 0.3f, 0.5f),
+    CODE("code", 0.1f, 0.8f, 0f, -0.2f, 0.9f),
+    TRAILS("trails", 0.6f, 0.8f, 0.2f, 0.2f, 0.5f),
+    SHROOMS("shrooms", 0.7f, 0.6f, 0.5f, 0.3f, -0.1f),
+    MOTH("moth", 0.9f, 0.4f, 0f, 0.6f, 0.2f),
+    CUBES("cubes", 0.3f, 0.9f, 0.6f, 0f, 0.4f),
+    CASSETTE("cassette", 0.6f, 0.6f, 0.3f, 0.4f, 0.1f),
+    KEYS("keys", 0.6f, 0.6f, -0.2f, 1f, 0.2f),
+    PENDULUM("pendulum", 0.9f, 0.5f, 0.2f, 0.2f, 0.3f),
+    CLOCK("clock", 0.6f, 0.6f, 0.2f, 0f, 0.7f),
+    KNOT("knot", 0.7f, 0.7f, 0.5f, 0.3f, 0f),
+    OCEAN("ocean", 1f, 0.2f, 0.3f, 0.4f, -0.3f),
+    PIPES("pipes", 0.2f, 0.8f, 0.7f, 0f, 0.1f),
+    BALLOONS("balloons", 0.9f, 0.4f, 0.2f, 0.6f, -0.1f),
+    CONFETTI("confetti", 0.2f, 0.9f, 0.1f, 0.2f, 0.8f),
+    DOMINOES("dominoes", 0.4f, 0.7f, 0.4f, 0.1f, 0.4f),
+    SHAPES("shapes", 0.3f, 0.7f, 0.4f, 0f, 0.5f),
+    BLOCKS("blocks", 0.12f, 1f, 0.8f, 0f, 0.2f),
+    TUNNEL("tunnel", 0.25f, 0.9f, 0.5f, 0f, 0.5f),
+    DOTS("dots", 0.9f, 0.5f, 0f, 0.2f, 0.8f),
+    MACHINE("machine", 0.9f, 0.6f, 0.5f, 0f, 0.3f),
+    IRIS("iris", 1f, 0.4f, 0.2f, 0.6f, -0.1f),
+    BARS("bars", 0.04f, 0.7f, 0.3f, -0.2f, 0.7f),
+    LIQUID("liquid", 1f, 0.45f, 0.4f, 0.4f, -0.3f),
+    ORB("orb", 0.4f, 0.9f, 0.7f, 0.1f, 0.4f),
+    CORRIDOR("corridor", 0.2f, 0.9f, 0.5f, 0f, 0.4f);
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }
     }
 }
 
+/** Ways to frame a scene. The numbers match lens() in common.glsl; [odds] is how often each is drawn. */
+enum class Lens(val odds: Float, val busy: Boolean) {
+    PLAIN(0f, false), MIRROR(1.1f, false), QUAD(0.8f, false), KALEIDOSCOPE(1f, true), WALL(1f, true), PANELS(1.2f, false),
+    FISHEYE(0.9f, false), TUNNEL(0.7f, true), CLOSE_UP(1.3f, false), PIXELS(0.5f, true), NESTED(1f, true), PORTHOLE(0.8f, false), BANDS(0.9f, true)
+}
+
+/** Ways to print a scene. The numbers match tone() in common.glsl. */
+enum class Tone(val odds: Float, val fine: Boolean) {
+    PLAIN(0f, false), INKS(1.2f, false), OUTLINE(1.1f, false), HALFTONE(0.9f, true), ENGRAVING(0.8f, true), HEAT(1f, false), NEGATIVE(1.1f, false), DITHER(0.6f, true)
+}
+
+/** Ways to make one picture out of two scenes. The numbers match fuse.frag, which treats 0 as none. */
+enum class Fuse { NONE, THROUGH, GLASS, CUTOUT, EXPOSURE }
+
 /** Four sRGB colours, 0xRRGGBB: background, main, second and highlight. */
 data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, val light: Int) {
     companion object {
         const val CUSTOM = "custom"
+        /** Not a palette of its own: every phrase of the track gets a different one. */
+        const val MIX = "mix"
         val all = listOf(
             Palette("redline", 0x050304, 0xFF1D0F, 0x4DA3C7, 0xF4F7F8),
             Palette("voltage", 0x030304, 0xFFE600, 0xFF2BE0, 0xFFFFFF),
@@ -43,8 +110,8 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
             Palette("toxic", 0x030807, 0x00F0A0, 0xE8FF3D, 0xE9FFF6),
             Palette("copper", 0x070504, 0xD9793F, 0x2F8F8A, 0xFFE4CF),
         )
-        val default = all[0]
-        fun byId(id: String) = all.firstOrNull { it.id == id }
+        val mix = all[0].copy(id = MIX)
+        fun byId(id: String) = if (id == MIX) mix else all.firstOrNull { it.id == id }
     }
 }
 
@@ -57,10 +124,12 @@ enum class TextPlace { BACK, CORNER }
 /** Every choice that changes the picture. Sliders are 0..1. */
 data class Look(
     val scenes: Set<Scene> = Scene.entries.toSet(),
-    val palette: Palette = Palette.default,
+    val palette: Palette = Palette.mix,
     val colorMode: ColorMode = ColorMode.SWAP,
     val cutRate: CutRate = CutRate.NORMAL,
     val blend: Blend = Blend.MEDIUM,
+    /** How often scenes get mirrored, framed, reprinted or fused with one another. */
+    val variety: Float = 0.65f,
     val glitch: Float = 0.5f,
     val smear: Float = 0.45f,
     val glow: Float = 0.5f,

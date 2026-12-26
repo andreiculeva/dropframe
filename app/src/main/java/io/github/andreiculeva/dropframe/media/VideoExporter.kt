@@ -111,6 +111,8 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
             engine = VisualEngine(context.assets).apply { create(); setOverlay(spec.overlay) }
 
             val timeline = Timeline(spec.analysis, spec.look)
+            val end = spec.analysis.beatAt(spec.start + spec.length)
+            engine.warm(timeline.cuts.filter { it.beat <= end + 4 }.flatMap { listOf(it.scene, it.mate) }.toSet())
             val frame = Frame()
             val info = MediaCodec.BufferInfo()
             for (i in 0 until total) {

@@ -119,6 +119,20 @@ class EngineTest {
         }
     }
 
+    @Test fun scenesStayFreshForAWhile() {
+        val a = analyse(track(126f, bars = 120))
+        for (seed in 1L..6L) {
+            val cuts = Timeline(a, Look(seed = seed, cutRate = CutRate.FAST)).cuts
+            val last = HashMap<Scene, Int>()
+            for ((i, c) in cuts.withIndex()) {
+                last.put(c.scene, i)?.let { assertTrue(i - it > 18, "${c.scene} came back after ${i - it} scenes") }
+            }
+            assertTrue(last.size > 40, "only ${last.size} different scenes")
+            val looks = cuts.map { listOf(it.scene, it.lens, it.tone, it.fuse, it.mate) }
+            assertEquals(looks.size, looks.toSet().size)
+        }
+    }
+
     @Test fun usesOnlyChosenScenes() {
         val only = setOf(Scene.DOTS, Scene.ORB)
         val tl = Timeline(analyse(track(126f)), Look(scenes = only))

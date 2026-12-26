@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES30 as GL
 import android.opengl.GLUtils
 import io.github.andreiculeva.dropframe.engine.Frame
+import io.github.andreiculeva.dropframe.engine.Fuse
 import io.github.andreiculeva.dropframe.engine.Layer
 import io.github.andreiculeva.dropframe.engine.Scene
 import java.nio.ByteBuffer
@@ -62,6 +63,9 @@ class VisualEngine(private val assets: AssetManager) {
         /** Only needed while one scene turns into another. */
         val next by lazy { Target(w, h) }
         val mixed by lazy { Target(w, h) }
+        val spareA by lazy { Target(w, h).also { spares.add(it) } }
+        val spareB by lazy { Target(w, h).also { spares.add(it) } }
+        private val spares = ArrayList<Target>()
         var mixes = false
         val history = arrayOf(Target(w, h), Target(w, h))
         val q1 = Target(maxOf(1, w / 4), maxOf(1, h / 4))
@@ -69,7 +73,7 @@ class VisualEngine(private val assets: AssetManager) {
         val s1 = Target(maxOf(1, w / 16), maxOf(1, h / 16))
         val s2 = Target(s1.w, s1.h)
         var last = 0
-        fun free() { scene.free(); if (mixes) { next.free(); mixed.free() }; history.forEach { it.free() }; q1.free(); q2.free(); s1.free(); s2.free() }
+        fun free() { scene.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; q1.free(); q2.free(); s1.free(); s2.free() }
     }
 
     private val programs = HashMap<String, Program>()
@@ -117,6 +121,7 @@ class VisualEngine(private val assets: AssetManager) {
     fun warm(scenes: Collection<Scene>) {
         scenes.forEach { program(it.id) }
         program("transition")
+        program("fuse")
     }
 
     /** Draws [f] at [w] x [h] into framebuffer [out] (0 is the window). */
@@ -170,11 +175,11 @@ class VisualEngine(private val assets: AssetManager) {
 
     private fun render(f: Frame, c: Chain, out: Int, withOverlay: Boolean) {
         GL.glBindVertexArray(vao[0])
-        paint(f, f.from, c.scene)
+        paint(f, f.from, c, c.scene)
         var picture = c.scene
         if (f.mix > 0f) {
             c.mixes = true
-            paint(f, f.to, c.next)
+            paint(f, f.to, c, c.next)
             picture = c.mixed
             pass(program("transition"), picture.fbo[0], c.w, c.h) {
                 bind(it, "uFrom", 0, c.scene.tex[0])
@@ -218,8 +223,22 @@ class VisualEngine(private val assets: AssetManager) {
         }
     }
 
-    private fun paint(f: Frame, l: Layer, out: Target) {
-        pass(program(l.scene.id), out.fbo[0], out.w, out.h) {
+    private fun paint(f: Frame, l: Layer, c: Chain, out: Target) {
+        if (l.fuse == Fuse.NONE) { paintScene(f, l, l.scene, l.seed, out); return }
+        paintScene(f, l, l.scene, l.seed, c.spareA)
+        paintScene(f, l, l.mate, l.mateSeed, c.spareB)
+        pass(program("fuse"), out.fbo[0], out.w, out.h) {
+            bind(it, "uFrom", 0, c.spareA.tex[0])
+            bind(it, "uTo", 1, c.spareB.tex[0])
+            GL.glUniform1i(it.loc("uKind"), l.fuse.ordinal)
+            it.set("uRand", l.lensSeed[0])
+            it.set("uBeat", f.beat)
+            GL.glUniform3fv(it.loc("uGlowCol"), 1, l.colors, 9)
+        }
+    }
+
+    private fun paintScene(f: Frame, l: Layer, scene: Scene, seed: FloatArray, out: Target) {
+        pass(program(scene.id), out.fbo[0], out.w, out.h) {
             it.set("uT", l.beats)
             it.set("uBeat", f.beat)
             it.set("uTravel", f.travel)
@@ -233,7 +252,10 @@ class VisualEngine(private val assets: AssetManager) {
             it.set("uDrop", f.drop)
             it.set("uZoom", f.zoom)
             it.set("uShake", f.shakeX, f.shakeY)
-            GL.glUniform4fv(it.loc("uSeed"), 1, l.seed, 0)
+            GL.glUniform4fv(it.loc("uSeed"), 1, seed, 0)
+            GL.glUniform1i(it.loc("uLens"), l.lens.ordinal)
+            GL.glUniform1i(it.loc("uTone"), l.tone.ordinal)
+            GL.glUniform2f(it.loc("uLensSeed"), l.lensSeed[0], l.lensSeed[1])
             GL.glUniform3fv(it.loc("uBg"), 1, l.colors, 0)
             GL.glUniform3fv(it.loc("uA"), 1, l.colors, 3)
             GL.glUniform3fv(it.loc("uB"), 1, l.colors, 6)

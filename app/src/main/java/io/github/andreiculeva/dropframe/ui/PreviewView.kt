@@ -64,33 +64,32 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         requestRender()
     }
 
-    /** Draws a small still of every scene in the given colours. */
-    fun thumbnails(palette: Palette, width: Int, height: Int, done: (Scene, Bitmap) -> Unit) {
-        for (s in Scene.entries) queueEvent {
-            if (!ready) return@queueEvent
-            try {
-                val b = engine.thumbnail(still(s, palette), width, height)
-                post { done(s, b) }
-            } catch (e: Exception) {
-                Log.e("Dropframe", "Thumbnail ${s.id} failed", e)
-            }
+    /** Draws a small still of one scene. The first one of each also compiles it for the preview. */
+    fun thumbnail(s: Scene, palette: Palette, width: Int, height: Int, done: (Bitmap?) -> Unit) = queueEvent {
+        val b = if (!ready) null else try {
+            engine.thumbnail(still(s, palette), width, height)
+        } catch (e: Exception) {
+            Log.e("Dropframe", "Thumbnail ${s.id} failed", e)
+            null
         }
+        post { done(b) }
     }
 
     private fun still(s: Scene, p: Palette) = Frame().apply {
         from.scene = s
-        // Hand-picked so that each picture shows its scene at its best
+        // Hand-picked where the first choice does not show the scene at its best
         val pick = when (s) {
             Scene.SHAPES -> floatArrayOf(0.12f, 0.3f, 0.62f, 0.4f)
             Scene.BLOCKS -> floatArrayOf(0.8f, 0.25f, 0.3f, 0.2f)
             Scene.TUNNEL -> floatArrayOf(0.2f, 0.62f, 0.7f, 0.3f)
-            Scene.DOTS -> floatArrayOf(0.2f, 0.1f, 0.3f, 0.3f)
             Scene.MACHINE -> floatArrayOf(0.7f, 0.7f, 0.3f, 0.1f)
             Scene.IRIS -> floatArrayOf(0.3f, 0.9f, 0.3f, 0.2f)
             Scene.BARS -> floatArrayOf(0.2f, 0.2f, 0.3f, 0.8f)
-            Scene.LIQUID -> floatArrayOf(0.4f, 0.5f, 0.31f, 0.12f)
-            Scene.ORB -> floatArrayOf(0.3f, 0.1f, 0.4f, 0.4f)
             Scene.CORRIDOR -> floatArrayOf(0.62f, 0.7f, 0.2f, 0.4f)
+            Scene.HELIX -> floatArrayOf(0.7f, 0.3f, 0.8f, 0.5f)
+            Scene.PENDULUM -> floatArrayOf(0.8f, 0.5f, 0.5f, 0.5f)
+            Scene.SCOPE -> floatArrayOf(0.5f, 0.3f, 0.5f, 0.5f)
+            else -> floatArrayOf(0.3f, 0.45f, 0.42f, 0.5f)
         }
         pick.copyInto(from.seed)
         beat = 33.18f

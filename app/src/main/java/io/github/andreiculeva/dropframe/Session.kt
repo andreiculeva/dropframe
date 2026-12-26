@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import io.github.andreiculeva.dropframe.engine.Blend
 import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
@@ -160,6 +161,8 @@ object Session {
             .put("custom", custom.json())
             .put("colorMode", l.colorMode.name)
             .put("cutRate", l.cutRate.name)
+            .put("blend", l.blend.name)
+            .put("variety", l.variety.toDouble())
             .put("fx", JSONArray(listOf(l.glitch, l.smear, l.glow, l.punch, l.flash, l.grain).map { it.toDouble() }))
             .put("timecode", l.timecode)
             .put("text", l.text)
@@ -169,11 +172,11 @@ object Session {
             .put("quality", output.quality)
             .put("fps", output.fps)
             .put("part", output.part.name)
-        prefs().edit().putString("v1", j.toString()).apply()
+        prefs().edit().putString("v2", j.toString()).apply()
     }
 
     private fun restore() {
-        val s = prefs().getString("v1", null) ?: return
+        val s = prefs().getString("v2", null) ?: return
         runCatching {
             val j = JSONObject(s)
             custom = j.getJSONArray("custom").palette()
@@ -182,9 +185,11 @@ object Session {
             val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
             look = Look(
                 scenes = scenes.ifEmpty { Scene.entries.toSet() },
-                palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.default,
+                palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
                 colorMode = ColorMode.valueOf(j.getString("colorMode")),
                 cutRate = CutRate.valueOf(j.getString("cutRate")),
+                blend = Blend.valueOf(j.getString("blend")),
+                variety = j.getDouble("variety").toFloat().coerceIn(0f, 1f),
                 glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),
                 timecode = j.getBoolean("timecode"),
                 text = j.getString("text"),

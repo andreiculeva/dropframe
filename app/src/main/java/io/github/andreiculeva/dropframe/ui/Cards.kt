@@ -97,9 +97,17 @@ class PaletteCard(context: Context, private val name: String, palette: Palette) 
         c.clipPath(clip)
         c.drawColor(full(palette.bg))
         p.style = Paint.Style.FILL
-        p.color = full(palette.main); c.drawRect(0f, 0f, w * 0.56f, h, p)
-        p.color = full(palette.second); c.drawRect(w * 0.56f, 0f, w * 0.80f, h, p)
-        p.color = full(palette.light); c.drawRect(w * 0.80f, 0f, w * 0.88f, h, p)
+        if (palette.id == Palette.MIX) {
+            val n = Palette.all.size
+            for ((i, x) in Palette.all.withIndex()) {
+                p.color = full(x.main); c.drawRect(w * i / n, 0f, w * (i + 1) / n + 1f, h * 0.68f, p)
+                p.color = full(x.second); c.drawRect(w * i / n, h * 0.68f, w * (i + 1) / n + 1f, h, p)
+            }
+        } else {
+            p.color = full(palette.main); c.drawRect(0f, 0f, w * 0.56f, h, p)
+            p.color = full(palette.second); c.drawRect(w * 0.56f, 0f, w * 0.80f, h, p)
+            p.color = full(palette.light); c.drawRect(w * 0.80f, 0f, w * 0.88f, h, p)
+        }
         c.restoreToCount(save)
         if (on) {
             p.style = Paint.Style.STROKE

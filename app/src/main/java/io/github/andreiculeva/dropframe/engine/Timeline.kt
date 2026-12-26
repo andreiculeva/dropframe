@@ -6,6 +6,7 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -20,6 +21,13 @@ class Layer {
     val seed = FloatArray(4)
     /** Beats since the scene started to appear. */
     var beats = 0f
+    var lens = Lens.PLAIN
+    var tone = Tone.PLAIN
+    val lensSeed = FloatArray(2)
+    /** A second scene worked into this one, unless [fuse] is NONE. */
+    var fuse = Fuse.NONE
+    var mate = Scene.SHAPES
+    val mateSeed = FloatArray(4)
     /** Linear light: background, main, second, highlight. */
     val colors = FloatArray(12)
 }
@@ -65,7 +73,8 @@ class Frame {
  */
 class Timeline(private val a: Analysis, private val look: Look) {
     class Cut(
-        val beat: Float, val scene: Scene, val seed: FloatArray, val swap: Boolean, val turn: Float,
+        val beat: Float, val scene: Scene, val seed: FloatArray, val palette: Palette, val swap: Boolean, val turn: Float,
+        val lens: Lens, val tone: Tone, val lensSeed: FloatArray, val fuse: Fuse, val mate: Scene, val mateSeed: FloatArray,
         val morph: Morph, val morphSeed: Float, val drop: Boolean,
     ) {
         /** The transition into this scene runs from beat - [lead] to beat + [tail]. */
@@ -75,49 +84,90 @@ class Timeline(private val a: Analysis, private val look: Look) {
 
     val cuts: List<Cut> = plan()
 
+    /** Loudness of one band between two beats, compared with the whole track. 1 is average. */
+    private class Band(private val curve: FloatArray, private val rate: Float) {
+        private val sum = DoubleArray(curve.size + 1).also { s -> for (i in curve.indices) s[i + 1] = s[i] + curve[i] }
+        private val mean = (sum[curve.size] / max(1, curve.size)).coerceAtLeast(1e-4)
+        fun between(t0: Float, t1: Float): Float {
+            val i = (t0 * rate).toInt().coerceIn(0, curve.size)
+            val j = (t1 * rate).toInt().coerceIn(i, curve.size)
+            return if (j <= i) 1f else ((sum[j] - sum[i]) / (j - i) / mean).toFloat().coerceIn(0f, 2.5f)
+        }
+    }
+
     private fun plan(): List<Cut> {
         val rnd = Random(look.seed)
         val pool = look.scenes.ifEmpty { Scene.entries.toSet() }.toList()
         val out = ArrayList<Cut>()
-        var lastScene: Scene? = null
-        var recent: List<Scene> = emptyList()
+        val low = Band(a.low, a.rate); val mid = Band(a.mid, a.rate); val high = Band(a.high, a.rate)
+        val lastUse = HashMap<Scene, Int>()
+        var used = 0
+        val colors = ArrayList<Palette>()
+        var palette = look.palette
+        val recentLens = ArrayDeque<Lens>()
+        val recentTone = ArrayDeque<Tone>()
+        var lastMorph: Morph? = null
         var drops = 0
 
-        fun choose(count: Int, hardness: Float): List<Scene> {
-            val left = pool.toMutableList()
-            val picked = ArrayList<Scene>()
-            while (picked.size < count && left.isNotEmpty()) {
-                val w = left.map { s ->
-                    val fit = s.calm + (s.hard - s.calm) * hardness
-                    var x = fit * fit + 0.01f
-                    if (s in recent) x *= 0.12f
-                    if (picked.isEmpty() && s == lastScene) x *= 0.02f
-                    x
-                }
-                var r = rnd.nextFloat() * w.sum()
-                var k = 0
-                while (k < left.size - 1 && r > w[k]) { r -= w[k]; k++ }
-                picked.add(left.removeAt(k))
-            }
-            recent = picked
-            return picked
+        fun <T> draw(items: List<T>, weight: (T) -> Float): T {
+            val w = FloatArray(items.size) { max(0f, weight(items[it])) }
+            var r = rnd.nextFloat() * w.sum()
+            for (i in items.indices) { r -= w[i]; if (r <= 0f && w[i] > 0f) return items[i] }
+            return items[w.indices.maxByOrNull { w[it] } ?: 0]
         }
 
-        var lastMorph: Morph? = null
-        fun cut(beat: Float, scene: Scene, hardness: Float, drop: Boolean = false) {
+        /** Picks a scene that suits the next stretch of music and has not been seen for a long time. */
+        fun choose(hardness: Float, from: Float, to: Float, except: Scene? = null): Scene {
+            val t0 = a.timeOfBeat(from.toDouble()); val t1 = a.timeOfBeat(to.toDouble())
+            val l = low.between(t0, t1) - 1f; val m = mid.between(t0, t1) - 1f; val h = high.between(t0, t1) - 1f
+            val s = draw(if (except != null && pool.size > 1) pool - except else pool) { x ->
+                val fit = x.calm + (x.hard - x.calm) * hardness
+                val ears = exp(1.5f * (x.low * l + x.mid * m + x.high * h))
+                val ago = lastUse[x]?.let { (used - it) / (pool.size * 0.85f) } ?: 1f
+                (fit * fit + 0.01f) * ears * (min(1f, ago).pow(6) + 1e-6f)
+            }
+            lastUse[s] = used++
+            return s
+        }
+
+        /** A new palette for each phrase when "all palettes" is on. */
+        fun nextPalette() {
+            if (look.palette.id != Palette.MIX) return
+            if (colors.isEmpty()) { colors.addAll(Palette.all.shuffled(rnd)); if (colors.last() == palette && colors.size > 1) colors.add(0, colors.removeAt(colors.size - 1)) }
+            palette = colors.removeAt(colors.size - 1)
+        }
+
+        fun cut(beat: Float, length: Float, hardness: Float, drop: Boolean = false) {
+            val scene = choose(hardness, beat, beat + length)
+            var fuse = Fuse.NONE
+            var mate = scene
+            if (length >= 4f && rnd.nextFloat() < 0.26f * look.variety && pool.size > 1) {
+                fuse = Fuse.entries[1 + rnd.nextInt(Fuse.entries.size - 1)]
+                mate = choose(hardness, beat, beat + length, except = scene)
+            }
+            var tone = Tone.PLAIN
+            if (rnd.nextFloat() < 0.42f * look.variety) tone = draw(Tone.entries) { if (it in recentTone) 0f else it.odds }
+            var lens = Lens.PLAIN
+            if (rnd.nextFloat() < (if (fuse == Fuse.NONE) 0.70f else 0.25f) * look.variety)
+                // Fine print over a busy frame turns to mush, so only one of the two at a time
+                lens = draw(Lens.entries) { if (it in recentLens || (it.busy && (tone.fine || fuse != Fuse.NONE))) 0f else it.odds }
+            if (tone != Tone.PLAIN) { recentTone.addLast(tone); if (recentTone.size > 3) recentTone.removeFirst() }
+            if (lens != Lens.PLAIN) { recentLens.addLast(lens); if (recentLens.size > 6) recentLens.removeFirst() }
             val options = Morph.entries.filter { it != lastMorph && (hardness > 0.3f || it.calm) }
             val m = options[rnd.nextInt(options.size)]
             lastMorph = m
             out.add(
                 Cut(
                     beat, scene,
-                    FloatArray(4) { rnd.nextFloat() },
+                    seed = FloatArray(4) { rnd.nextFloat() },
+                    palette = palette,
                     swap = look.colorMode != ColorMode.FIXED && out.size % 2 == 1,
                     turn = if (look.colorMode == ColorMode.DROPS) drops * 137.5f else 0f,
+                    lens = lens, tone = tone, lensSeed = FloatArray(2) { rnd.nextFloat() },
+                    fuse = fuse, mate = mate, mateSeed = FloatArray(4) { rnd.nextFloat() },
                     morph = m, morphSeed = rnd.nextFloat(), drop = drop,
                 )
             )
-            lastScene = scene
         }
 
         for (s in a.sections) {
@@ -132,10 +182,9 @@ class Timeline(private val a: Analysis, private val look: Look) {
             }
             if (s.type == SectionType.BUILD) {
                 // Scenes change faster and faster until the drop
-                val set = choose(4, hardness)
+                nextPalette()
                 val floorLen = if (look.cutRate == CutRate.FAST) 1f else 2f
                 var at = 0f
-                var k = 0
                 while (at < length - 0.01f) {
                     val left = length - at
                     var len = when {
@@ -143,35 +192,31 @@ class Timeline(private val a: Analysis, private val look: Look) {
                         else -> 2f
                     } * look.cutRate.factor
                     len = min(max(len, floorLen), left)
-                    cut(s.fromBeat + at, set[k % set.size], hardness)
+                    cut(s.fromBeat + at, len, hardness)
                     at += len
-                    k++
                 }
                 continue
             }
             var at = 0f
             while (at < length - 0.01f) {
-                // One phrase of 32 beats uses a small set of scenes and keeps coming back to the first
-                val set = choose(if (s.type == SectionType.CALM) 2 else 3, hardness)
+                // Colours hold for a phrase of 32 beats, so the changing scenes still belong together
+                nextPalette()
                 val end = min(length.toFloat(), at + 32f)
-                var k = 0
                 while (at < end - 0.01f) {
                     val base = when (s.type) {
-                        SectionType.CALM -> 16f
+                        SectionType.CALM -> 8f
                         SectionType.DROP -> if (at < 16f) 4f else 8f
                         else -> 8f
                     }
                     var len = max(1f, base * look.cutRate.factor)
                     len = min(len, end - at)
                     if (length - at - len < 2f) len = length - at
-                    val pick = if (k % 2 == 0) set[0] else set[(1 + (k / 2) % max(1, set.size - 1)) % set.size]
-                    cut(s.fromBeat + at, pick, hardness, s.type == SectionType.DROP && at == 0f)
+                    cut(s.fromBeat + at, len, hardness, s.type == SectionType.DROP && at == 0f)
                     at += len
-                    k++
                 }
             }
         }
-        if (out.isEmpty()) cut(0f, pool.first(), 0f)
+        if (out.isEmpty()) cut(0f, 16f, 0f)
         for (i in 1 until out.size) {
             // Less than half of each neighbour, so every scene has a moment to itself
             val before = (out[i].beat - out[i - 1].beat) * 0.43f
@@ -199,7 +244,13 @@ class Timeline(private val a: Analysis, private val look: Look) {
         l.scene = c.scene
         c.seed.copyInto(l.seed)
         l.beats = max(0f, beat - (c.beat - c.lead))
-        val p = look.palette
+        l.lens = c.lens
+        l.tone = c.tone
+        c.lensSeed.copyInto(l.lensSeed)
+        l.fuse = c.fuse
+        l.mate = c.mate
+        c.mateSeed.copyInto(l.mateSeed)
+        val p = c.palette
         Tint.linear(p.bg, l.colors, 0)
         Tint.linear(if (c.swap) p.second else p.main, l.colors, 3)
         Tint.linear(if (c.swap) p.main else p.second, l.colors, 6)

@@ -5,7 +5,8 @@
 First version.
 
 - Finds the beat, kicks, hats, breakdowns and drops in any track on the phone
-- Ten scenes that move with the music, and nine transitions that melt one into the next
+- Sixty scenes, picked to suit each passage of the music, and nine transitions that melt one into the next
+- Every appearance is framed, printed or merged with another scene in its own way, so repeats look new
 - Eleven palettes plus your own colors
 - Glitch, smear, glow, kick punch, flash and grain controls
 - Your name or title in the picture, and a time code

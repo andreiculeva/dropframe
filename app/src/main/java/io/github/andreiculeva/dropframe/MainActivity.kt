@@ -110,6 +110,7 @@ class MainActivity : Activity() {
     private var tabRow: LinearLayout? = null
     private var exportButton: TextView? = null
     private var sizeLabel: TextView? = null
+    private var countLabel: TextView? = null
     private val pictures = HashMap<Scene, Bitmap>()
     private var picturesFor: Palette? = null
     private val sceneCards = HashMap<Scene, SceneCard>()
@@ -320,7 +321,7 @@ class MainActivity : Activity() {
         Kit.setAccent(l.palette.main)
         val t = Session.track
         if (t != null) preview.show(t.analysis, l, TextArt.overlay(l, t.analysis.bpm))
-        else preview.show(demo, Look(palette = l.palette, scenes = l.scenes, glitch = 0.35f, flash = 0f), TextArt.overlay(Look(), 0f))
+        else preview.show(demo, Look(palette = l.palette, scenes = l.scenes, glitch = 0.35f, flash = 0f, seed = demoStart), TextArt.overlay(Look(), 0f))
         exportButton?.let { it.background = rippled(rounded(Kit.accent, dpf(6f)), dpf(6f), 0x33000000); it.setTextColor(Kit.onAccent) }
         wave?.invalidate()
         paintTabs()
@@ -333,10 +334,21 @@ class MainActivity : Activity() {
         if (v is ViewGroup) for (i in 0 until v.childCount) repaint(v.getChildAt(i))
     }
 
+    /** Draws the scene pictures one after another, leaving room for the preview in between. */
     private val requestPictures = Runnable {
         val p = Session.look.palette
         picturesFor = p
-        preview.thumbnails(p, 248, 140) { s, b -> if (picturesFor == p) { pictures[s] = b; sceneCards[s]?.picture = b } }
+        nextPicture(p, 0)
+    }
+
+    private fun nextPicture(p: Palette, i: Int) {
+        val s = Scene.entries.getOrNull(i) ?: return
+        val colors = if (p.id == Palette.MIX) Palette.all[i * 7 % Palette.all.size] else p
+        preview.thumbnail(s, colors, 248, 140) { b ->
+            if (picturesFor != p || isDestroyed) return@thumbnail
+            if (b != null) { pictures[s] = b; sceneCards[s]?.picture = b }
+            handler.postDelayed({ if (picturesFor == p) nextPicture(p, i + 1) }, 40)
+        }
     }
 
     private fun askForPictures() {
@@ -502,6 +514,7 @@ class MainActivity : Activity() {
         p.removeAllViews()
         sceneCards.clear()
         sizeLabel = null
+        countLabel = null
         paintTabs()
         val body = column { setPadding(0, dp(16), 0, dp(20)) }
         when (tab) {
@@ -565,8 +578,15 @@ class MainActivity : Activity() {
                 }
             }
         }
-        b.addView(strip(cards), lp(MATCH, WRAP))
-        b.addView(label(getString(R.string.scenes_hint), 12.5f, Kit.regular, Kit.DIM), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
+        // Two rows that scroll sideways together
+        b.addView(strip(cards.chunked(2).map { pair -> column { pair.forEachIndexed { i, c -> addView(c, lp(WRAP, WRAP, t = if (i == 0) 0 else dp(6))) } } }), lp(MATCH, WRAP))
+        val count = label("", 12.5f, Kit.regular, Kit.DIM)
+        countLabel = count
+        b.addView(row(
+            column(count, label(getString(R.string.scenes_hint), 12.5f, Kit.regular, Kit.DIM).apply { setPadding(0, dp(3), 0, 0) }).apply { layoutParams = lp(0, WRAP, 1f, r = dp(12)) },
+            secondary(R.string.all_scenes) { pickScenes(Scene.entries.toSet()) }.apply { minHeight = dp(44); textSize = 14f },
+        ), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
+        paintCount()
 
         b.heading(R.string.presets)
         b.addView(strip(presets.map { (name, apply) ->
@@ -578,6 +598,9 @@ class MainActivity : Activity() {
                 setOnClickListener { Session.setLook(apply(Session.look)); showPanel() }
             }
         }), lp(MATCH, WRAP))
+
+        b.addView(SliderView(this, getString(R.string.variety), Session.look.variety) { Session.setLook(Session.look.copy(variety = it)) }, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(22)))
+        b.addView(label(getString(R.string.variety_hint), 12.5f, Kit.regular, Kit.DIM), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(4)))
 
         b.heading(R.string.transitions)
         b.choice(listOf(R.string.blend_quick, R.string.blend_smooth, R.string.blend_long), Session.look.blend.ordinal) {
@@ -592,9 +615,62 @@ class MainActivity : Activity() {
     private fun pickScenes(set: Set<Scene>) {
         Session.setLook(Session.look.copy(scenes = set))
         for ((s, c) in sceneCards) c.on = s in set
+        paintCount()
     }
 
+    private fun paintCount() { countLabel?.text = getString(R.string.scenes_on, Session.look.scenes.size, Scene.entries.size) }
+
     private fun sceneName(s: Scene) = when (s) {
+        Scene.SPEAKERS -> R.string.scene_speakers
+        Scene.VINYL -> R.string.scene_vinyl
+        Scene.DANCERS -> R.string.scene_dancers
+        Scene.CROWD -> R.string.scene_crowd
+        Scene.MOUTH -> R.string.scene_mouth
+        Scene.SKULL -> R.string.scene_skull
+        Scene.CRAWLER -> R.string.scene_crawler
+        Scene.JELLY -> R.string.scene_jelly
+        Scene.SWARM -> R.string.scene_swarm
+        Scene.SMOKE -> R.string.scene_smoke
+        Scene.ARC -> R.string.scene_arc
+        Scene.CORAL -> R.string.scene_coral
+        Scene.SHATTER -> R.string.scene_shatter
+        Scene.CIRCUIT -> R.string.scene_circuit
+        Scene.HELIX -> R.string.scene_helix
+        Scene.PLANET -> R.string.scene_planet
+        Scene.WARP -> R.string.scene_warp
+        Scene.STAIRS -> R.string.scene_stairs
+        Scene.GEARS -> R.string.scene_gears
+        Scene.DIGITS -> R.string.scene_digits
+        Scene.SCOPE -> R.string.scene_scope
+        Scene.RIBBONS -> R.string.scene_ribbons
+        Scene.BLOBS -> R.string.scene_blobs
+        Scene.FRACTAL -> R.string.scene_fractal
+        Scene.JULIA -> R.string.scene_julia
+        Scene.FLOWER -> R.string.scene_flower
+        Scene.HIGHWAY -> R.string.scene_highway
+        Scene.RAIN -> R.string.scene_rain
+        Scene.BOUNCE -> R.string.scene_bounce
+        Scene.FACADE -> R.string.scene_facade
+        Scene.ECLIPSE -> R.string.scene_eclipse
+        Scene.SCALES -> R.string.scene_scales
+        Scene.INKBLOT -> R.string.scene_inkblot
+        Scene.TERRAIN -> R.string.scene_terrain
+        Scene.CONSOLE -> R.string.scene_console
+        Scene.CODE -> R.string.scene_code
+        Scene.TRAILS -> R.string.scene_trails
+        Scene.SHROOMS -> R.string.scene_shrooms
+        Scene.MOTH -> R.string.scene_moth
+        Scene.CUBES -> R.string.scene_cubes
+        Scene.CASSETTE -> R.string.scene_cassette
+        Scene.KEYS -> R.string.scene_keys
+        Scene.PENDULUM -> R.string.scene_pendulum
+        Scene.CLOCK -> R.string.scene_clock
+        Scene.KNOT -> R.string.scene_knot
+        Scene.OCEAN -> R.string.scene_ocean
+        Scene.PIPES -> R.string.scene_pipes
+        Scene.BALLOONS -> R.string.scene_balloons
+        Scene.CONFETTI -> R.string.scene_confetti
+        Scene.DOMINOES -> R.string.scene_dominoes
         Scene.SHAPES -> R.string.scene_shapes
         Scene.BLOCKS -> R.string.scene_blocks
         Scene.TUNNEL -> R.string.scene_tunnel
@@ -607,24 +683,30 @@ class MainActivity : Activity() {
         Scene.CORRIDOR -> R.string.scene_corridor
     }
 
+    private fun named(id: String) = Palette.byId(id)!!
+
     private val presets: List<Pair<Int, (Look) -> Look>> = listOf(
-        R.string.preset_all to { l -> Look(palette = l.palette, colorMode = l.colorMode, text = l.text, textPlace = l.textPlace, timecode = l.timecode, seed = l.seed) },
+        R.string.preset_all to { l -> Look(text = l.text, textPlace = l.textPlace, timecode = l.timecode, seed = l.seed) },
+        R.string.preset_club to { l ->
+            l.copy(scenes = setOf(Scene.CROWD, Scene.DANCERS, Scene.SPEAKERS, Scene.VINYL, Scene.CONSOLE, Scene.CASSETTE, Scene.ORB, Scene.MOUTH, Scene.KEYS, Scene.HIGHWAY, Scene.CONFETTI, Scene.ARC, Scene.WARP, Scene.SCOPE), palette = Palette.mix)
+        },
         R.string.preset_neon to { l ->
-            l.copy(scenes = setOf(Scene.SHAPES, Scene.TUNNEL, Scene.DOTS, Scene.CORRIDOR), palette = Palette.byId("voltage")!!, colorMode = ColorMode.SWAP, glitch = 0.3f, smear = 0.3f, glow = 0.8f, grain = 0.15f)
+            l.copy(scenes = setOf(Scene.SHAPES, Scene.TUNNEL, Scene.DOTS, Scene.CORRIDOR, Scene.ARC, Scene.RIBBONS, Scene.TRAILS, Scene.HIGHWAY, Scene.CROWD, Scene.WARP, Scene.CIRCUIT, Scene.SCOPE), palette = named("voltage"), colorMode = ColorMode.SWAP, glow = 0.8f, grain = 0.15f)
         },
-        R.string.preset_concrete to { l ->
-            l.copy(scenes = setOf(Scene.BLOCKS, Scene.MACHINE, Scene.BARS, Scene.CORRIDOR), palette = Palette.byId("redline")!!, colorMode = ColorMode.FIXED, glitch = 0.65f, smear = 0.5f, glow = 0.3f, punch = 0.7f, grain = 0.5f)
+        R.string.preset_industrial to { l ->
+            l.copy(scenes = setOf(Scene.BLOCKS, Scene.MACHINE, Scene.GEARS, Scene.PIPES, Scene.CRAWLER, Scene.SPEAKERS, Scene.CONSOLE, Scene.FRACTAL, Scene.CODE, Scene.CIRCUIT, Scene.CUBES, Scene.BARS), palette = named("redline"), colorMode = ColorMode.FIXED, glitch = 0.65f, glow = 0.3f, punch = 0.7f, grain = 0.5f)
         },
-        R.string.preset_mono to { l ->
-            l.copy(scenes = setOf(Scene.IRIS, Scene.BARS, Scene.SHAPES, Scene.DOTS), palette = Palette.byId("mono")!!, colorMode = ColorMode.FIXED, glitch = 0.45f, smear = 0.4f, glow = 0.35f, grain = 0.6f)
+        R.string.preset_dream to { l ->
+            l.copy(scenes = setOf(Scene.LIQUID, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, cutRate = CutRate.SLOW, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
         },
-        R.string.preset_fluid to { l ->
-            l.copy(scenes = setOf(Scene.LIQUID, Scene.IRIS, Scene.ORB, Scene.DOTS), palette = Palette.byId("ultraviolet")!!, blend = Blend.LONG, cutRate = CutRate.SLOW, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
+        R.string.preset_creepy to { l ->
+            l.copy(scenes = setOf(Scene.SKULL, Scene.CRAWLER, Scene.IRIS, Scene.MOTH, Scene.MOUTH, Scene.INKBLOT, Scene.JELLY, Scene.SMOKE, Scene.CLOCK, Scene.STAIRS, Scene.SCALES, Scene.ECLIPSE), palette = named("infrared"), colorMode = ColorMode.FIXED, grain = 0.6f)
         },
+        R.string.preset_mono to { l -> l.copy(scenes = Scene.entries.toSet(), palette = named("mono"), colorMode = ColorMode.FIXED, grain = 0.6f) },
         R.string.preset_broken to { l ->
-            l.copy(scenes = Scene.entries.toSet(), glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
+            l.copy(scenes = Scene.entries.toSet(), variety = 1f, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
         },
-        R.string.preset_clean to { l -> l.copy(glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
+        R.string.preset_clean to { l -> l.copy(variety = 0.25f, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
     )
 
     private fun colorPanel(b: LinearLayout) {
@@ -635,14 +717,13 @@ class MainActivity : Activity() {
         val own = PaletteCard(this, getString(R.string.palette_custom), Session.custom).apply {
             setOnClickListener { Session.setCustom(Session.custom); mark(); customColors(this) }
         }
-        cards.add(Session.custom to own)
-        views.add(own)
-        for (p in Palette.all) {
+        for (p in listOf(Palette.mix) + Palette.all) {
             val c = PaletteCard(this, getString(paletteName(p.id)), p).apply {
                 setOnClickListener { Session.setLook(Session.look.copy(palette = p)); mark() }
             }
             cards.add(p to c)
             views.add(c)
+            if (p.id == Palette.MIX) { cards.add(Session.custom to own); views.add(own) }
         }
         mark()
         b.addView(strip(views), lp(MATCH, WRAP))
@@ -653,6 +734,7 @@ class MainActivity : Activity() {
     }
 
     private fun paletteName(id: String) = when (id) {
+        Palette.MIX -> R.string.palette_mix
         "redline" -> R.string.palette_redline
         "voltage" -> R.string.palette_voltage
         "mono" -> R.string.palette_mono

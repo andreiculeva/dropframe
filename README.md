@@ -9,7 +9,9 @@ Everything happens on the phone. The app has no internet permission.
 ## What it does
 
 - **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
-- **Draws the video.** Ten scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats.
+- **Draws the video.** Sixty scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats. Dancers, speakers, a skull, jellyfish, highways, planets, fractals and more.
+- **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
+- **Avoids repeating itself.** A scene comes back only after most of the others, and mirrored, framed, reprinted or merged with another one.
 - **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.
 - **Lets you steer.** Scenes, presets, palettes or your own colors, effect sliders, text, shape, quality and length.
 
@@ -25,7 +27,7 @@ Everything happens on the phone. The app has no internet permission.
 
 The preview and the export use the same code, so the file looks like what you saw.
 
-To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` function, then add it to `Scene` in `engine/Look.kt`. `common.glsl` lists the inputs.
+To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` function, then add it to `Scene` in `engine/Look.kt` with numbers for the kind of music it suits, and give it a name in `strings.xml`. `common.glsl` lists the inputs.
 
 ## Building
 
