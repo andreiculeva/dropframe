@@ -90,7 +90,66 @@ def alive():
     if not sh(f"pidof {PKG}", check=False).strip():
         raise RuntimeError("the app is not running")
 
+def export_first():
+    """The heart of the app, with as little tapping as possible: a five second track, the skull,
+    a small square picture. The app is left as soon as the export has begun."""
+    import json
+    adb("push", "ci/short.mp3", "/sdcard/Music/Short.mp3")
+    look = dict(scenes=["skull"], palette="clash", custom=[328966, 16734774, 3659222, 16777215], colorMode="BEAT", cutRate="NORMAL", blend="MEDIUM", variety=0.0, chaos=0.8, lights=0.7,
+                contrast=0.75, fx=[0.65, 0.45, 0.5, 0.75, 0.5, 0.35], timecode=True, text="", textPlace="BACK", seed=3, shape="SQUARE", quality=720, fps=30, part="WHOLE")
+    xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"v2\">" + json.dumps(look).replace('"', "&quot;") + "</string></map>"
+    open("look.xml", "w").write(xml)
+    d = f"/data/data/{PKG}"
+    sh(f"mkdir -p {d}/shared_prefs"); adb("push", "look.xml", f"{d}/shared_prefs/look.xml")
+    sh(f"chown -R $(stat -c %u:%g {d}) {d}/shared_prefs && restorecon -R {d}/shared_prefs")
+    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
+    # Opened by its address, the way a file manager would
+    mid = None
+    for _ in range(12):
+        sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Music/Short.mp3'", check=False); time.sleep(3)
+        m = re.search(r"_id=(\d+), _display_name=Short", sh("content query --uri content://media/external/audio/media --projection _id:_display_name", check=False))
+        if m: mid = m.group(1); break
+    sh(f"am start -W -a android.intent.action.VIEW -d content://media/external/audio/media/{mid} -t audio/mpeg --grant-read-uri-permission -n {PKG}/.MainActivity")
+    t0 = time.time()
+    while find("Export") is None:
+        if time.time() - t0 > 240: shot("stuck"); raise RuntimeError("the short track did not load")
+        time.sleep(2)
+    print("short track loaded after %.0f s" % (time.time() - t0)); shot("short")
+    subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
+    for _ in range(10):
+        if find("Allow") is not None: tap("Allow"); time.sleep(3)
+        if find("Exporting", exact=False) is not None: break
+        n = find("Export")
+        if n is not None: sh("input tap %d %d" % centre(n))
+        time.sleep(5)
+    shot("exporting")
+    # Leave the app and do not come back: the export has to finish by itself
+    sh("input keyevent HOME"); time.sleep(4)
+    t0 = time.time()
+    seen = set()
+    while True:
+        alive()
+        n = sh("dumpsys notification --noredact", check=False)
+        for m in re.findall(r"android\.(?:title|text)=(?:String|SpannableString) \((.*?)\)", n):
+            if re.search(r"Exporting video|Video saved|not saved|%|Dropframe", m) and m not in seen: seen.add(m); print("notification:", m, flush=True)
+        if "Exporting video" in n and "shade" not in seen:
+            seen.add("shade"); sh("cmd statusbar expand-notifications"); time.sleep(3); shot("notification"); sh("cmd statusbar collapse"); time.sleep(1)
+        if "Video saved" in n: break
+        if "not saved" in n: raise RuntimeError("the export failed")
+        if time.time() - t0 > 2700: shot("slow"); raise RuntimeError("the export did not finish in the background")
+        time.sleep(4)
+    print("exported in the background in %.0f s" % (time.time() - t0))
+    sh("cmd statusbar expand-notifications"); time.sleep(3); shot("ready"); sh("cmd statusbar collapse"); time.sleep(1)
+    sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
+    if find("Video saved") is None: raise RuntimeError("the app does not show the finished video")
+    shot("saved")
+    files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
+    adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
+    tap("Done"); time.sleep(2); alive()
+    sh(f"am force-stop {PKG}"); sh(f"rm {d}/shared_prefs/look.xml", check=False)
+
 def main():
+    adb("root", check=False); time.sleep(5); adb("wait-for-device")   # only to write settings for the first test
     sh("settings put global window_animation_scale 0")
     adb("install", "-r", APK, timeout=300)
     sh("mkdir -p /sdcard/Music")
@@ -101,6 +160,7 @@ def main():
     sh("logcat -c", check=False)
     # Streamed, so that the last lines survive even if the emulator itself dies
     subprocess.Popen(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
+    export_first()
     sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(12)
     alive(); shot("start")
@@ -159,50 +219,6 @@ def main():
     alive(); shot("sideways")
     sh("settings put system user_rotation 0"); time.sleep(5)
 
-    # One scene for the export: the skull, the only one with a model behind it
-    go("Style", "scenes on")
-    for _ in range(10):
-        n = find("Skull")
-        if n is not None: break
-        time.sleep(3)
-    x, y = centre(n)
-    for _ in range(6):
-        if find("1 of 60 scenes on", exact=False) is not None: break
-        sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
-    shot("one-scene")
-    print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
-    subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
-
-    for _ in range(8):
-        if find("Allow") is not None: shot("ask"); tap("Allow"); time.sleep(3)
-        if find("Exporting", exact=False) is not None or find("Cancel") is not None: break
-        n = find("Export")
-        if n is not None: sh("input tap %d %d" % centre(n))
-        time.sleep(4)
-    shot("exporting")
-    # Leave the app and do not come back: the export has to finish by itself
-    sh("input keyevent HOME"); time.sleep(4)
-    t0 = time.time()
-    seen = set()
-    while True:
-        alive()
-        n = sh("dumpsys notification --noredact", check=False)
-        for m in re.findall(r"android\.(?:title|text)=(?:String|SpannableString) \((.*?)\)", n):
-            if re.search(r"Exporting video|Video saved|not saved|%|Dropframe", m) and m not in seen: seen.add(m); print("notification:", m, flush=True)
-        if "Exporting video" in n and "shade" not in seen:
-            seen.add("shade"); sh("cmd statusbar expand-notifications"); time.sleep(3); shot("notification"); sh("cmd statusbar collapse"); time.sleep(1)
-        if "Video saved" in n: break
-        if "not saved" in n: raise RuntimeError("the export failed")
-        if time.time() - t0 > 2400: shot("slow"); raise RuntimeError("the export did not finish in the background")
-        time.sleep(4)
-    print("exported in the background in %.0f s" % (time.time() - t0))
-    sh("cmd statusbar expand-notifications"); time.sleep(3); shot("ready"); sh("cmd statusbar collapse"); time.sleep(1)
-    sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
-    if find("Video saved") is None: raise RuntimeError("the app does not show the finished video")
-    shot("saved")
-    files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
-    adb("pull", "/sdcard/Movies/Dropframe/Night Shift - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
-    tap("Done"); time.sleep(2); alive(); shot("after")
     tap("Play"); time.sleep(6); alive(); shot("playing")
 
 try:
