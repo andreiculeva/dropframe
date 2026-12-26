@@ -141,7 +141,7 @@ def export_first():
         if "Exporting video" in n and "shade" not in seen:
             seen.add("shade"); sh("cmd statusbar expand-notifications"); time.sleep(3); shot("notification"); sh("cmd statusbar collapse"); time.sleep(1)
         if "Video saved" in n: break
-        if "not saved" in n: raise RuntimeError("the export failed")
+        if "not saved" in n or "Export failed" in adb("logcat", "-d", "-s", "Dropframe:E", check=False): shot("failed"); raise RuntimeError("the export failed")
         if time.time() - t0 > 2700: shot("slow"); raise RuntimeError("the export did not finish in the background")
         time.sleep(4)
     print("exported in the background in %.0f s" % (time.time() - t0))

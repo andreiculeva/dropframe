@@ -52,9 +52,13 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
         val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
             ?: error("The gallery did not accept a new video")
         try {
-            resolver.openFileDescriptor(uri, "rw")!!.use { fd ->
-                val muxer = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                encode(muxer, progress)
+            try {
+                write(uri, false, progress)
+            } catch (e: IllegalStateException) {
+                // CancellationException is one of these too
+                if (cancelled || e is CancellationException) throw e
+                Log.w("Dropframe", "The export stopped, starting over with Android's own encoder", e)
+                write(uri, true, progress)
             }
             resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             val bytes = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
@@ -64,6 +68,18 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
             throw e
         }
     }
+
+    private fun write(uri: Uri, plain: Boolean, progress: (Float) -> Unit) {
+        context.contentResolver.openFileDescriptor(uri, "rwt")!!.use { fd ->
+            val muxer = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            encode(muxer, plain, progress)
+        }
+    }
+
+    /** The encoder that comes with Android: slower than the phone maker's, but the same everywhere. */
+    private fun plainEncoder(): String? = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { c ->
+        c.isEncoder && c.isSoftwareOnly && c.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_VIDEO_AVC, true) }
+    }?.name
 
     private class Packet(val track: Int, val data: ByteBuffer, val info: MediaCodec.BufferInfo)
 
@@ -94,16 +110,17 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
         }
     }
 
-    private fun encode(muxer: MediaMuxer, progress: (Float) -> Unit) {
+    private fun encode(muxer: MediaMuxer, plain: Boolean, progress: (Float) -> Unit) {
         val sink = Sink(muxer)
         val total = (spec.length * spec.fps).toInt().coerceAtLeast(1)
         val videoFormat = videoFormat(spec.width, spec.height, spec.fps)
-        val codecName = MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(videoFormat)
+        val codecName = (if (plain) plainEncoder() else null) ?: MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(videoFormat)
         val video = if (codecName != null) MediaCodec.createByCodecName(codecName)
         else MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         var audio: AudioFeed? = null
         var surface: EncoderSurface? = null
         var engine: VisualEngine? = null
+        Log.i("Dropframe", "Encoding with ${video.name}")
         try {
             video.configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             surface = EncoderSurface(video.createInputSurface())
@@ -125,7 +142,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 drain(video, info, sink, false)
                 audio.upTo(t + 0.5)
                 if (i % 5 == 0) progress(i / total.toFloat())
-                if (i % 60 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
+                if (i % 30 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
             }
             video.signalEndOfInputStream()
             drain(video, info, sink, true)

@@ -3,6 +3,7 @@ package io.github.andreiculeva.dropframe.gl
 import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLExt
+import android.opengl.GLES30
 import android.view.Surface
 
 /** An OpenGL ES 3.0 context that draws into a video encoder's input surface. */
@@ -36,6 +37,9 @@ class EncoderSurface(private val surface: Surface) {
     }
 
     fun submit(nanos: Long) {
+        // Hand over finished frames only. The encoder waits a few seconds for a frame at most, and
+        // gives up on the whole video if a slow graphics chip is not done with it by then.
+        GLES30.glFinish()
         EGLExt.eglPresentationTimeANDROID(display, window, nanos)
         check(EGL14.eglSwapBuffers(display, window)) { "The encoder rejected a frame (EGL ${EGL14.eglGetError()})" }
     }
