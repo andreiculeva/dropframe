@@ -162,6 +162,8 @@
     <string name="variety">Varietà</string>
     <string name="variety_hint">Quanto spesso le scene vengono specchiate, incorniciate, ristampate o fuse tra loro.</string>
     <string name="palette_mix">Tutte</string>
+    <string name="channel_ready">Video pronto</string>
+    <string name="track_ready">Brano pronto</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drop</item>

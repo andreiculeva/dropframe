@@ -17,6 +17,7 @@ import io.github.andreiculeva.dropframe.media.NotEnoughSpace
 import io.github.andreiculeva.dropframe.media.TooShort
 import io.github.andreiculeva.dropframe.media.Track
 import io.github.andreiculeva.dropframe.media.TrackLoader
+import io.github.andreiculeva.dropframe.media.WorkService
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CancellationException
@@ -79,6 +80,7 @@ object Session {
         (state as? State.Loading)?.loader?.cancelled = true
         val loader = TrackLoader(app, uri)
         set(State.Loading(loader))
+        WorkService.start(app)
         Thread({
             val next: State? = try {
                 State.Ready(loader.load())
@@ -96,7 +98,10 @@ object Session {
                 State.Failed(R.string.error_open)
             }
             main.post {
-                if ((state as? State.Loading)?.loader === loader) set(next ?: State.Empty)
+                if ((state as? State.Loading)?.loader === loader) {
+                    set(next ?: State.Empty)
+                    if (next is State.Ready) WorkService.loaded(app, next.track.title)
+                }
             }
         }, "loader").start()
     }

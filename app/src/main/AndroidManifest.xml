@@ -41,7 +41,7 @@
         </activity>
 
         <service
-            android:name=".media.ExportService"
+            android:name=".media.WorkService"
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaProcessing" />
     </application>

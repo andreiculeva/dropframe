@@ -30,6 +30,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
     private var h = 1
     private var ready = false
     private var lastT = -1f
+    private var overlayLate = false
     private var overlay = Overlay(null, corner = false, timecode = false, bpm = 0)
 
     // Picture size follows what the phone can keep up with
@@ -52,7 +53,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         queueEvent {
             timeline = t
             this.overlay = overlay
-            if (ready) engine.setOverlay(overlay)
+            if (ready && engine.hasContext()) engine.setOverlay(overlay) else overlayLate = true
         }
         requestRender()
     }
@@ -66,7 +67,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
 
     /** Draws a small still of one scene. The first one of each also compiles it for the preview. */
     fun thumbnail(s: Scene, palette: Palette, width: Int, height: Int, done: (Bitmap?) -> Unit) = queueEvent {
-        val b = if (!ready) null else try {
+        val b = if (!ready || !engine.hasContext()) null else try {
             val began = System.nanoTime()
             engine.thumbnail(still(s, palette), width, height).also { Log.i("Dropframe", "${s.id} ready in ${(System.nanoTime() - began) / 1_000_000} ms") }
         } catch (e: Exception) {
@@ -136,6 +137,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         if (!ready) return
         val t = clock()
         try {
+            if (overlayLate) { overlayLate = false; engine.setOverlay(overlay) }
             if (abs(t - lastT) > 0.25f) engine.reset()
             lastT = t
             tl.fill(t, frame)

@@ -51,6 +51,7 @@ import io.github.andreiculeva.dropframe.media.Exports
 import io.github.andreiculeva.dropframe.media.Player
 import io.github.andreiculeva.dropframe.media.Track
 import io.github.andreiculeva.dropframe.media.VideoExporter
+import io.github.andreiculeva.dropframe.media.WorkService
 import io.github.andreiculeva.dropframe.ui.AspectBox
 import io.github.andreiculeva.dropframe.ui.ColorPicker
 import io.github.andreiculeva.dropframe.ui.Kit
@@ -141,6 +142,9 @@ class MainActivity : Activity() {
         sheets = FrameLayout(this)
         root = FrameLayout(this).apply {
             setBackgroundColor(Kit.BG)
+            // Takes the focus after typing, so that a hardware Enter key does not press a button
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
             addView(stage, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(ui, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(sheets, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -241,13 +245,17 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        WorkService.visible = true
+        WorkService.dismiss(this)
         preview.onResume()
         refreshClock()
+        if (picturesFor != Session.look.palette) askForPictures()
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
     override fun onPause() {
         resumed = false
+        WorkService.visible = false
         pause()
         preview.run(false)
         preview.onPause()
@@ -391,10 +399,12 @@ class MainActivity : Activity() {
     }
 
     private fun nextPicture(p: Palette, i: Int) {
+        if (!resumed) { picturesFor = null; return }   // onResume starts over
         val s = Scene.entries.getOrNull(i) ?: return
         val colors = if (p.id == Palette.MIX) Palette.all[i * 7 % Palette.all.size] else p
         preview.thumbnail(s, colors, 248, 140) { b ->
             if (picturesFor != p || isDestroyed) return@thumbnail
+            if (b == null) { picturesFor = null; return@thumbnail }
             if (b != null) { pictures[s] = b; sceneCards[s]?.picture = b }
             handler.postDelayed({ if (picturesFor == p) nextPicture(p, i + 1) }, 40)
         }
@@ -402,6 +412,7 @@ class MainActivity : Activity() {
 
     private fun askForPictures() {
         handler.removeCallbacks(requestPictures)
+        if (!resumed) return
         handler.postDelayed(requestPictures, 250)
     }
 
@@ -956,12 +967,20 @@ class MainActivity : Activity() {
             showExport(Exports.State.Failed(R.string.error_disk_full))
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            // Ask first and export after the answer, so that the notification shows from the start
+            prefs.edit().putBoolean("asked", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+            return
         }
         val (w, h) = o.shape.size(q)
         val l = Session.look
         Exports.start(this, ExportSpec(t.pcm, t.analysis, l, TextArt.overlay(l, t.analysis.bpm), Session.clipStart, Session.clipLength, w, h, fps, t.title))
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {
+        if (request == NOTIFY) export()
     }
 
     private fun exportChanged() = showExport(Exports.state)
@@ -987,11 +1006,7 @@ class MainActivity : Activity() {
         }
         if (s is Exports.State.Running) {
             e.bar.progress = (s.progress * 1000).toInt()
-            val left = when {
-                s.secondsLeft < 0 -> ""
-                s.secondsLeft < 60 -> getString(R.string.left_seconds, maxOf(1, s.secondsLeft))
-                else -> resources.getQuantityString(R.plurals.left_minutes, (s.secondsLeft + 30) / 60, (s.secondsLeft + 30) / 60)
-            }
+            val left = WorkService.left(this, s.secondsLeft)
             e.detail.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", ") + "\n" + getString(R.string.export_hint)
         }
         if (e.kind == s.javaClass) return
@@ -1069,6 +1084,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val PICK = 1
+        const val NOTIFY = 2
         const val SHAPE_CHANGES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
             ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
     }

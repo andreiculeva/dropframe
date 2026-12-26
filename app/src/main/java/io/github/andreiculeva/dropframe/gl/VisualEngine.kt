@@ -2,6 +2,7 @@ package io.github.andreiculeva.dropframe.gl
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.opengl.EGL14
 import android.opengl.GLES30 as GL
 import android.opengl.GLUtils
 import android.util.Log
@@ -90,6 +91,7 @@ class VisualEngine(private val assets: AssetManager) {
     /** Call once per GL context. Safe to call again after the context was lost. */
     fun create() {
         programs.clear()
+        refused.clear()
         chain = null
         small = null
         common = read("common.glsl")
@@ -238,6 +240,9 @@ class VisualEngine(private val assets: AssetManager) {
         }
     }
 
+    /** False while the app is hidden: GL calls then do nothing at all. */
+    fun hasContext() = EGL14.eglGetCurrentContext() != EGL14.EGL_NO_CONTEXT
+
     /** Scenes this phone's graphics driver refused. They are drawn as [STAND_IN] instead. */
     val refused = HashSet<Scene>()
 
@@ -246,6 +251,8 @@ class VisualEngine(private val assets: AssetManager) {
             try {
                 return program(scene.id)
             } catch (e: IllegalStateException) {
+                // With no context every shader fails, and that says nothing about this one
+                if (!hasContext()) throw e
                 Log.e("Dropframe", "This phone cannot run ${scene.id}", e)
                 refused.add(scene)
             }

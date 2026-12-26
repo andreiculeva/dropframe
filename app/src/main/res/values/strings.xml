@@ -164,6 +164,8 @@
     <string name="variety">Variety</string>
     <string name="variety_hint">How often scenes are mirrored, framed, reprinted or merged with each other.</string>
     <string name="palette_mix">All palettes</string>
+    <string name="channel_ready">Video ready</string>
+    <string name="track_ready">Track ready</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drops</item>

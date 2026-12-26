@@ -139,20 +139,29 @@ def main():
     print("scenes:", [n.get("text") for n in nodes() if "scenes on" in n.get("text", "")])
     subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
 
-    tap("Export"); time.sleep(2)
-    allow = find("Allow")
-    if allow is not None: shot("ask"); tap("Allow")
-    time.sleep(12); shot("exporting")
-    # Leave the app: the export must carry on
-    sh("input keyevent HOME"); time.sleep(8)
+    tap("Export"); time.sleep(3)
+    if find("Allow") is not None: shot("ask"); tap("Allow"); time.sleep(2)
+    time.sleep(6); shot("exporting")
+    # Leave the app and do not come back: the export has to finish by itself
+    sh("input keyevent HOME"); time.sleep(4)
     t0 = time.time()
-    sh(f"am start -n {PKG}/.MainActivity")
-    while find("Video saved") is None:
+    seen = set()
+    while True:
         alive()
-        if find("The video was not saved") is not None: shot("failed"); raise RuntimeError("the export failed")
-        if time.time() - t0 > 2400: shot("slow"); raise RuntimeError("the export is too slow")
-        time.sleep(5)
-    print("exported after %.0f s" % (time.time() - t0)); shot("saved")
+        n = sh("dumpsys notification --noredact", check=False)
+        for m in re.findall(r"android\.(?:title|text)=(?:String|SpannableString) \((.*?)\)", n):
+            if re.search(r"Exporting video|Video saved|not saved|%|Dropframe", m) and m not in seen: seen.add(m); print("notification:", m, flush=True)
+        if "Exporting video" in n and "shade" not in seen:
+            seen.add("shade"); sh("cmd statusbar expand-notifications"); time.sleep(3); shot("notification"); sh("cmd statusbar collapse"); time.sleep(1)
+        if "Video saved" in n: break
+        if "not saved" in n: raise RuntimeError("the export failed")
+        if time.time() - t0 > 2400: shot("slow"); raise RuntimeError("the export did not finish in the background")
+        time.sleep(4)
+    print("exported in the background in %.0f s" % (time.time() - t0))
+    sh("cmd statusbar expand-notifications"); time.sleep(3); shot("ready"); sh("cmd statusbar collapse"); time.sleep(1)
+    sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
+    if find("Video saved") is None: raise RuntimeError("the app does not show the finished video")
+    shot("saved")
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Night Shift - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
     tap("Done"); time.sleep(2); alive(); shot("after")

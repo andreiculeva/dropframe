@@ -1,0 +1,164 @@
+package io.github.andreiculeva.dropframe.media
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
+import io.github.andreiculeva.dropframe.MainActivity
+import io.github.andreiculeva.dropframe.R
+import io.github.andreiculeva.dropframe.Session
+
+/**
+ * Keeps the app running while it loads a track or exports a video, whatever is on screen, and
+ * shows how far it has got. The work itself is done by [Session] and [Exports].
+ */
+class WorkService : Service() {
+    private val main = Handler(Looper.getMainLooper())
+    private var lock: PowerManager.WakeLock? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        channels(this)
+        val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        try {
+            startForeground(NOTE, progress(), type)
+        } catch (e: Exception) {
+            // The work still goes on for as long as Android lets the app live
+            Log.w("Dropframe", "No foreground service", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == CANCEL) { Exports.cancel(); if (Session.state is Session.State.Loading) Session.close() }
+        if (lock == null) {
+            lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dropframe:work").also { it.acquire(6 * 60 * 60 * 1000L) }
+        }
+        main.removeCallbacks(tick)
+        main.post(tick)
+        return START_NOT_STICKY
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!busy()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return }
+            getSystemService(NotificationManager::class.java).notify(NOTE, progress())
+            main.postDelayed(this, 700)
+        }
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacks(tick)
+        lock?.let { if (it.isHeld) it.release() }
+        lock = null
+        super.onDestroy()
+    }
+
+    /** Android ends long media jobs after six hours. Stop cleanly instead of crashing. */
+    override fun onTimeout(startId: Int, fgsType: Int) { Exports.cancel(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+
+    private fun progress(): Notification {
+        val e = Exports.state
+        val l = Session.state
+        val title: Int
+        val p: Float
+        var text = ""
+        if (e is Exports.State.Running) {
+            title = R.string.exporting
+            p = e.progress
+            text = getString(R.string.percent, (p * 100).toInt())
+            val left = left(this, e.secondsLeft)
+            if (left.isNotEmpty()) text += ", $left"
+        } else {
+            title = R.string.listening
+            p = (l as? Session.State.Loading)?.loader?.progress ?: 0f
+            text = getString(R.string.percent, (p * 100).toInt())
+        }
+        val stop = PendingIntent.getService(this, 1, Intent(this, WorkService::class.java).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val b = Notification.Builder(this, PROGRESS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(title))
+            .setContentText(text)
+            .setProgress(1000, (p * 1000).toInt(), p <= 0f)
+            .setOngoing(true).setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setContentIntent(openApp(this))
+            .addAction(Notification.Action.Builder(null as Icon?, getString(R.string.cancel), stop).build())
+        // Otherwise Android 12 and later hold the notification back for ten seconds
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return b.build()
+    }
+
+    companion object {
+        private const val PROGRESS = "export"
+        private const val READY = "ready"
+        private const val NOTE = 1
+        private const val NOTE_READY = 2
+        private const val CANCEL = "cancel"
+
+        /** Whether the app is on screen; there is no need to notify someone who is looking at it. */
+        var visible = false
+
+        private fun busy() = Exports.state is Exports.State.Running || Session.state is Session.State.Loading
+
+        fun start(context: Context) {
+            try {
+                context.startForegroundService(Intent(context, WorkService::class.java))
+            } catch (e: Exception) {
+                Log.w("Dropframe", "Could not start the background service", e)
+            }
+        }
+
+        private fun channels(c: Context) {
+            val m = c.getSystemService(NotificationManager::class.java)
+            m.createNotificationChannel(NotificationChannel(PROGRESS, c.getString(R.string.channel_export), NotificationManager.IMPORTANCE_LOW))
+            m.createNotificationChannel(NotificationChannel(READY, c.getString(R.string.channel_ready), NotificationManager.IMPORTANCE_HIGH))
+        }
+
+        private fun openApp(c: Context): PendingIntent = PendingIntent.getActivity(
+            c, 0, Intent(c, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        fun left(c: Context, seconds: Int): String = when {
+            seconds < 0 -> ""
+            seconds < 60 -> c.getString(R.string.left_seconds, maxOf(1, seconds))
+            else -> c.resources.getQuantityString(R.plurals.left_minutes, (seconds + 30) / 60, (seconds + 30) / 60)
+        }
+
+        /** Tells the user that a video is ready, or that it failed, if the app is not on screen. */
+        fun finished(c: Context, s: Exports.State) {
+            if (visible || s is Exports.State.Idle) return
+            channels(c)
+            val b = Notification.Builder(c, READY).setSmallIcon(R.drawable.ic_notification).setAutoCancel(true).setContentIntent(openApp(c))
+            if (s is Exports.State.Done) {
+                b.setContentTitle(c.getString(R.string.export_done)).setContentText(s.result.name)
+                val watch = Intent(Intent.ACTION_VIEW).setDataAndType(s.result.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                b.addAction(Notification.Action.Builder(null as Icon?, c.getString(R.string.watch), PendingIntent.getActivity(c, 2, watch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
+            } else if (s is Exports.State.Failed) {
+                b.setContentTitle(c.getString(R.string.export_failed)).setContentText(c.getString(s.message)).setStyle(Notification.BigTextStyle().bigText(c.getString(s.message)))
+            }
+            c.getSystemService(NotificationManager::class.java).notify(NOTE_READY, b.build())
+        }
+
+        fun loaded(c: Context, title: String) {
+            if (visible) return
+            channels(c)
+            val b = Notification.Builder(c, READY).setSmallIcon(R.drawable.ic_notification).setAutoCancel(true).setContentIntent(openApp(c))
+                .setContentTitle(c.getString(R.string.track_ready)).setContentText(title)
+            c.getSystemService(NotificationManager::class.java).notify(NOTE_READY, b.build())
+        }
+
+        fun dismiss(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NOTE_READY)
+    }
+}
