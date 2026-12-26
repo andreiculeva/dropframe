@@ -91,10 +91,10 @@
     <string name="error_export">The phone stopped the export. Try 1080p at 30 frames per second.</string>
     <string name="error_graphics">This phone cannot draw the visuals. Dropframe needs OpenGL ES 3.0.</string>
     <string name="scene_speakers">Speakers</string>
+    <string name="scene_doodles">Doodles</string>
+    <string name="scene_lasers">Lasers</string>
+    <string name="scene_aurora">Northern lights</string>
     <string name="scene_vinyl">Vinyl</string>
-    <string name="scene_dancers">Dancers</string>
-    <string name="scene_crowd">Crowd</string>
-    <string name="scene_mouth">Mouth</string>
     <string name="scene_skull">Skull</string>
     <string name="scene_crawler">Crawler</string>
     <string name="scene_jelly">Jellyfish</string>

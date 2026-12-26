@@ -12,10 +12,10 @@ import kotlin.math.sin
  */
 enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float) {
     SPEAKERS("speakers", 0.15f, 1f, 1f, 0f, 0f),
+    DOODLES("doodles", 0.55f, 0.75f, 0f, 0.4f, 0.3f),
+    LASERS("lasers", 0.15f, 1f, 0.4f, 0.1f, 0.6f),
+    AURORA("aurora", 1f, 0.15f, -0.1f, 0.7f, 0f),
     VINYL("vinyl", 0.6f, 0.7f, 0.6f, 0.2f, 0.2f),
-    DANCERS("dancers", 0.15f, 1f, 0.8f, 0.3f, 0f),
-    CROWD("crowd", 0.3f, 1f, 0.6f, 0.3f, 0.2f),
-    MOUTH("mouth", 0.4f, 0.6f, -0.3f, 1f, 0f),
     SKULL("skull", 0.3f, 0.9f, 0.7f, 0.2f, -0.2f),
     CRAWLER("crawler", 0.2f, 0.8f, 0.6f, -0.2f, 0.4f),
     JELLY("jelly", 1f, 0.2f, 0.2f, 0.4f, -0.4f),
@@ -118,7 +118,7 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
 enum class ColorMode { FIXED, SWAP, DROPS }
 enum class CutRate(val factor: Float) { SLOW(2f), NORMAL(1f), FAST(0.5f) }
 /** How long scenes take to turn into each other, in beats before and after the beat they meet on. */
-enum class Blend(val beats: Float) { SHORT(0.75f), MEDIUM(1.75f), LONG(3.5f) }
+enum class Blend(val beats: Float) { SHORT(1f), MEDIUM(2.25f), LONG(4.5f) }
 enum class TextPlace { BACK, CORNER }
 
 /** Every choice that changes the picture. Sliders are 0..1. */

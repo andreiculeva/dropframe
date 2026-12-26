@@ -183,13 +183,13 @@ class Timeline(private val a: Analysis, private val look: Look) {
             if (s.type == SectionType.BUILD) {
                 // Scenes change faster and faster until the drop
                 nextPalette()
-                val floorLen = if (look.cutRate == CutRate.FAST) 1f else 2f
+                val floorLen = if (look.cutRate == CutRate.FAST) 2f else 4f
                 var at = 0f
                 while (at < length - 0.01f) {
                     val left = length - at
                     var len = when {
-                        left > 8 -> 4f
-                        else -> 2f
+                        left > 8 -> 8f
+                        else -> 4f
                     } * look.cutRate.factor
                     len = min(max(len, floorLen), left)
                     cut(s.fromBeat + at, len, hardness)
@@ -204,9 +204,8 @@ class Timeline(private val a: Analysis, private val look: Look) {
                 val end = min(length.toFloat(), at + 32f)
                 while (at < end - 0.01f) {
                     val base = when (s.type) {
-                        SectionType.CALM -> 8f
-                        SectionType.DROP -> if (at < 16f) 4f else 8f
-                        else -> 8f
+                        SectionType.DROP -> if (at < 16f) 8f else 16f
+                        else -> 16f
                     }
                     var len = max(1f, base * look.cutRate.factor)
                     len = min(len, end - at)

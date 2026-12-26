@@ -61,7 +61,8 @@ jobs:
       - name: Make room for the emulator
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/lib/node_modules /opt/az /opt/google/chrome /opt/microsoft
-          df -h /
+          sudo fallocate -l 12G /mnt/more.swap && sudo chmod 600 /mnt/more.swap && sudo mkswap /mnt/more.swap && sudo swapon /mnt/more.swap
+          df -h /; free -m
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -72,12 +73,15 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          cores: 4
-          ram-size: 4096M
+          cores: 2
+          ram-size: 2560M
           disk-size: 5000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: python3 ci/phone_test.py Dropframe-*.apk out
+      - name: If the emulator died, say why
+        if: failure()
+        run: free -m; sudo dmesg | grep -iE 'oom|killed|segfault|trap' | tail -20 || true
       - name: Keep pictures and video
         if: always()
         run: ci/push_results.sh out "results-${{ matrix.api }}"

@@ -89,10 +89,10 @@
     <string name="error_export">Il telefono ha interrotto l\'esportazione. Prova 1080p a 30 fotogrammi al secondo.</string>
     <string name="error_graphics">Questo telefono non può disegnare le immagini. Dropframe richiede OpenGL ES 3.0.</string>
     <string name="scene_speakers">Casse</string>
+    <string name="scene_doodles">Scarabocchi</string>
+    <string name="scene_lasers">Laser</string>
+    <string name="scene_aurora">Aurora boreale</string>
     <string name="scene_vinyl">Vinile</string>
-    <string name="scene_dancers">Ballerini</string>
-    <string name="scene_crowd">Folla</string>
-    <string name="scene_mouth">Bocca</string>
     <string name="scene_skull">Teschio</string>
     <string name="scene_crawler">Ragno</string>
     <string name="scene_jelly">Meduse</string>

@@ -9,7 +9,7 @@ Everything happens on the phone. The app has no internet permission.
 ## What it does
 
 - **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
-- **Draws the video.** Sixty scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats. Dancers, speakers, a skull, jellyfish, highways, planets, fractals and more.
+- **Draws the video.** Sixty scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats. Speakers, vinyl, lasers, doodles, a skull, jellyfish, highways, planets, fractals and more.
 - **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
 - **Avoids repeating itself.** A scene comes back only after most of the others, and mirrored, framed, reprinted or merged with another one.
 - **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.

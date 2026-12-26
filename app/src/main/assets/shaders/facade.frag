@@ -1,4 +1,4 @@
-// An apartment block at night. Someone is always up.
+// An apartment block at night. Some lights never go out.
 vec3 scene(vec2 p) {
   p = rot((uSeed.x - 0.5) * 0.35) * p;
   p.x *= 1.0 + 0.10 * p.y * (uSeed.y - 0.5);
@@ -14,15 +14,15 @@ vec3 scene(vec2 p) {
   float disco = h > 0.86 ? 0.35 + 1.3 * pulse(fract(uBeat + h), 2.0) : 1.0;
   vec3 room = c * (0.55 + 0.35 * w.y) * disco * (0.8 + 0.3 * noise(w * 1.5 + h * 20.0));
   float kind = hash(id + 21.0);
-  if (kind < 0.30) {                       // a person, dancing or not
-    float sw = 0.12 * sin(uBeat * PI + h * 6.0);
-    vec2 b = w - vec2(sw + (h - 0.5) * 0.8, -0.15);
-    float d = min(length((b - vec2(0.0, 0.36)) * vec2(1.0, 1.05)) - 0.17, box(b + vec2(0.0, 0.50), vec2(0.20, 0.52)) - 0.09);
-    d = min(d, seg(b, vec2(0.24, 0.02), vec2(0.46, 0.30 + 0.4 * abs(sw) * 6.0)) - 0.055);
-    room *= 1.0 - 0.94 * smoothstep(0.02, -0.02, d);
+  if (kind < 0.30) {                       // a hanging lamp, swinging a little
+    float sw = 0.10 * sin(uBeat * PI * 0.5 + h * 6.0);
+    vec2 b = w - vec2((h - 0.5) * 0.7, 1.0); b.x += b.y * sw;
+    float cord = abs(b.x) - 0.018, shade = max(abs(b.x) - 0.10 - 0.55 * (-0.62 - b.y), max(b.y + 0.62, -0.96 - b.y));
+    room += mix(c, uC, 0.6) * exp(-length(b + vec2(0.0, 1.02)) * 3.2) * 0.9;
+    room *= 1.0 - 0.85 * max(smoothstep(0.012, -0.012, cord) * step(-0.62, b.y), smoothstep(0.015, -0.015, shade));
   } else if (kind < 0.55) room *= 0.35 + 0.65 * smoothstep(-0.1, 0.1, sin(w.y * 24.0));                         // blinds
   else if (kind < 0.75) room *= 0.45 + 0.55 * smoothstep(0.35, 0.5, abs(w.x) + 0.06 * sin(w.y * 9.0) ) * 1.3 + 0.1 * sin(w.x * 30.0); // curtains
-  else if (kind < 0.86) { vec2 b = w - vec2(0.3, -0.5); float d = min(seg(b, vec2(0.0, -0.5), vec2(0.0, 0.25)) - 0.03, length(b - vec2(0.0, 0.42)) - 0.24); room *= 1.0 - 0.8 * smoothstep(0.02, -0.02, d); } // plant
+  else if (kind < 0.86) room *= 0.55 + 0.55 * smoothstep(0.03, 0.06, abs(fract(w.y * 1.5 + 0.2) - 0.5)) - 0.35 * step(0.5, hash(vec2(floor(w.x * 9.0), floor(w.y * 1.5 + 0.7)) + id * 9.0)) * step(fract(w.y * 1.5 + 0.7), 0.55); // shelves
   vec3 glass = uB * 0.05 * (1.0 + w.y) + uC * 0.05 * smoothstep(0.06, 0.0, abs(w.x + w.y * 0.5 - 0.3) - 0.10);
   vec3 win = mix(glass, room, on);
   float bar = min(abs(w.x), abs(w.y - 0.25)); win *= smoothstep(0.02, 0.05, bar + step(0.5, hash(id.xx + 3.0)) * 0.0);
