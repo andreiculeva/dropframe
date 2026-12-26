@@ -47,7 +47,7 @@ def centre(n):
     a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
     return (a + c) // 2, (b + d) // 2
 
-def tap(text, exact=True, wait=20):
+def tap(text, exact=True, wait=20, scroll=False):
     end = time.time() + wait
     while time.time() < end:
         n = find(text, exact)
@@ -56,6 +56,9 @@ def tap(text, exact=True, wait=20):
             sh(f"input tap {x} {y}")
             time.sleep(1.2)
             return True
+        if scroll:
+            w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups())
+            sh(f"input swipe {w // 2} {int(h * .88)} {w // 2} {int(h * .74)} 400")
         time.sleep(1)
     shot("missing")
     raise RuntimeError(f"'{text}' is not on screen. Seen: {[n.get('text') or n.get('content-desc') for n in nodes() if n.get('text') or n.get('content-desc')]}")
@@ -116,7 +119,7 @@ def main():
     tap("Text"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(3); shot("typing")
     sh("input keyevent ENTER"); time.sleep(3); shot("text")
     tap("Style"); time.sleep(4); shot("style-voltage")
-    tap("Video"); tap("15 s"); tap("720p"); time.sleep(2)
+    tap("Video"); tap("15 s"); tap("720p", scroll=True, wait=60); time.sleep(2)
     # Drag the right end of the selection eight seconds to the left, so the export stays short
     a, y0, c, y1 = map(int, re.findall(r"\d+", find("Waveform", exact=False).get("bounds")))
     side = 12 * int(re.search(r"(\d+)", sh("wm density")).group(1)) / 160
@@ -124,7 +127,7 @@ def main():
     x = at(57.1) + side / 2
     sh(f"input swipe {int(x)} {(y0 + y1) // 2} {int(x - at(8) + at(0))} {(y0 + y1) // 2} 900"); time.sleep(2); shot("video")
     print("size line:", [n.get("text") for n in nodes() if "MB" in n.get("text", "")])
-    tap("9:16"); time.sleep(3); shot("tall"); tap("16:9"); time.sleep(2)
+    tap("9:16", scroll=True, wait=60); time.sleep(3); shot("tall"); tap("16:9"); time.sleep(2)
 
     sh("cmd uimode night yes", check=False)
     sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(5)

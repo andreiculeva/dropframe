@@ -3,6 +3,7 @@ package io.github.andreiculeva.dropframe
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -99,6 +100,7 @@ class MainActivity : Activity() {
     private var insetLeft = 0
     private var insetRight = 0
     private var keyboard = 0
+    private var barHeight = 0
     private var resumed = false
     private var sheetClose: (() -> Unit)? = null
 
@@ -123,6 +125,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shownConfig = Configuration(resources.configuration)
         Kit.init(this)
         Session.init(this)
         Kit.setAccent(Session.look.palette.main)
@@ -162,9 +165,12 @@ class MainActivity : Activity() {
             t = i.top; b = i.bottom; l = i.left; r = i.right
             k = maxOf(0, w.getInsets(WindowInsets.Type.ime()).bottom - i.bottom)
         } else @Suppress("DEPRECATION") {
+            // Android 10 reports one bottom inset for both the navigation bar and the keyboard
             t = w.systemWindowInsetTop; l = w.systemWindowInsetLeft; r = w.systemWindowInsetRight
-            b = w.stableInsetBottom
-            k = maxOf(0, w.systemWindowInsetBottom - b)
+            val all = w.systemWindowInsetBottom
+            if (all < dp(120)) barHeight = all
+            b = barHeight
+            k = maxOf(0, all - barHeight)
         }
         if (t == insetTop && b == insetBottom && l == insetLeft && r == insetRight && k == keyboard) return
         insetTop = t; insetBottom = b; insetLeft = l; insetRight = r; keyboard = k
@@ -256,7 +262,15 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); build() }
+    private var shownConfig: Configuration? = null
+
+    /** Rebuilds the screen when its shape changes, but not when, say, a keyboard is plugged in. */
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        val changed = shownConfig?.diff(c) ?: -1
+        shownConfig = Configuration(c)
+        if (changed and SHAPE_CHANGES != 0) build()
+    }
 
     @Deprecated("Platform callback")
     override fun onBackPressed() {
@@ -1053,5 +1067,9 @@ class MainActivity : Activity() {
         v.clearFocus()
     }
 
-    private companion object { const val PICK = 1 }
+    private companion object {
+        const val PICK = 1
+        const val SHAPE_CHANGES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
+    }
 }
