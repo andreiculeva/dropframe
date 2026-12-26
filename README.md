@@ -1,0 +1,40 @@
+# Dropframe
+
+Turns a track into a music video that moves with it. Pick an audio file on your phone, choose a look, and get an MP4 in your gallery.
+
+Everything happens on the phone. The app has no internet permission.
+
+**[Download the latest APK](../../releases/latest)** (Android 10 or newer)
+
+## What it does
+
+- **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
+- **Draws the video.** Ten scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats.
+- **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.
+- **Lets you steer.** Scenes, presets, palettes or your own colors, effect sliders, text, shape, quality and length.
+
+## How it works
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Analysis | `engine/Analyzer.kt` | Spectral flux per band, tempo, beat grid, song structure |
+| Timeline | `engine/Timeline.kt` | Decides which scene is on when, and how hard each effect hits |
+| Scenes | `assets/shaders/` | One GLSL file per scene, plus transitions, smear, glow and finish |
+| Graphics | `gl/VisualEngine.kt` | Runs the shaders for the preview, the thumbnails and the export |
+| Export | `media/VideoExporter.kt` | Encodes H.264 and AAC with the phone's own encoders |
+
+The preview and the export use the same code, so the file looks like what you saw.
+
+To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` function, then add it to `Scene` in `engine/Look.kt`. `common.glsl` lists the inputs.
+
+## Building
+
+`./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK.
+
+Each push to `main` or `dev` builds the app, runs the tests, and uses it on an emulator: it loads a track, opens every tab and exports a video. Pictures from the last run are on the `results-35` branch. A push to `main` with a new `versionName` publishes a release.
+
+The signing key is in a draft release that only people with write access can see. Do not publish or delete it.
+
+## Licenses
+
+Archivo font: SIL Open Font License. Icons: Lucide, ISC License. Both texts are in `app/src/main/assets/licenses`. The app uses no other libraries.
