@@ -3,16 +3,20 @@ package io.github.andreiculeva.dropframe
 import io.github.andreiculeva.dropframe.engine.Analysis
 import io.github.andreiculeva.dropframe.engine.Analyzer
 import io.github.andreiculeva.dropframe.engine.Blend
+import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Look
+import io.github.andreiculeva.dropframe.engine.Palette
 import io.github.andreiculeva.dropframe.engine.Scene
 import io.github.andreiculeva.dropframe.engine.SectionType
 import io.github.andreiculeva.dropframe.engine.Timeline
+import io.github.andreiculeva.dropframe.engine.Tint
 import io.github.andreiculeva.dropframe.engine.demoAnalysis
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.Test
@@ -158,6 +162,27 @@ class EngineTest {
             }
         }
         assertTrue(Timeline(a, Look(chaos = 0f)).hits.isEmpty())
+    }
+
+    /** Nothing may ever melt into one colour: the two that carry the picture always differ in brightness. */
+    @Test fun coloursStayApart() {
+        val a = analyse(track(126f))
+        val f = Frame()
+        fun light(c: FloatArray, at: Int) = 0.25f * c[at] + 0.62f * c[at + 1] + 0.13f * c[at + 2]
+        for (p in Palette.loud) assertTrue(Tint.apart(p.main, p.second) > 75f, p.id)
+        assertTrue(Palette.loud.size >= 9, "only ${Palette.loud.size} palettes in the mix")
+        for (p in listOf(Palette.mix) + Palette.all) for (mode in ColorMode.entries) {
+            val tl = Timeline(a, Look(palette = p, colorMode = mode))
+            var t = 0.5f
+            while (t < a.duration) {
+                // Halfway between two beats that change colour, when nothing is gliding
+                tl.fill(a.timeOfBeat(floor(a.beatAt(t) / 2) * 2 + 1), f)
+                val x = light(f.from.colors, 3); val y = light(f.from.colors, 6)
+                assertTrue(minOf(x, y) <= maxOf(x, y) * 0.55f, "${p.id} $mode at $t: $x and $y")
+                assertTrue(maxOf(x, y) >= 0.18f, "${p.id} $mode is too dark at $t")
+                t += 1.9f
+            }
+        }
     }
 
     @Test fun scenesStayFreshForAWhile() {

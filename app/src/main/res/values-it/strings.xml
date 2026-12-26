@@ -49,6 +49,9 @@
     <string name="palette_siren">Sirena</string>
     <string name="palette_battery">Batteria</string>
     <string name="palette_candy">Caramella</string>
+    <string name="palette_riot">Rivolta</string>
+    <string name="palette_venom">Vipera</string>
+    <string name="palette_frost">Gelo</string>
     <string name="color_changes">I colori cambiano</string>
     <string name="color_fixed">Mai</string>
     <string name="color_swap">A ogni scena</string>

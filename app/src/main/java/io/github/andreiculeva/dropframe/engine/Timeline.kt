@@ -293,7 +293,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
             var fuse = Fuse.NONE
             var mate = scene
             if (length >= 4f && rnd.nextFloat() < (0.25f + 0.35f * hardness * look.chaos) * look.variety && pool.size > 1) {
-                fuse = draw(Fuse.entries) { if (it == Fuse.NONE) 0f else if (it.busy) 1.6f * hardness * look.chaos else 1f }
+                fuse = draw(Fuse.entries) { if (it == Fuse.NONE) 0f else if (it.busy) 1.6f * hardness * look.chaos else if (it == Fuse.EXPOSURE) 0.4f else 1f }
                 mate = choose(hardness, beat, beat + length, except = scene)
             }
             var tone = Tone.PLAIN
@@ -400,27 +400,35 @@ class Timeline(private val a: Analysis, private val look: Look) {
         l.fuse = c.fuse
         l.mate = c.mate
         c.mateSeed.copyInto(l.mateSeed)
+        if (look.colorMode != ColorMode.BEAT) { tint(c, 0f, false, l.colors); return }
+        // Every two beats the colours lurch somewhere else. A palette someone chose keeps its hues and only trades places.
+        val at = (beat + 0.15f) / 2f
+        val step = floor(at).toInt()
+        val g = ease((at - step) * 2f / 0.3f)
+        val mixed = look.palette.id == Palette.MIX
+        tint(c, if (mixed) hue(step) else 0f, !mixed && step % 2 == 0, l.colors)
+        if (g < 1f) {
+            tint(c, if (mixed) hue(step - 1) else 0f, !mixed && step % 2 != 0, before)
+            for (i in 3..8) l.colors[i] = before[i] + (l.colors[i] - before[i]) * g
+        }
+    }
+
+    private val before = FloatArray(12)
+
+    /** The colours of [c], turned round the colour circle and kept apart from one another. */
+    private fun tint(c: Cut, turn: Float, trade: Boolean, out: FloatArray) {
         val p = c.palette
-        Tint.linear(p.bg, l.colors, 0)
-        Tint.linear(if (c.swap) p.second else p.main, l.colors, 3)
-        Tint.linear(if (c.swap) p.main else p.second, l.colors, 6)
-        Tint.linear(p.light, l.colors, 9)
-        var turn = c.turn
-        if (look.colorMode == ColorMode.BEAT) {
-            // Every two beats the colours lurch somewhere else. A palette someone chose keeps its hues and only trades places.
-            val at = (beat + 0.15f) / 2f
-            val step = floor(at).toInt()
-            val g = ease((at - step) * 2f / 0.3f)
-            if (look.palette.id == Palette.MIX) turn += hue(step - 1) + (hue(step) - hue(step - 1)) * g
-            else {
-                val k = if (step % 2 == 0) 1f - g else g
-                for (i in 3..5) { val x = l.colors[i]; val y = l.colors[i + 3]; l.colors[i] = x + (y - x) * k; l.colors[i + 3] = y + (x - y) * k }
-            }
+        val swap = c.swap != trade
+        Tint.linear(p.bg, out, 0)
+        Tint.linear(if (swap) p.second else p.main, out, 3)
+        Tint.linear(if (swap) p.main else p.second, out, 6)
+        Tint.linear(p.light, out, 9)
+        val all = c.turn + turn
+        if (all != 0f) {
+            Tint.rotate(out, 3, all)
+            Tint.rotate(out, 6, all)
         }
-        if (turn != 0f) {
-            Tint.rotate(l.colors, 3, turn)
-            Tint.rotate(l.colors, 6, turn)
-        }
+        if (p.id != Palette.CUSTOM) Tint.separate(out)
     }
 
     /** Jumps of a third or half of the colour circle, coming home once a bar. */

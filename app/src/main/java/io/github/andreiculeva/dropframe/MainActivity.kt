@@ -804,6 +804,9 @@ class MainActivity : Activity() {
         "siren" -> R.string.palette_siren
         "battery" -> R.string.palette_battery
         "candy" -> R.string.palette_candy
+        "riot" -> R.string.palette_riot
+        "venom" -> R.string.palette_venom
+        "frost" -> R.string.palette_frost
         else -> R.string.palette_copper
     }
 

@@ -107,6 +107,8 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         Tint.linear(p.second, from.colors, 6)
         Tint.linear(p.light, from.colors, 9)
         Tint.linear(p.light, light, 0)
+        Tint.separate(from.colors)
+        from.colors.copyInto(colors)
     }
 
     override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {

@@ -50,6 +50,9 @@
     <string name="palette_siren">Siren</string>
     <string name="palette_battery">Battery</string>
     <string name="palette_candy">Candy</string>
+    <string name="palette_riot">Riot</string>
+    <string name="palette_venom">Venom</string>
+    <string name="palette_frost">Frost</string>
     <string name="color_changes">Colors change</string>
     <string name="color_fixed">Never</string>
     <string name="color_swap">With each scene</string>

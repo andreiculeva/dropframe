@@ -72,12 +72,14 @@ class VisualEngine(private val assets: AssetManager) {
         private val spares = ArrayList<Target>()
         var mixes = false
         val history = arrayOf(Target(w, h), Target(w, h))
+        val tiny = Target(maxOf(1, w / 8), maxOf(1, h / 8))
+        val facts = Target(2, 1)
         val q1 = Target(maxOf(1, w / 4), maxOf(1, h / 4))
         val q2 = Target(q1.w, q1.h)
         val s1 = Target(maxOf(1, w / 16), maxOf(1, h / 16))
         val s2 = Target(s1.w, s1.h)
         var last = 0
-        fun free() { scene.free(); riff.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; q1.free(); q2.free(); s1.free(); s2.free() }
+        fun free() { scene.free(); riff.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; tiny.free(); facts.free(); q1.free(); q2.free(); s1.free(); s2.free() }
     }
 
     private val programs = HashMap<String, Program>()
@@ -225,13 +227,26 @@ class VisualEngine(private val assets: AssetManager) {
                 GL.glUniform3fv(it.loc("uC"), 1, f.colors, 9)
             }
         }
+        val shown = picture
+        pass(program("shrink"), c.tiny.fbo[0], c.tiny.w, c.tiny.h) {
+            bind(it, "uTex", 0, shown.tex[0])
+            it.set("uStep", 1f / c.w, 1f / c.h)
+        }
+        pass(program("measure"), c.facts.fbo[0], 2, 1) { bind(it, "uTex", 0, c.tiny.tex[0]) }
         val prev = c.history[c.last]
         c.last = c.last xor 1
         val cur = c.history[c.last]
         pass(program("feedback"), cur.fbo[0], c.w, c.h) {
             bind(it, "uCur", 0, picture.tex[0])
             bind(it, "uPrev", 1, prev.tex[0])
+            bind(it, "uFacts", 2, c.facts.tex[0])
+            bind(it, "uSmall", 3, c.tiny.tex[0])
             it.set("uSmear", f.smear)
+            it.set("uContrast", f.contrast)
+            GL.glUniform3fv(it.loc("uBg"), 1, f.colors, 0)
+            GL.glUniform3fv(it.loc("uA"), 1, f.colors, 3)
+            GL.glUniform3fv(it.loc("uB"), 1, f.colors, 6)
+            GL.glUniform3fv(it.loc("uC"), 1, f.colors, 9)
         }
         blur(cur, c.q1, 1f, 0f, 0.5f)
         blur(c.q1, c.q2, 0f, 1f, 0f)

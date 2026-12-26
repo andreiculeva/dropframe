@@ -105,7 +105,8 @@ void main() {
 
   // Flash as overexposure rather than a white veil, so blacks stay black until it is strong
   float fl = clamp(uFlash, 0.0, 1.0);
-  col = col * (1.0 + 5.0 * fl) + uC * fl * fl * 0.9;
+  float lit = smoothstep(0.10, 0.60, max(col.r, max(col.g, col.b)));   // what is dark stays dark
+  col += lit * fl * (col * 4.0 + uC * fl * 0.9);
 
   vec2 v = frag / uRes - 0.5;
   col *= 1.0 - 0.42 * smoothstep(0.15, 0.75, dot(v, v) * 1.6);

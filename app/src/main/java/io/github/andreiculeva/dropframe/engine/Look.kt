@@ -85,7 +85,7 @@ enum class Lens(val odds: Float, val busy: Boolean) {
 
 /** Ways to print a scene. The numbers match tone() in common.glsl. */
 enum class Tone(val odds: Float, val fine: Boolean) {
-    PLAIN(0f, false), INKS(1.2f, false), OUTLINE(1.1f, false), HALFTONE(0.9f, true), ENGRAVING(0.8f, true), HEAT(1f, false), NEGATIVE(1.1f, false), DITHER(0.6f, true)
+    PLAIN(0f, false), INKS(1.2f, false), OUTLINE(1.1f, false), HALFTONE(0.55f, true), ENGRAVING(0.5f, true), HEAT(1f, false), NEGATIVE(1.1f, false), DITHER(0.35f, true)
 }
 
 /** Ways to make one picture out of two scenes. The numbers match fuse.frag, which treats 0 as none. */
@@ -109,6 +109,9 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
             Palette("siren", 0x020204, 0xFF0A0A, 0x0A2BFF, 0xFFFFFF),
             Palette("battery", 0x030302, 0xFFE800, 0x5B00FF, 0xFFFFFF),
             Palette("candy", 0x040104, 0xFF1FD0, 0xC4FF00, 0xFFFFFF),
+            Palette("riot", 0x040202, 0xFF2424, 0x00FFB0, 0xFFFFFF),
+            Palette("venom", 0x020302, 0xC8FF00, 0x7000FF, 0xFFFFFF),
+            Palette("frost", 0x010204, 0x12B5FF, 0xFF4A00, 0xF0FAFF),
         )
         val all = clashing + listOf(
             Palette("redline", 0x050304, 0xFF1D0F, 0x4DA3C7, 0xF4F7F8),
@@ -125,7 +128,7 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
         )
         val mix = all[0].copy(id = MIX)
         /** What "mix" uses: everything except the quiet ones. */
-        val loud = all.filter { it.id !in setOf("mono", "glacier", "copper", "deepsea", "sodium") }
+        val loud = all.filter { Tint.apart(it.main, it.second) > 75f }
         fun byId(id: String) = if (id == MIX) mix else all.firstOrNull { it.id == id }
     }
 }
@@ -168,6 +171,36 @@ object Tint {
         out[at] = toLinear(rgb shr 16 and 255)
         out[at + 1] = toLinear(rgb shr 8 and 255)
         out[at + 2] = toLinear(rgb and 255)
+    }
+
+    private fun light(c: FloatArray, at: Int) = 0.25f * c[at] + 0.62f * c[at + 1] + 0.13f * c[at + 2]
+
+    /** Makes sure the main and second colour differ in brightness, by darkening the darker one. */
+    fun separate(c: FloatArray) {
+        val a = light(c, 3); val b = light(c, 6)
+        val dark = if (a < b) 3 else 6
+        val most = maxOf(a, b) * 0.42f
+        val least = minOf(a, b)
+        if (least > most) for (i in 0..2) c[dark + i] *= most / least
+        // Pure blue is nearly black to the eye, so when even the brighter one is that dark it gets some light
+        val bright = 9 - dark
+        val have = light(c, bright)
+        if (have < 0.20f) { val k = (0.20f - have) / (1f - have); for (i in 0..2) c[bright + i] += (1f - c[bright + i]) * k }
+    }
+
+    /** Difference in hue between two sRGB colours, 0 to 180 degrees. Greys count as 0. */
+    fun apart(x: Int, y: Int): Float {
+        fun hue(rgb: Int): Float? {
+            val c = FloatArray(3); linear(rgb, c)
+            val l = cbrt(0.41222147f * c[0] + 0.53633254f * c[1] + 0.0514460f * c[2])
+            val m = cbrt(0.21190350f * c[0] + 0.68069955f * c[1] + 0.1073970f * c[2])
+            val s = cbrt(0.08830246f * c[0] + 0.28171884f * c[1] + 0.6299787f * c[2])
+            val a = 1.9779985f * l - 2.4285922f * m + 0.4505937f * s
+            val b = 0.0259040f * l + 0.7827718f * m - 0.8086758f * s
+            return if (a * a + b * b < 0.0016f) null else Math.toDegrees(kotlin.math.atan2(b, a).toDouble()).toFloat()
+        }
+        val d = kotlin.math.abs((hue(x) ?: return 0f) - (hue(y) ?: return 0f)) % 360f
+        return if (d > 180f) 360f - d else d
     }
 
     private fun toLinear(v: Int): Float {
