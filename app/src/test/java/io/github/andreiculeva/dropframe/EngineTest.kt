@@ -1,0 +1,128 @@
+package io.github.andreiculeva.dropframe
+
+import io.github.andreiculeva.dropframe.engine.Analysis
+import io.github.andreiculeva.dropframe.engine.Analyzer
+import io.github.andreiculeva.dropframe.engine.Blend
+import io.github.andreiculeva.dropframe.engine.CutRate
+import io.github.andreiculeva.dropframe.engine.Frame
+import io.github.andreiculeva.dropframe.engine.Look
+import io.github.andreiculeva.dropframe.engine.Scene
+import io.github.andreiculeva.dropframe.engine.SectionType
+import io.github.andreiculeva.dropframe.engine.Timeline
+import io.github.andreiculeva.dropframe.engine.demoAnalysis
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class EngineTest {
+    private val rate = 44100
+
+    /** Kick on every beat, hats between them, no kick from bar 8 to bar 16. */
+    private fun track(bpm: Float, lead: Float = 0.21f, bars: Int = 28): FloatArray {
+        val beat = 60f / bpm
+        val x = FloatArray(((lead + bars * 4 * beat + 0.5f) * rate).toInt())
+        val rnd = Random(3)
+        fun add(at: Float, len: Float, f: (Float) -> Float) {
+            val i0 = (at * rate).toInt()
+            for (i in 0 until (len * rate).toInt()) if (i0 + i < x.size) x[i0 + i] += f(i / rate.toFloat())
+        }
+        for (b in 0 until bars * 4) {
+            val at = lead + b * beat
+            if (b !in 32 until 64) add(at, 0.3f) { t -> 0.85f * exp(-t * 11) * sin(2 * PI.toFloat() * (48 * t + 2.7f * (1 - exp(-38 * t)))) }
+            add(at + beat / 2, 0.06f) { t -> 0.18f * exp(-t * 60) * (rnd.nextFloat() * 2 - 1) }
+            add(at, beat) { t -> 0.05f * sin(2 * PI.toFloat() * 440 * t) }
+        }
+        return x
+    }
+
+    private fun analyse(x: FloatArray, sampleRate: Int = rate, block: Int = 4096): Analysis {
+        val a = Analyzer(sampleRate)
+        var i = 0
+        val buf = FloatArray(block)
+        while (i < x.size) {
+            val n = minOf(block, x.size - i)
+            x.copyInto(buf, 0, i, i + n)
+            a.push(buf, n)
+            i += n
+        }
+        return a.finish()
+    }
+
+    @Test fun findsTempoAndBeats() {
+        for (bpm in listOf(100f, 118f, 126f, 132f, 140f, 174f)) {
+            val a = analyse(track(bpm))
+            assertEquals(bpm, a.bpm, 0.1f, "tempo")
+            for (b in 0 until 28 * 4) {
+                val want = 0.21f + b * 60f / bpm
+                val off = a.beats.minOf { abs(it - want) }
+                assertTrue(off < 0.012f, "beat $b at $bpm BPM is off by ${off * 1000} ms")
+            }
+        }
+    }
+
+    @Test fun findsTheDrop() {
+        val a = analyse(track(126f))
+        val drop = a.sections.first { it.type == SectionType.DROP }
+        assertEquals(0.21f + 64 * 60f / 126f, a.timeOfBeat(drop.fromBeat.toDouble()), 0.03f)
+        assertTrue(a.sections.any { it.type == SectionType.BUILD && it.toBeat == drop.fromBeat })
+        val start = a.bestStart(15f)
+        val at = a.timeOfBeat(drop.fromBeat.toDouble())
+        assertTrue(at > start + 2 && at < start + 12, "a 15 second clip should contain the drop")
+    }
+
+    @Test fun blockSizeDoesNotMatter() {
+        val x = track(126f, bars = 16)
+        assertEquals(analyse(x, block = 4096).beats.toList(), analyse(x, block = 777).beats.toList())
+    }
+
+    @Test fun survivesOddInput() {
+        analyse(FloatArray(rate * 3))                                       // silence
+        analyse(FloatArray(rate * 2) { Random(it).nextFloat() - 0.5f })     // noise
+        analyse(FloatArray(200))                                            // almost nothing
+        analyse(track(126f, bars = 8), sampleRate = 8000)
+        analyse(track(126f, bars = 8), sampleRate = 48000)
+    }
+
+    @Test fun picturesNeverJump() {
+        val a = analyse(track(126f))
+        val f = Frame()
+        for (rateOfCuts in CutRate.entries) for (blend in Blend.entries) for (seed in 1L..4L) {
+            val tl = Timeline(a, Look(cutRate = rateOfCuts, blend = blend, seed = seed))
+            var shown: Scene? = null
+            var mix = 0f
+            var next: Scene? = null
+            var t = 0f
+            while (t < a.duration) {
+                tl.fill(t, f)
+                val s = shown
+                if (s != null) {
+                    if (f.from.scene != s) {
+                        // The new scene may only take over once it has fully replaced the old one
+                        assertEquals(next, f.from.scene)
+                        assertTrue(mix > 0.80f, "scene changed at $t with mix $mix")
+                    } else if (f.mix > 0f && mix > 0f && f.to.scene == next) {
+                        assertTrue(f.mix >= mix - 1e-4f, "transition went backwards at $t")
+                        assertTrue(f.mix - mix < 0.2f, "transition jumped by ${f.mix - mix} at $t")
+                    }
+                }
+                for (v in listOf(f.kick, f.glitch, f.smear, f.glow, f.flash, f.zoom, f.travel, f.mix)) assertTrue(v.isFinite())
+                shown = f.from.scene
+                mix = f.mix
+                next = if (f.mix > 0f) f.to.scene else f.from.scene
+                t += 1f / 60f
+            }
+        }
+    }
+
+    @Test fun usesOnlyChosenScenes() {
+        val only = setOf(Scene.DOTS, Scene.ORB)
+        val tl = Timeline(analyse(track(126f)), Look(scenes = only))
+        assertTrue(tl.cuts.all { it.scene in only })
+        Timeline(demoAnalysis(), Look(scenes = setOf(Scene.IRIS))).fill(12f, Frame())
+    }
+}

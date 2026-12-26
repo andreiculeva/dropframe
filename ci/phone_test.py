@@ -1,0 +1,147 @@
+"""Uses the app the way a person would: picks a track, looks at every tab, exports a video."""
+import os, re, subprocess, sys, time, glob
+import xml.etree.ElementTree as ET
+
+APK, OUT = glob.glob(sys.argv[1])[0], sys.argv[2]
+PKG = "io.github.andreiculeva.dropframe"
+os.makedirs(OUT, exist_ok=True)
+shots = 0
+
+def adb(*a, check=True, binary=False, timeout=120):
+    r = subprocess.run(["adb", *a], capture_output=True, timeout=timeout)
+    if check and r.returncode:
+        raise RuntimeError(f"adb {' '.join(a)}: {r.stderr.decode()}{r.stdout.decode()}")
+    return r.stdout if binary else r.stdout.decode(errors="replace")
+
+def sh(cmd, **k): return adb("shell", cmd, **k)
+
+def shot(name):
+    global shots
+    shots += 1
+    open(f"{OUT}/{shots:02d}-{name}.png", "wb").write(adb("exec-out", "screencap", "-p", binary=True))
+    print("shot", name, flush=True)
+
+def nodes():
+    for _ in range(6):
+        sh("rm -f /sdcard/ui.xml", check=False)
+        sh("uiautomator dump /sdcard/ui.xml", check=False)
+        x = sh("cat /sdcard/ui.xml", check=False)
+        if x.startswith("<?xml"):
+            return list(ET.fromstring(x).iter("node"))
+        time.sleep(1)
+    return []
+
+def find(text, exact=True):
+    for n in nodes():
+        for v in (n.get("text", ""), n.get("content-desc", "")):
+            if v and (v == text if exact else text.lower() in v.lower()):
+                return n
+    return None
+
+def centre(n):
+    a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (a + c) // 2, (b + d) // 2
+
+def tap(text, exact=True, wait=20):
+    end = time.time() + wait
+    while time.time() < end:
+        n = find(text, exact)
+        if n is not None:
+            x, y = centre(n)
+            sh(f"input tap {x} {y}")
+            time.sleep(1.2)
+            return True
+        time.sleep(1)
+    shot("missing")
+    raise RuntimeError(f"'{text}' is not on screen. Seen: {[n.get('text') or n.get('content-desc') for n in nodes() if n.get('text') or n.get('content-desc')]}")
+
+def alive():
+    if not sh(f"pidof {PKG}", check=False).strip():
+        raise RuntimeError("the app is not running")
+
+def main():
+    sh("settings put global window_animation_scale 0")
+    adb("install", "-r", APK, timeout=300)
+    sh("mkdir -p /sdcard/Music")
+    adb("push", "ci/track.mp3", "/sdcard/Music/Night Shift.mp3")
+    sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Music/Night%20Shift.mp3'", check=False)
+    # Airplane mode: nothing here may need a network
+    sh("cmd connectivity airplane-mode enable", check=False)
+    sh("logcat -c", check=False)
+    sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(12)
+    alive(); shot("start")
+
+    tap("Choose a track"); time.sleep(4)
+    if find("Night Shift", exact=False) is None:
+        for step in ("Show roots", "Audio", ):
+            n = find(step)
+            if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(2)
+    if find("Night Shift", exact=False) is not None:
+        tap("Night Shift", exact=False)
+    else:
+        # The system picker has not indexed the file: open it the way a file manager would
+        shot("picker")
+        sh("input keyevent BACK"); time.sleep(1)
+        q = sh("content query --uri content://media/external/audio/media --projection _id:_display_name")
+        mid = re.search(r"_id=(\d+), _display_name=Night Shift", q).group(1)
+        sh(f"am start -a android.intent.action.VIEW -d content://media/external/audio/media/{mid} -t audio/mpeg --grant-read-uri-permission -n {PKG}/.MainActivity")
+    t0 = time.time()
+    while find("Export") is None:
+        if time.time() - t0 > 120: shot("stuck"); raise RuntimeError("the track did not load")
+        time.sleep(1)
+    print("loaded after %.0f s" % (time.time() - t0))
+    time.sleep(6); alive(); shot("style")
+    facts = [n.get("text") for n in nodes() if "BPM" in n.get("text", "")]
+    print("facts:", facts)
+    assert facts and facts[0].startswith("126 BPM, 1 drop"), facts
+
+    tap("Play"); time.sleep(5); shot("playing")
+    n = nodes(); sh("input tap 540 700"); time.sleep(1.5)
+
+    tap("Color"); time.sleep(3); shot("color")
+    tap("Voltage"); time.sleep(5); shot("color-voltage")
+    tap("Your colors"); time.sleep(3); shot("custom")
+    tap("Done"); tap("Voltage")
+    tap("Effects"); time.sleep(1); shot("effects")
+    tap("Text"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(3); shot("typing")
+    sh("input keyevent BACK"); time.sleep(2); shot("text")
+    tap("Style"); time.sleep(4); shot("style-voltage")
+    tap("Video"); tap("15 s"); tap("720p"); time.sleep(2); shot("video")
+    tap("9:16"); time.sleep(3); shot("tall"); tap("16:9"); time.sleep(2)
+
+    sh("cmd uimode night yes", check=False)
+    sh("settings put system accelerometer_rotation 0"); sh("settings put system user_rotation 1"); time.sleep(5)
+    alive(); shot("sideways")
+    sh("settings put system user_rotation 0"); time.sleep(5)
+
+    tap("Export"); time.sleep(2)
+    allow = find("Allow")
+    if allow is not None: shot("ask"); tap("Allow")
+    time.sleep(12); shot("exporting")
+    # Leave the app: the export must carry on
+    sh("input keyevent HOME"); time.sleep(8)
+    t0 = time.time()
+    sh(f"am start -n {PKG}/.MainActivity")
+    while find("Video saved") is None:
+        alive()
+        if find("The video was not saved") is not None: shot("failed"); raise RuntimeError("the export failed")
+        if time.time() - t0 > 1500: shot("slow"); raise RuntimeError("the export is too slow")
+        time.sleep(5)
+    print("exported after %.0f s" % (time.time() - t0)); shot("saved")
+    files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
+    adb("pull", "/sdcard/Movies/Dropframe/Night Shift - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
+    tap("Done"); time.sleep(2); alive(); shot("after")
+
+try:
+    main()
+    ok = True
+except Exception as e:
+    print("FAILED:", e, flush=True)
+    ok = False
+log = adb("logcat", "-d", check=False)
+keep = [l for l in log.splitlines() if re.search(r"Dropframe|AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer|aac", l)]
+open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
+if re.search(r"FATAL EXCEPTION", log):
+    print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
+sys.exit(0 if ok else 1)

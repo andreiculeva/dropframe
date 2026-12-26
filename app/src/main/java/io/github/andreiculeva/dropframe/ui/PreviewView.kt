@@ -1,0 +1,169 @@
+package io.github.andreiculeva.dropframe.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.opengl.GLSurfaceView
+import android.util.Log
+import io.github.andreiculeva.dropframe.engine.Analysis
+import io.github.andreiculeva.dropframe.engine.Frame
+import io.github.andreiculeva.dropframe.engine.Look
+import io.github.andreiculeva.dropframe.engine.Palette
+import io.github.andreiculeva.dropframe.engine.Scene
+import io.github.andreiculeva.dropframe.engine.Timeline
+import io.github.andreiculeva.dropframe.engine.Tint
+import io.github.andreiculeva.dropframe.gl.Overlay
+import io.github.andreiculeva.dropframe.gl.VisualEngine
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
+
+/** The live picture. It asks [clock] for the current time and draws exactly what the export would. */
+class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Renderer {
+    @Volatile var clock: () -> Float = { 0f }
+    @Volatile private var timeline: Timeline? = null
+    /** Called on the main thread if the phone cannot run the visuals at all. */
+    var onBroken: () -> Unit = {}
+
+    private val engine = VisualEngine(context.assets)
+    private val frame = Frame()
+    private var w = 1
+    private var h = 1
+    private var ready = false
+    private var lastT = -1f
+    private var overlay = Overlay(null, corner = false, timecode = false, bpm = 0)
+
+    // Picture size follows what the phone can keep up with
+    private var short = 540
+    private var lastNs = 0L
+    private var slow = 0
+    private var counted = 0
+    @Volatile private var running = false
+
+    init {
+        setEGLContextClientVersion(3)
+        setEGLConfigChooser(8, 8, 8, 8, 0, 0)
+        preserveEGLContextOnPause = true
+        setRenderer(this)
+        renderMode = RENDERMODE_WHEN_DIRTY
+    }
+
+    fun show(a: Analysis, look: Look, overlay: Overlay) {
+        val t = Timeline(a, look)
+        queueEvent {
+            timeline = t
+            this.overlay = overlay
+            if (ready) engine.setOverlay(overlay)
+        }
+        requestRender()
+    }
+
+    fun run(on: Boolean) {
+        running = on
+        lastNs = 0L
+        renderMode = if (on) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY
+        requestRender()
+    }
+
+    /** Draws a small still of every scene in the given colours. */
+    fun thumbnails(palette: Palette, width: Int, height: Int, done: (Scene, Bitmap) -> Unit) {
+        for (s in Scene.entries) queueEvent {
+            if (!ready) return@queueEvent
+            try {
+                val b = engine.thumbnail(still(s, palette), width, height)
+                post { done(s, b) }
+            } catch (e: Exception) {
+                Log.e("Dropframe", "Thumbnail ${s.id} failed", e)
+            }
+        }
+    }
+
+    private fun still(s: Scene, p: Palette) = Frame().apply {
+        from.scene = s
+        // Hand-picked so that each picture shows its scene at its best
+        val pick = when (s) {
+            Scene.SHAPES -> floatArrayOf(0.12f, 0.3f, 0.62f, 0.4f)
+            Scene.BLOCKS -> floatArrayOf(0.8f, 0.25f, 0.3f, 0.2f)
+            Scene.TUNNEL -> floatArrayOf(0.2f, 0.62f, 0.7f, 0.3f)
+            Scene.DOTS -> floatArrayOf(0.2f, 0.1f, 0.3f, 0.3f)
+            Scene.MACHINE -> floatArrayOf(0.7f, 0.7f, 0.3f, 0.1f)
+            Scene.IRIS -> floatArrayOf(0.3f, 0.9f, 0.3f, 0.2f)
+            Scene.BARS -> floatArrayOf(0.2f, 0.2f, 0.3f, 0.8f)
+            Scene.LIQUID -> floatArrayOf(0.4f, 0.5f, 0.31f, 0.12f)
+            Scene.ORB -> floatArrayOf(0.3f, 0.1f, 0.4f, 0.4f)
+            Scene.CORRIDOR -> floatArrayOf(0.62f, 0.7f, 0.2f, 0.4f)
+        }
+        pick.copyInto(from.seed)
+        beat = 33.18f
+        from.beats = 9.2f
+        travel = 24.3f
+        kick = 0.45f; bass = 0.6f; mid = 0.55f; high = 0.4f; hat = 0.3f; energy = 0.8f
+        glow = 0.4f
+        time = 15f
+        Tint.linear(p.bg, from.colors, 0)
+        Tint.linear(p.main, from.colors, 3)
+        Tint.linear(p.second, from.colors, 6)
+        Tint.linear(p.light, from.colors, 9)
+        Tint.linear(p.light, light, 0)
+    }
+
+    override fun onSizeChanged(nw: Int, nh: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(nw, nh, ow, oh)
+        fit()
+    }
+
+    private fun fit() {
+        if (width == 0 || height == 0) return
+        val s = minOf(short, minOf(width, height))
+        val k = s / minOf(width, height).toFloat()
+        holder.setFixedSize((width * k).toInt().coerceAtLeast(2), (height * k).toInt().coerceAtLeast(2))
+    }
+
+    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        try {
+            engine.create()
+            engine.setOverlay(overlay)
+            ready = true
+        } catch (e: Exception) {
+            Log.e("Dropframe", "Graphics failed to start", e)
+            post { onBroken() }
+        }
+    }
+
+    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) { w = width; h = height }
+
+    override fun onDrawFrame(gl: GL10?) {
+        val tl = timeline ?: return
+        if (!ready) return
+        val t = clock()
+        try {
+            if (abs(t - lastT) > 0.25f) engine.reset()
+            lastT = t
+            tl.fill(t, frame)
+            engine.draw(frame, w, h)
+        } catch (e: Exception) {
+            Log.e("Dropframe", "Drawing failed", e)
+            ready = false
+            post { onBroken() }
+            return
+        }
+        pace()
+    }
+
+    /** Lowers the preview size, never the export size, when frames come too slowly. */
+    private fun pace() {
+        val now = System.nanoTime()
+        val gap = now - lastNs
+        lastNs = now
+        if (!running || gap > 400_000_000L) { slow = 0; counted = 0; return }
+        counted++
+        if (gap > 27_000_000L) slow++
+        if (counted >= 60) {
+            if (slow > 30 && short > 240) {
+                short = short * 3 / 4
+                post { fit() }
+            }
+            slow = 0
+            counted = 0
+        }
+    }
+}

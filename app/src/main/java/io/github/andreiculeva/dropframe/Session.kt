@@ -1,0 +1,197 @@
+package io.github.andreiculeva.dropframe
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import io.github.andreiculeva.dropframe.engine.ColorMode
+import io.github.andreiculeva.dropframe.engine.CutRate
+import io.github.andreiculeva.dropframe.engine.Look
+import io.github.andreiculeva.dropframe.engine.Palette
+import io.github.andreiculeva.dropframe.engine.Scene
+import io.github.andreiculeva.dropframe.engine.TextPlace
+import io.github.andreiculeva.dropframe.media.AudioDecoder
+import io.github.andreiculeva.dropframe.media.NotEnoughSpace
+import io.github.andreiculeva.dropframe.media.TooShort
+import io.github.andreiculeva.dropframe.media.Track
+import io.github.andreiculeva.dropframe.media.TrackLoader
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CancellationException
+
+enum class Shape(val label: String, val w: Int, val h: Int) {
+    WIDE("16:9", 16, 9), TALL("9:16", 9, 16), SQUARE("1:1", 1, 1), POST("4:5", 4, 5);
+
+    val ratio get() = w / h.toFloat()
+
+    /** Pixel size for a short side of [short], rounded to what encoders accept. */
+    fun size(short: Int): Pair<Int, Int> {
+        val long = short * maxOf(w, h) / minOf(w, h)
+        val a = long / 2 * 2
+        return if (w >= h) a to short else short to a
+    }
+}
+
+/** Seconds of the track to use; 0 means all of it. */
+enum class Part(val seconds: Int) { WHOLE(0), S60(60), S30(30), S15(15) }
+
+data class Output(val shape: Shape = Shape.WIDE, val quality: Int = 1080, val fps: Int = 30, val part: Part = Part.WHOLE)
+
+/** The one open project. Lives as long as the process, so rotation and backgrounding keep it. */
+object Session {
+    sealed class State {
+        object Empty : State()
+        class Loading(val loader: TrackLoader) : State()
+        class Ready(val track: Track) : State()
+        class Failed(val message: Int, val arg: Long = 0) : State()
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var app: Context
+
+    var state: State = State.Empty
+        private set
+    var look = Look()
+        private set
+    var output = Output()
+        private set
+    var custom = Palette(Palette.CUSTOM, 0x050506, 0xFF5A36, 0x37D5D6, 0xFFFFFF)
+        private set
+    var clipStart = 0f
+        private set
+    var clipLength = 0f
+        private set
+
+    var onState: (() -> Unit)? = null
+    var onLook: (() -> Unit)? = null
+
+    val track: Track? get() = (state as? State.Ready)?.track
+
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        restore()
+    }
+
+    fun open(uri: Uri) {
+        (state as? State.Loading)?.loader?.cancelled = true
+        val loader = TrackLoader(app, uri)
+        set(State.Loading(loader))
+        Thread({
+            val next: State? = try {
+                State.Ready(loader.load())
+            } catch (_: CancellationException) {
+                null
+            } catch (e: NotEnoughSpace) {
+                State.Failed(R.string.error_space, e.needMb)
+            } catch (_: TooShort) {
+                State.Failed(R.string.error_short)
+            } catch (e: AudioDecoder.Unreadable) {
+                Log.w("Dropframe", "Cannot read $uri", e)
+                State.Failed(if (e.message == "no audio") R.string.error_no_audio else R.string.error_open)
+            } catch (e: Throwable) {
+                Log.e("Dropframe", "Loading failed", e)
+                State.Failed(R.string.error_open)
+            }
+            main.post {
+                if ((state as? State.Loading)?.loader === loader) set(next ?: State.Empty)
+            }
+        }, "loader").start()
+    }
+
+    fun close() {
+        (state as? State.Loading)?.loader?.cancelled = true
+        set(State.Empty)
+    }
+
+    private fun set(s: State) {
+        state = s
+        if (s is State.Ready) placeClip()
+        onState?.invoke()
+    }
+
+    fun setLook(l: Look) {
+        if (l == look) return
+        look = l
+        save()
+        onLook?.invoke()
+    }
+
+    fun setCustom(p: Palette) { custom = p; setLook(look.copy(palette = p)); save() }
+
+    fun setOutput(o: Output) {
+        val moved = o.part != output.part
+        output = o
+        save()
+        if (moved) placeClip()
+    }
+
+    private fun placeClip() {
+        val t = track ?: return
+        val want = output.part.seconds.toFloat()
+        if (want <= 0f || want >= t.pcm.duration) {
+            clipStart = 0f
+            clipLength = t.pcm.duration
+        } else {
+            clipLength = want
+            clipStart = t.analysis.bestStart(want)
+        }
+    }
+
+    fun setClip(start: Float, length: Float) {
+        val t = track ?: return
+        clipLength = length.coerceIn(minOf(2f, t.pcm.duration), t.pcm.duration)
+        clipStart = start.coerceIn(0f, t.pcm.duration - clipLength)
+    }
+
+    // ---- saved settings --------------------------------------------------------------------
+
+    private fun prefs() = app.getSharedPreferences("look", Context.MODE_PRIVATE)
+
+    private fun Palette.json() = JSONArray(listOf(bg, main, second, light))
+    private fun JSONArray.palette() = Palette(Palette.CUSTOM, getInt(0), getInt(1), getInt(2), getInt(3))
+
+    private fun save() {
+        val l = look
+        val j = JSONObject()
+            .put("scenes", JSONArray(l.scenes.map { it.id }))
+            .put("palette", l.palette.id)
+            .put("custom", custom.json())
+            .put("colorMode", l.colorMode.name)
+            .put("cutRate", l.cutRate.name)
+            .put("fx", JSONArray(listOf(l.glitch, l.smear, l.glow, l.punch, l.flash, l.grain).map { it.toDouble() }))
+            .put("timecode", l.timecode)
+            .put("text", l.text)
+            .put("textPlace", l.textPlace.name)
+            .put("seed", l.seed)
+            .put("shape", output.shape.name)
+            .put("quality", output.quality)
+            .put("fps", output.fps)
+            .put("part", output.part.name)
+        prefs().edit().putString("v1", j.toString()).apply()
+    }
+
+    private fun restore() {
+        val s = prefs().getString("v1", null) ?: return
+        runCatching {
+            val j = JSONObject(s)
+            custom = j.getJSONArray("custom").palette()
+            val fx = j.getJSONArray("fx")
+            fun f(i: Int) = fx.getDouble(i).toFloat().coerceIn(0f, 1f)
+            val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
+            look = Look(
+                scenes = scenes.ifEmpty { Scene.entries.toSet() },
+                palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.default,
+                colorMode = ColorMode.valueOf(j.getString("colorMode")),
+                cutRate = CutRate.valueOf(j.getString("cutRate")),
+                glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),
+                timecode = j.getBoolean("timecode"),
+                text = j.getString("text"),
+                textPlace = TextPlace.valueOf(j.getString("textPlace")),
+                seed = j.getLong("seed"),
+            )
+            output = Output(Shape.valueOf(j.getString("shape")), j.getInt("quality"), j.getInt("fps"), Part.valueOf(j.getString("part")))
+        }.onFailure { Log.w("Dropframe", "Saved settings were unreadable", it) }
+    }
+}
