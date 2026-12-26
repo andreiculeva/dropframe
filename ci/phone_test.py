@@ -73,10 +73,11 @@ def main():
     alive(); shot("start")
 
     tap("Choose a track"); time.sleep(4)
-    if find("Night Shift", exact=False) is None:
-        for step in ("Show roots", "Audio", ):
-            n = find(step)
-            if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(2)
+    # Recent files may be empty on a fresh phone: walk through Audio, artist and album instead
+    for step in ("Show roots", "Audio", "Unknown", "Music"):
+        if find("Night Shift", exact=False) is not None: break
+        n = find(step)
+        if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(3)
     if find("Night Shift", exact=False) is not None:
         tap("Night Shift", exact=False)
     else:
@@ -139,7 +140,10 @@ try:
 except Exception as e:
     print("FAILED:", e, flush=True)
     ok = False
-log = adb("logcat", "-d", check=False)
+try:
+    log = adb("logcat", "-d", check=False)
+except Exception as e:
+    log = f"no log: {e}"
 keep = [l for l in log.splitlines() if re.search(r"Dropframe|AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer|aac", l)]
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
 if re.search(r"FATAL EXCEPTION", log):
