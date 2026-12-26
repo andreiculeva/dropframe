@@ -6,6 +6,7 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.util.Log
 import java.io.Closeable
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -14,7 +15,7 @@ import java.nio.ByteOrder
 class AudioDecoder(context: Context, uri: Uri) : Closeable {
     class Unreadable(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-    private val extractor = MediaExtractor()
+    private val extractor: MediaExtractor
     private val codec: MediaCodec
     private val info = MediaCodec.BufferInfo()
     private var inputDone = false
@@ -33,12 +34,7 @@ class AudioDecoder(context: Context, uri: Uri) : Closeable {
         private set
 
     init {
-        try {
-            extractor.setDataSource(context, uri, null)
-        } catch (e: Exception) {
-            extractor.release()
-            throw Unreadable("open", e)
-        }
+        extractor = open(context, uri)
         var index = -1
         for (i in 0 until extractor.trackCount) {
             if (extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) { index = i; break }
@@ -59,6 +55,29 @@ class AudioDecoder(context: Context, uri: Uri) : Closeable {
             throw Unreadable("decoder", e)
         }
         codec = c
+    }
+
+    /** Asks twice, the second time by handing the file over directly: Android's media service sometimes restarts. */
+    private fun open(context: Context, uri: Uri): MediaExtractor {
+        var first = MediaExtractor()
+        try {
+            first.setDataSource(context, uri, null)
+            return first
+        } catch (e: Exception) {
+            first.release()
+            Log.w("Dropframe", "Opening $uri failed, trying again", e)
+        }
+        Thread.sleep(500)
+        first = MediaExtractor()
+        try {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")!!.use { fd ->
+                if (fd.declaredLength < 0) first.setDataSource(fd.fileDescriptor) else first.setDataSource(fd.fileDescriptor, fd.startOffset, fd.declaredLength)
+            }
+            return first
+        } catch (e: Exception) {
+            first.release()
+            throw Unreadable("open", e)
+        }
     }
 
     private fun readFormat(f: MediaFormat) {

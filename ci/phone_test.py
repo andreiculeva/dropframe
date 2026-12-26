@@ -90,11 +90,11 @@ def alive():
     if not sh(f"pidof {PKG}", check=False).strip():
         raise RuntimeError("the app is not running")
 
-def export_first():
-    """The heart of the app, with as little tapping as possible: a five second track, the skull,
-    a small square picture. The app is left as soon as the export has begun."""
+def settings():
+    """Writes the settings for the first test straight into the app, which needs root. Back to
+    an ordinary user afterwards: root may not hand the app permission to read a file."""
     import json
-    adb("push", "ci/short.mp3", "/sdcard/Music/Short.mp3")
+    adb("root", check=False); time.sleep(5); adb("wait-for-device")
     look = dict(scenes=["skull"], palette="clash", custom=[328966, 16734774, 3659222, 16777215], colorMode="BEAT", cutRate="NORMAL", blend="MEDIUM", variety=0.0, chaos=0.8, lights=0.7,
                 contrast=0.75, fx=[0.65, 0.45, 0.5, 0.75, 0.5, 0.35], timecode=True, text="", textPlace="BACK", seed=3, shape="SQUARE", quality=720, fps=30, part="WHOLE")
     xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"v2\">" + json.dumps(look).replace('"', "&quot;") + "</string></map>"
@@ -103,6 +103,12 @@ def export_first():
     sh(f"mkdir -p {d}/shared_prefs"); adb("push", "look.xml", f"{d}/shared_prefs/look.xml")
     sh(f"chown -R $(stat -c %u:%g {d}) {d}/shared_prefs && restorecon -R {d}/shared_prefs")
     sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
+    adb("unroot", check=False); time.sleep(5); adb("wait-for-device"); time.sleep(2)
+
+def export_first():
+    """The heart of the app, with as little tapping as possible: a five second track, the skull,
+    a small square picture. The app is left as soon as the export has begun."""
+    adb("push", "ci/short.mp3", "/sdcard/Music/Short.mp3")
     # Opened by its address, the way a file manager would
     mid = None
     for _ in range(12):
@@ -146,12 +152,12 @@ def export_first():
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
     tap("Done"); time.sleep(2); alive()
-    sh(f"am force-stop {PKG}"); sh(f"rm {d}/shared_prefs/look.xml", check=False)
+    sh(f"pm clear {PKG}"); time.sleep(2)
 
 def main():
-    adb("root", check=False); time.sleep(5); adb("wait-for-device")   # only to write settings for the first test
     sh("settings put global window_animation_scale 0")
     adb("install", "-r", APK, timeout=300)
+    settings()
     sh("mkdir -p /sdcard/Music")
     adb("push", "ci/track.mp3", "/sdcard/Music/Night Shift.mp3")
     sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///sdcard/Music/Night%20Shift.mp3'", check=False)
