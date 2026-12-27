@@ -13,7 +13,7 @@ android {
         applicationId = "io.github.andreiculeva.dropframe"
         minSdk = 29
         targetSdk = 35
-        versionCode = 13
+        versionCode = 14
         versionName = "1.0.0"
     }
 
@@ -30,7 +30,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }

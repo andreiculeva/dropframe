@@ -52,6 +52,8 @@ object Exports {
         val app = context.applicationContext
         val before = worker
         job = e
+        Past.started(app, e.title, e.source)
+        noted = 0
         set(State.Running(0f, -1, 0f, 0f, 0f, false, false, 0))
         WorkService.start(app)
         pulse = SystemClock.uptimeMillis()
@@ -64,7 +66,7 @@ object Exports {
             val end: State = try {
                 val made = e.run { p ->
                     pulse = SystemClock.uptimeMillis()
-                    gauge.read(p)?.let { s -> main.post { if (job === e) set(s) } }
+                    gauge.read(p)?.let { s -> main.post { if (job === e) { note(app, p); set(s) } } }
                 }
                 Log.i("Dropframe", "Finished ${made.name}, ${made.bytes / 1000} kB, in ${gauge.worked().toInt()} s")
                 State.Done(made, gauge.worked().toInt())
@@ -84,7 +86,16 @@ object Exports {
         watch(app, e, SystemClock.uptimeMillis())
     }
 
+    private var noted = 0
+
+    /** Should the app go down, this is how far it had got. */
+    private fun note(app: Context, p: Float) {
+        val percent = (p * 100).toInt()
+        if (percent != noted) { noted = percent; Past.progress(app, percent) }
+    }
+
     private fun leave(app: Context, end: State) {
+        Past.ended(app)
         set(end)
         WorkService.finished(app, end)
         job = null

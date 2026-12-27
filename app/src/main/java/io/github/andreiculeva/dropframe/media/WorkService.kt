@@ -31,12 +31,9 @@ class WorkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channels(this)
-        val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        try {
-            startForeground(NOTE, progress(), type)
-        } catch (e: Exception) {
-            // The work still goes on for as long as Android lets the app live
-            Log.w("Dropframe", "No foreground service", e)
+        val types = if (Build.VERSION.SDK_INT >= 35) listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else listOf(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        // Each kind has a few hours a day. If even the last one is used up, the work still goes on for as long as the app is open.
+        if (types.none { t -> runCatching { startForeground(NOTE, progress(), t) }.onFailure { Log.w("Dropframe", "No foreground service of type $t", it) }.isSuccess }) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -68,8 +65,14 @@ class WorkService : Service() {
         super.onDestroy()
     }
 
-    /** Android ends long media jobs after six hours. Stop cleanly instead of crashing. */
-    override fun onTimeout(startId: Int, fgsType: Int) { Exports.cancel(this); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    /** Android allows six hours of this a day while the app is out of sight. Opening the app starts them afresh. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        main.removeCallbacks(tick)
+        Exports.pause(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        if (Exports.state is Exports.State.Running) tell(this, getString(R.string.paused), getString(R.string.six_hours))
+    }
 
     private fun progress(): Notification {
         val e = Exports.state
@@ -112,7 +115,7 @@ class WorkService : Service() {
     companion object {
         private const val PROGRESS = "export"
         private const val READY = "ready"
-        private const val NOTE = 1
+        const val NOTE = 1
         private const val NOTE_READY = 2
         private const val CANCEL = "cancel"
         private const val PAUSE = "pause"
@@ -177,11 +180,12 @@ class WorkService : Service() {
             c.getSystemService(NotificationManager::class.java).notify(NOTE_READY, b.build())
         }
 
-        fun loaded(c: Context, title: String) {
-            if (visible) return
+        fun loaded(c: Context, title: String) { if (!visible) tell(c, c.getString(R.string.track_ready), title) }
+
+        private fun tell(c: Context, title: String, text: String) {
             channels(c)
             val b = Notification.Builder(c, READY).setSmallIcon(R.drawable.ic_notification).setAutoCancel(true).setContentIntent(openApp(c))
-                .setContentTitle(c.getString(R.string.track_ready)).setContentText(title)
+                .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
             c.getSystemService(NotificationManager::class.java).notify(NOTE_READY, b.build())
         }
 

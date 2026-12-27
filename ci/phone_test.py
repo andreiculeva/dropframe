@@ -252,6 +252,42 @@ def cancel():
     else: raise RuntimeError("the unfinished file is still there")
     stick("")
 
+def two_windows():
+    """A video shared from another app can open in a window of its own. Wherever the app is opened
+    after that, the work has to be on screen."""
+    print("---- sharing a video, then opening the app from its icon", flush=True)
+    launcher = f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/.MainActivity -f 0x10200000"
+    sh(launcher); time.sleep(5); sh("input keyevent HOME"); time.sleep(2); stick("all")
+    m = re.search(r"_id=(\d+), _display_name=Clip.mp4", sh("content query --uri content://media/external/video/media --projection _id:_display_name", check=False))
+    sh(f"am start -W -a android.intent.action.SEND -t video/mp4 --eu android.intent.extra.STREAM content://media/external/video/media/{m.group(1)} --grant-read-uri-permission -f 0x18000000 -n {PKG}/.MainActivity")
+    t0 = time.time()
+    while find("New size", exact=False) is None:
+        if time.time() - t0 > 90: shot("not-shared"); raise RuntimeError("the shared video did not open")
+        time.sleep(2)
+    for _ in range(10):
+        if find("Compressing", exact=False) is not None: break
+        n = find("Compress")
+        if n is not None: sh("input tap %d %d" % centre(n))
+        time.sleep(2)
+    shot("shared"); sh("input keyevent HOME"); time.sleep(3)
+    sh(launcher); time.sleep(8); shot("reopened")
+    print(sh("dumpsys activity activities | grep -E 'Hist |topResumed' | head", check=False))
+    if find("Compressing", exact=False) is None: raise RuntimeError("the app opened without showing the work")
+    tap("Cancel"); stick(""); time.sleep(4)
+
+def crashed():
+    """The app goes down in the middle of a job. It has to say so the next time, and clean up."""
+    print("---- crashing in the middle of a job", flush=True)
+    before = videos(); stick("all"); begin("H.264, plays anywhere", "h264"); time.sleep(15)
+    sh("logcat -c", check=False); sh(f"su 0 kill -SEGV $(pidof {PKG})", check=False); time.sleep(12); stick("")
+    print("notifications left:", len(re.findall(f"NotificationRecord.*{PKG}", sh("dumpsys notification --noredact", check=False))))
+    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(10); shot("crashed")
+    print("\n".join(l[l.find("Dropframe") + 11:][:200] for l in adb("logcat", "-d", "-s", "Dropframe:V", check=False).splitlines() if "ready in" not in l)[:6000], flush=True)
+    if find("interrupted", exact=False) is None: raise RuntimeError("the app does not say that it crashed")
+    if find("Start again") is None: raise RuntimeError("the job cannot be started again")
+    if videos() != before: raise RuntimeError("the unfinished file is still there")
+    go("Start again", "New size"); tap("Cancel"); time.sleep(2)
+
 def compress(label, codec, asleep, stuck, pause):
     """Makes a finished video smaller with the app out of sight, or with the screen off. The clip has a
     key frame every second, so it is cut into parts that are worked on side by side. One of them gets
@@ -309,6 +345,8 @@ def main():
     put_clip()
     calm()
     cancel()
+    two_windows()
+    crashed()
     compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
     compress("H.264, plays anywhere", "h264", asleep=False, stuck="all", pause=True)
     sh(f"am force-stop {PKG}"); stick(1); sh("logcat -c", check=False)

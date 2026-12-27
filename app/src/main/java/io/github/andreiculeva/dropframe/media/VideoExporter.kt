@@ -41,6 +41,7 @@ class ExportSpec(
  */
 class VideoExporter(private val context: Context, private val spec: ExportSpec) : Job() {
     override val seconds get() = spec.length
+    override val title get() = spec.title
     private val total = (spec.length * spec.fps).toInt().coerceAtLeast(1)
 
     override fun run(progress: (Float) -> Unit): ExportResult =

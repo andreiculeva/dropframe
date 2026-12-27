@@ -13,6 +13,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.view.Surface
@@ -22,6 +23,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
 
 /** Something that takes a while and ends in a video. */
 abstract class Job {
@@ -36,6 +38,9 @@ abstract class Job {
 
     /** Length of the video. */
     abstract val seconds: Float
+    abstract val title: String
+    /** The video this is made from, if there is one. */
+    open val source: Uri? get() = null
     abstract fun run(progress: (Float) -> Unit): ExportResult
 }
 
@@ -142,6 +147,36 @@ internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) 
  * A thread of its own takes the finished packets away. If the drawing thread did that, both could end
  * up waiting for each other for good: the encoder for room to put a packet, the drawing for the encoder.
  */
+/**
+ * Codecs call back on one thread and are put away by another. Their buffers are not the app's own
+ * memory: touching one after its codec has stopped takes the whole app down. So whoever works with a
+ * buffer does it in here, and nobody stops the codec before the last one is out.
+ */
+internal class Gate {
+    private val lock = ReentrantLock()
+    @Volatile var closed = false
+        private set
+
+    fun use(what: () -> Unit) {
+        lock.lock()
+        try { if (!closed) what() } finally { lock.unlock() }
+    }
+
+    /** Lets nobody in any more. Returns false if somebody is still inside after three seconds: then the codec must stay. */
+    fun close(): Boolean {
+        closed = true
+        val end = SystemClock.uptimeMillis() + 3000
+        var told = false
+        try {
+            while (true) try {
+                if (!lock.tryLock(maxOf(0, end - SystemClock.uptimeMillis()), TimeUnit.MILLISECONDS)) return false.also { Log.w("Dropframe", "A codec is left behind") }
+                lock.unlock()
+                return true
+            } catch (_: InterruptedException) { told = true }
+        } finally { if (told) Thread.currentThread().interrupt() }
+    }
+}
+
 internal class VideoEncoder(
     private val w: Int, private val h: Int, private val fps: Int, private val bitrate: Int, codec: Codec, plain: Boolean, private val sink: Out,
     private val gl: EncoderGl, private val keeper: RateKeeper, private val hands: Int,
@@ -149,8 +184,8 @@ internal class VideoEncoder(
     private val thread = HandlerThread("encoder").apply { start() }
     private val encoder: MediaCodec
     private val end = CountDownLatch(1)
-    @Volatile private var problem: Exception? = null
-    @Volatile private var closed = false
+    @Volatile private var problem: Throwable? = null
+    private val gate = Gate()
 
     init {
         val mime = if (plain) Codec.H264.mime else codec.mime
@@ -204,10 +239,9 @@ internal class VideoEncoder(
 
     override fun onInputBufferAvailable(c: MediaCodec, i: Int) = Unit
 
-    override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) { if (!closed) sink.format(0, f) }
+    override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) = gate.use { sink.format(0, f) }
 
-    override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
-        if (closed) return
+    override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) = gate.use {
         try {
             if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                 sink.write(0, c.getOutputBuffer(i)!!, info)
@@ -216,10 +250,10 @@ internal class VideoEncoder(
             }
             c.releaseOutputBuffer(i, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) end.countDown()
-        } catch (e: Exception) { if (!closed) problem = e }
+        } catch (e: Throwable) { problem = e }
     }
 
-    override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!closed) problem = e }
+    override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!gate.closed) problem = e }
 
     /** Throws if the encoder has run into a problem. */
     fun check() { problem?.let { throw IllegalStateException("The video encoder failed", it) } }
@@ -232,13 +266,12 @@ internal class VideoEncoder(
     }
 
     /** From another thread: ends all waiting for this encoder. */
-    fun snatch() { closed = true; runCatching { encoder.release() } }
+    fun snatch() { if (gate.close()) runCatching { encoder.release() } }
 
     fun release() {
-        closed = true
+        val free = gate.close()
         runCatching { gl.detach() }
-        runCatching { encoder.stop() }
-        runCatching { encoder.release() }
+        if (free) { runCatching { encoder.stop() }; runCatching { encoder.release() } }
         thread.quitSafely()
     }
 }

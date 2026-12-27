@@ -217,7 +217,7 @@
     <string name="part_encoder">attesa della codifica video</string>
     <string name="allow_background">Consenti il lavoro in background</string>
     <string name="black_screen">Schermo nero</string>
-    <string name="black_hint">Lo schermo resta acceso così il telefono non rallenta. Tocca per tornare.</string>
+    <string name="black_hint">Il lavoro continua. Lo schermo resta acceso così il telefono non rallenta. Tocca per tornare.</string>
     <string name="speed_dark">%1$.1f× a schermo spento</string>
     <string name="resume">Riprendi</string>
     <string name="paused">In pausa</string>
@@ -236,4 +236,16 @@
         <item quantity="one">Circa %1$d minuto rimasto</item>
         <item quantity="other">Circa %1$d minuti rimasti</item>
     </plurals>
+    <string name="ended_job">Il lavoro è stato interrotto</string>
+    <string name="ended_title">Dropframe è stata chiusa</string>
+    <string name="ended_at">“%1$s” era arrivato al %2$d%%.</string>
+    <string name="ended_crash">L’app si è bloccata e si è chiusa. È un errore di Dropframe, non colpa tua.</string>
+    <string name="ended_frozen">L’app non rispondeva più e Android l’ha chiusa. È un errore di Dropframe, non colpa tua.</string>
+    <string name="ended_memory">Il telefono ha finito la memoria e ha chiuso l’app.</string>
+    <string name="ended_user">L’app è stata chiusa a mano, per esempio dalle impostazioni del telefono.</string>
+    <string name="ended_other">Android ha chiuso l’app.</string>
+    <string name="ended_copy">Copia i dettagli</string>
+    <string name="ended_copied">Copiato</string>
+    <string name="start_again">Ricomincia</string>
+    <string name="six_hours">Android permette solo sei ore di lavoro al giorno ad app chiusa. Apri Dropframe e premi Riprendi per continuare.</string>
 </resources>

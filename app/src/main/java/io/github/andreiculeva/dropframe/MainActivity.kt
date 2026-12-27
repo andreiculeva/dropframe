@@ -57,6 +57,7 @@ import io.github.andreiculeva.dropframe.media.Compressor
 import io.github.andreiculeva.dropframe.media.Encoders
 import io.github.andreiculeva.dropframe.media.ExportSpec
 import io.github.andreiculeva.dropframe.media.Exports
+import io.github.andreiculeva.dropframe.media.Past
 import io.github.andreiculeva.dropframe.media.Player
 import io.github.andreiculeva.dropframe.media.Track
 import io.github.andreiculeva.dropframe.media.VideoExporter
@@ -163,13 +164,25 @@ class MainActivity : Activity() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalLayoutListener { alignStage() }
 
-        Session.onState = { build(); stayAwake() }
-        Session.onLook = { look() }
-        Exports.onChange = { exportChanged() }
         build()
+        listen()
         if (savedInstanceState == null) incoming(intent)
         askForPictures()
-        if (Exports.state !is Exports.State.Idle) exportChanged()
+    }
+
+    private val onState = { build(); stayAwake() }
+    private val onLook = { look() }
+    private val onExport = { exportChanged() }
+    private val onPast = { tellPast() }
+
+    /** The window that was opened last is the one that is kept up to date. */
+    private fun listen() {
+        Session.onState = onState
+        Session.onLook = onLook
+        Exports.onChange = onExport
+        Past.onKnown = onPast
+        exportChanged()
+        tellPast()
     }
 
     private fun takeInsets(w: WindowInsets) {
@@ -269,7 +282,10 @@ class MainActivity : Activity() {
         refreshClock()
         if (picturesFor != Session.look.palette) askForPictures()
         stayAwake()
-        exportUi?.let { it.kind = null; showExport(Exports.state) }   // a permission may have been given
+        exportUi?.kind = null      // a permission may have been given
+        listen()
+        // Android may have ended the service in the meantime; from here it can be started again
+        if (Exports.state is Exports.State.Running) WorkService.start(this)
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
@@ -286,9 +302,11 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (isFinishing) stopPlayer()
-        Session.onState = null
-        Session.onLook = null
-        Exports.onChange = null
+        // Another window may already have taken over
+        if (Session.onState === onState) Session.onState = null
+        if (Session.onLook === onLook) Session.onLook = null
+        if (Exports.onChange === onExport) Exports.onChange = null
+        if (Past.onKnown === onPast) Past.onKnown = null
         super.onDestroy()
     }
 
@@ -1157,6 +1175,36 @@ class MainActivity : Activity() {
         Exports.start(this, Compressor(this, v, codec, rate, getString(R.string.small_suffix)))
     }
 
+    // ---- what went wrong the last time -------------------------------------------------------
+
+    private var tellingPast = false
+
+    /** If the app went down while nobody was looking, says so, why, and what can be done about it. */
+    private fun tellPast() {
+        val end = Past.ending ?: return
+        if (tellingPast || !resumed || Exports.state !is Exports.State.Idle || Session.state is Session.State.Loading) return
+        tellingPast = true
+        val job = end.job
+        val source = job?.source
+        sheet(scrim = true, column {
+            addView(label(getString(if (job != null) R.string.ended_job else R.string.ended_title), 20f, Kit.bold))
+            if (job != null) addView(label(getString(R.string.ended_at, job.title, job.percent), 14f, Kit.regular, 0xFFC6C6C8.toInt()), lp(MATCH, WRAP, t = dp(8)))
+            addView(label(getString(end.reason), 14f, Kit.regular, 0xFFC6C6C8.toInt()), lp(MATCH, WRAP, t = dp(8)))
+            if (end.details.isNotEmpty()) {
+                val copy = secondary(R.string.ended_copy) {}
+                copy.setOnClickListener {
+                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Dropframe", end.details))
+                    copy.text = getString(R.string.ended_copied)
+                }
+                addView(copy, lp(MATCH, WRAP, t = dp(18)))
+            }
+            addView(row {
+                if (source != null) addView(primary(R.string.start_again) { sheetClose?.invoke(); readVideo(source) }, lp(0, WRAP, 1f, r = dp(10)))
+                addView(secondary(R.string.close) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
+            }, lp(MATCH, WRAP, t = dp(10)))
+        }) { tellingPast = false; Past.told() }
+    }
+
     private var working = false
 
     private fun exportChanged() {
@@ -1201,7 +1249,7 @@ class MainActivity : Activity() {
             e.bar.progress = (s.progress * 1000).toInt()
             val left = WorkService.left(this, s.secondsLeft)
             val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) + (if (s.dark > 0f) ", " + getString(R.string.speed_dark, s.dark) else "") else ""
-            blackText?.say(listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n"))
+            blackText?.say(listOf(getString(if (Exports.compressing) R.string.compressing else R.string.exporting), getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n"))
             val rescued = if (s.rescues > 0) resources.getQuantityString(R.plurals.rescued, s.rescues, s.rescues) else ""
             val percent = getString(R.string.percent, (s.progress * 100).toInt())
             val lines = if (s.paused) listOf(percent, if (s.troubled) getString(R.string.troubled) else "", rescued, getString(R.string.paused_hint))
@@ -1277,7 +1325,7 @@ class MainActivity : Activity() {
         if (resumed && (busy || Session.state is Session.State.Loading)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             // Emulators, where the tests run, need much longer for everything
-            if (busy && blackView == null) handler.postDelayed(goBlack, if (Encoders.emulator) 300_000 else 30_000)
+            if (busy && blackView == null) handler.postDelayed(goBlack, if (Encoders.emulator) 300_000 else 90_000)
         } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -1285,22 +1333,21 @@ class MainActivity : Activity() {
 
     private fun blacken(on: Boolean) {
         if (on == (blackView != null) || on && !working) return
-        window.attributes = window.attributes.apply { screenBrightness = if (on) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        window.attributes = window.attributes.apply { screenBrightness = if (on) 0.08f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         if (Build.VERSION.SDK_INT >= 30) window.insetsController?.let {
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (on) it.hide(WindowInsets.Type.systemBars()) else it.show(WindowInsets.Type.systemBars())
         }
         handler.removeCallbacks(wander)
         if (on) {
-            val text = label("", 14f, Kit.regular, 0xFF6A6A6E.toInt()).apply { gravity = Gravity.CENTER }
-            val hint = label(getString(R.string.black_hint), 12f, Kit.regular, 0xFF55555A.toInt()).apply { gravity = Gravity.CENTER }
+            val text = label("", 22f, Kit.medium, 0xFFB4B4B8.toInt()).apply { gravity = Gravity.CENTER }
+            val hint = label(getString(R.string.black_hint), 14f, Kit.regular, 0xFF8A8A8F.toInt()).apply { gravity = Gravity.CENTER; setPadding(dp(32), 0, dp(32), 0) }
             blackText = text
             blackView = FrameLayout(this).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 contentDescription = getString(R.string.black_hint)
                 addView(text, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
                 addView(hint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(48) })
-                hint.animate().alpha(0f).setStartDelay(4000).setDuration(1500).start()
                 setOnClickListener { blacken(false) }
             }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
             handler.postDelayed(wander, 30_000)

@@ -107,6 +107,8 @@ class SoundNotSupported(mime: String) : Exception("Cannot copy $mime sound")
  */
 class Compressor(private val context: Context, private val file: VideoFile, private val codec: Codec, private val bitrate: Int, private val suffix: String) : Job() {
     override val seconds get() = file.seconds
+    override val title get() = file.name
+    override val source get() = file.uri
 
     override fun run(progress: (Float) -> Unit): ExportResult {
         val base = file.name.substringBeforeLast('.').ifEmpty { "Video" }.take(90)
@@ -141,8 +143,8 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         private val codec: MediaCodec
         private val shots = LinkedBlockingQueue<Shot>()
         private var fed = false
-        @Volatile private var problem: Exception? = null
-        @Volatile private var closed = false
+        @Volatile private var problem: Throwable? = null
+        private val gate = Gate()
         @Volatile var expected = 0
             private set
 
@@ -178,14 +180,13 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             codec = ready!!
         }
 
-        override fun onInputBufferAvailable(c: MediaCodec, i: Int) {
-            if (closed || fed) return
-            try {
+        override fun onInputBufferAvailable(c: MediaCodec, i: Int) = gate.use {
+            if (!fed) try {
                 val time = source.time
                 val n = source.read(c.getInputBuffer(i)!!)
                 if (n < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
                 else { if (time in from until to) expected++; c.queueInputBuffer(i, 0, n, time, 0) }
-            } catch (e: Exception) { if (!closed) problem = e }
+            } catch (e: Throwable) { problem = e }
         }
 
         override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
@@ -193,7 +194,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         }
 
         override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) = Unit
-        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!closed) problem = e }
+        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!gate.closed) problem = e }
 
         /** The next frame, or null if there is none within [wait] milliseconds. */
         fun next(wait: Long): Shot? {
@@ -203,12 +204,10 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
 
         fun letGo(s: Shot, show: Boolean) = codec.releaseOutputBuffer(s.index, show)
 
-        fun snatch() { closed = true; runCatching { codec.release() } }
+        fun snatch() { if (gate.close()) runCatching { codec.release() } }
 
         fun release() {
-            closed = true
-            runCatching { codec.stop() }
-            runCatching { codec.release() }
+            if (gate.close()) { runCatching { codec.stop() }; runCatching { codec.release() } }
             thread.quitSafely()
             thread.join(2000)      // the source is about to be used again
         }

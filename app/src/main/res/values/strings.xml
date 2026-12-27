@@ -222,7 +222,7 @@
     <string name="part_encoder">waiting for the video encoder</string>
     <string name="allow_background">Allow full background work</string>
     <string name="black_screen">Black screen</string>
-    <string name="black_hint">The screen stays on so that the phone does not slow down. Touch to go back.</string>
+    <string name="black_hint">Still working. The screen stays on so that the phone does not slow down. Touch to go back.</string>
     <string name="speed_dark">%1$.1f× with the screen off</string>
     <string name="resume">Resume</string>
     <string name="paused">Paused</string>
@@ -241,4 +241,16 @@
         <item quantity="one">About %1$d minute left</item>
         <item quantity="other">About %1$d minutes left</item>
     </plurals>
+    <string name="ended_job">The work was interrupted</string>
+    <string name="ended_title">Dropframe was closed</string>
+    <string name="ended_at">“%1$s” had got to %2$d%%.</string>
+    <string name="ended_crash">The app crashed. That is a mistake in Dropframe, not something you did.</string>
+    <string name="ended_frozen">The app stopped answering and Android closed it. That is a mistake in Dropframe, not something you did.</string>
+    <string name="ended_memory">The phone ran short of memory and closed the app.</string>
+    <string name="ended_user">The app was closed by hand, for example in the settings of the phone.</string>
+    <string name="ended_other">Android closed the app.</string>
+    <string name="ended_copy">Copy the details</string>
+    <string name="ended_copied">Copied</string>
+    <string name="start_again">Start again</string>
+    <string name="six_hours">Android only allows six hours of work a day while the app is closed. Open Dropframe and press Resume to go on.</string>
 </resources>

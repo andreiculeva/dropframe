@@ -1,0 +1,195 @@
+package io.github.andreiculeva.dropframe.media
+
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.app.NotificationManager
+import android.content.ContentUris
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Process
+import android.provider.MediaStore
+import android.util.Log
+import io.github.andreiculeva.dropframe.R
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * What became of the app the last time. If it goes down in the middle of a job, nothing of it is
+ * left to say so. This keeps a note of the job on disk, and asks Android afterwards why the app ended.
+ */
+object Past {
+    /** [source] is the video that was being made smaller, or null if a new one was being made. */
+    class Broken(val title: String, val percent: Int, val source: Uri?)
+
+    /** [reason] says why the app was closed, [details] is for whoever fixes it. */
+    class Ending(val job: Broken?, val reason: Int, val details: String)
+
+    /** What there is to tell, until somebody has been told. */
+    @Volatile var ending: Ending? = null
+        private set
+    var onKnown: (() -> Unit)? = null
+
+    private fun prefs(c: Context) = c.getSharedPreferences("job", Context.MODE_PRIVATE)
+    private fun report(c: Context) = File(c.filesDir, "crash.txt")
+
+    /** When the app starts: nothing can be running yet, so whatever the notes say about a job is about one that broke off. */
+    fun begin(app: Context) {
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { report(app).writeText("${stamp(System.currentTimeMillis())} in ${t.name}\n" + Log.getStackTraceString(e).take(9000)) }
+            before?.uncaughtException(t, e)
+        }
+        runCatching { app.getSystemService(NotificationManager::class.java).cancel(WorkService.NOTE) }
+        val p = prefs(app)
+        val job = p.getString("title", null)?.let { Broken(it, p.getInt("percent", 0), p.getString("source", null)?.let(Uri::parse)) }
+        val seen = p.getLong("seen", 0)
+        p.edit().clear().putLong("seen", System.currentTimeMillis()).apply()
+        Thread({
+            runCatching { sweep(app) }.onFailure { Log.w("Dropframe", "Could not look for unfinished files", it) }
+            val found = runCatching { look(app, job, seen) }.onFailure { Log.w("Dropframe", "Could not find out how the app ended", it) }.getOrNull()
+                ?: job?.let { Ending(it, R.string.ended_other, "") }
+            if (found != null) {
+                Log.i("Dropframe", "The app ended early: ${app.getString(found.reason)}\n${found.details}")
+                ending = found
+                android.os.Handler(android.os.Looper.getMainLooper()).post { onKnown?.invoke() }
+            }
+        }, "past").start()
+    }
+
+    fun told() { ending = null }
+
+    fun started(c: Context, title: String, source: Uri?) = prefs(c).edit().putString("title", title).putString("source", source?.toString()).putInt("percent", 0).apply()
+    fun progress(c: Context, percent: Int) = prefs(c).edit().putInt("percent", percent).apply()
+    fun ended(c: Context) = prefs(c).edit().remove("title").remove("source").remove("percent").apply()
+
+    /** Deletes what is left of videos that were never finished. Nobody can see those files, but they can be huge. */
+    private fun sweep(c: Context) {
+        val m = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val which = "${MediaStore.Video.Media.IS_PENDING} = 1 AND ${MediaStore.Video.Media.OWNER_PACKAGE_NAME} = ?"
+        val columns = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME)
+        val rows = if (Build.VERSION.SDK_INT >= 30) c.contentResolver.query(m, columns, Bundle().apply {
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, which)
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(c.packageName))
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+        }, null) else @Suppress("DEPRECATION") c.contentResolver.query(MediaStore.setIncludePending(m), columns, which, arrayOf(c.packageName), null)
+        rows?.use {
+            while (it.moveToNext()) {
+                // A job that was started in the meantime has a file like this too
+                if (Exports.state is Exports.State.Running) return
+                val gone = c.contentResolver.delete(ContentUris.withAppendedId(m, it.getLong(0)), null, null)
+                Log.i("Dropframe", "Unfinished file ${it.getString(1)} deleted: ${gone > 0}")
+            }
+        }
+    }
+
+    private fun stamp(t: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(t))
+
+    private fun look(c: Context, job: Broken?, seen: Long): Ending? {
+        val text = StringBuilder("Dropframe ${c.packageManager.getPackageInfo(c.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
+        if (job != null) text.append("Job: ${if (job.source != null) "compressing" else "exporting"}, at ${job.percent}%\n")
+        var reason: Int? = null
+        val own = report(c).takeIf { it.exists() }?.readText()
+        if (own != null) { text.append(own).append('\n'); reason = R.string.ended_crash; report(c).delete() }
+        if (Build.VERSION.SDK_INT >= 30) {
+            val all = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8).filter { it.timestamp > seen && it.pid != Process.myPid() }
+            for (e in all) {
+                val r = word(e.reason)
+                // The newest that says something. Being updated or put away only matters if a job was running.
+                if (reason == null && (r.second || job != null)) reason = r.first
+                text.append("\n${stamp(e.timestamp)}: reason ${e.reason}, status ${e.status}, importance ${e.importance}, ${e.pss / 1024} MB, ${e.description ?: ""}\n")
+                runCatching { e.traceInputStream?.use { it.readBytes() } }.getOrNull()?.let { b ->
+                    text.append(if (e.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) Tombstone.read(b) else threads(String(b)))
+                }
+            }
+        }
+        return Ending(job, reason ?: if (job != null) R.string.ended_other else return null, text.toString().take(30_000))
+    }
+
+    /** What a reason is called, and whether it is worth telling when no job was running. */
+    private fun word(reason: Int): Pair<Int, Boolean> = when (reason) {
+        ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> R.string.ended_crash to true
+        ApplicationExitInfo.REASON_ANR -> R.string.ended_frozen to true
+        ApplicationExitInfo.REASON_LOW_MEMORY -> R.string.ended_memory to false
+        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> R.string.ended_user to false
+        else -> R.string.ended_other to false
+    }
+
+    /** The threads that matter from a list of all of them. */
+    private fun threads(all: String): String = all.split("\n\n").filter { t -> OURS.any { t.trimStart().startsWith("\"$it") } }
+        .joinToString("\n") { it.lines().filter { l -> l.startsWith("\"") || l.trimStart().startsWith("at ") || "native:" in l || "waiting" in l }.take(16).joinToString("\n") }.take(9000)
+
+    private val OURS = listOf("main", "export", "hand-", "decoder", "encoder", "watch", "snatch", "frames", "GLThread")
+}
+
+/** Reads what Android writes down when an app crashes outside of Java, just enough to find the place. */
+internal object Tombstone {
+    private class Reader(val b: ByteArray, var at: Int, val end: Int) {
+        fun number(): Long {
+            var n = 0L
+            var shift = 0
+            while (at < end) {
+                val x = b[at++].toInt()
+                n = n or ((x and 127).toLong() shl shift)
+                if (x >= 0) break
+                shift += 7
+            }
+            return n
+        }
+
+        /** Calls [each] with the number of a field and either its value or its bytes. */
+        fun fields(each: (Int, Long, Reader?) -> Unit) {
+            while (at < end) {
+                val key = number().toInt()
+                when (key and 7) {
+                    0 -> each(key ushr 3, number(), null)
+                    1 -> at += 8
+                    2 -> { val n = number().toInt(); if (n < 0 || n > end - at) return; each(key ushr 3, 0, Reader(b, at, at + n)); at += n }
+                    5 -> at += 4
+                    else -> return
+                }
+            }
+        }
+
+        fun text() = String(b, at, end - at)
+    }
+
+    fun read(b: ByteArray): String = runCatching {
+        var tid = 0L
+        val out = StringBuilder()
+        val threads = HashMap<Long, String>()
+        Reader(b, 0, b.size).fields { f, n, r ->
+            when (f) {
+                6 -> tid = n
+                10 -> {
+                    var name = ""; var code = ""; var where = 0L
+                    r?.fields { g, m, s -> if (g == 2) name = s?.text() ?: ""; if (g == 4) code = s?.text() ?: ""; if (g == 9) where = m }
+                    out.append("$name $code at 0x${where.toString(16)}\n")
+                }
+                14 -> if (r != null) out.append("abort: ${r.text().take(600)}\n")
+                15 -> r?.fields { g, _, s -> if (g == 1 && s != null) out.append("cause: ${s.text()}\n") }
+                16 -> {
+                    var id = 0L
+                    r?.fields { g, m, t -> if (g == 1) id = m; if (g == 2 && t != null) threads[id] = thread(t) }
+                }
+            }
+        }
+        out.append(threads[tid] ?: "").append("\nOthers: ").append(threads.filterKeys { it != tid }.values.map { it.lineSequence().first() }.sorted().joinToString(", ").take(1500)).append('\n').toString()
+    }.getOrElse { "unreadable: $it\n" }
+
+    private fun thread(r: Reader): String {
+        var name = ""
+        val frames = ArrayList<String>()
+        r.fields { f, _, s ->
+            if (f == 2 && s != null) name = s.text()
+            if (f == 4 && s != null && frames.size < 28) {
+                var place = ""; var file = ""; var pc = 0L
+                s.fields { g, m, t -> if (g == 1) pc = m; if (g == 4 && t != null) place = t.text(); if (g == 6 && t != null) file = t.text().substringAfterLast('/') }
+                frames.add("  $file ${place.take(140)} +${pc.toString(16)}")
+            }
+        }
+        return (listOf("thread $name") + frames).joinToString("\n")
+    }
+}
