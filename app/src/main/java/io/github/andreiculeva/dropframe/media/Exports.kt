@@ -84,8 +84,9 @@ object Exports {
             runCatching { before?.join(8000) }
             var made: Done? = null
             var why = Why.NONE
+            var mine: Job? = null
             try {
-                val e = Orders.job(app, i, app.getString(R.string.small_suffix))
+                val e = Orders.job(app, i, app.getString(R.string.small_suffix)).also { mine = it }
                 main.post { if (running?.item === i) { job = e; e.paused = i.paused } else { e.cancelled = true } }
                 val gauge = Gauge(app, e)
                 val earlier = i.spent
@@ -100,7 +101,8 @@ object Exports {
             } catch (_: CancellationException) {
                 // Nobody is waiting for this any more
             } catch (x: Throwable) {
-                Log.e("Dropframe", "Export failed", x)
+                // While it is being cancelled, all kinds of things break off
+                if (mine?.cancelled != true) Log.e("Dropframe", "Export failed", x)
                 why = when {
                     isFull(x) -> Why.FULL
                     x is SoundNotSupported -> Why.SOUND
