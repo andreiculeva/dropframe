@@ -25,7 +25,8 @@ Everything happens on the phone. The app has no internet permission.
 | Scenes | `assets/shaders/` | One GLSL file per scene, plus transitions, smear, glow and finish |
 | Graphics | `gl/VisualEngine.kt` | Runs the shaders for the preview, the thumbnails and the export |
 | Skull | `gl/Skull.kt` | A lit 3D model with a moving jaw, the only scene that is not pure shader |
-| Export | `media/VideoExporter.kt` | Encodes H.264 and AAC with the phone's own encoders |
+| Export | `media/VideoExporter.kt`, `media/Mp4.kt` | Encodes H.265 or H.264 and AAC with the phone's own encoders, and holds them to the chosen size |
+| Compress | `media/Compressor.kt` | Encodes a finished video again with less data; copies the sound as it is |
 
 The preview and the export use the same code, so the file looks like what you saw.
 
@@ -35,7 +36,7 @@ To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` fun
 
 `./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK.
 
-Each push to `main` or `dev` builds the app, runs the tests, and uses it on two emulators, Android 10 and 15: it exports a short track with the app closed, then opens every screen. Pictures and the exported video from the last run are on the `results-29` and `results-35` branches. The emulators draw without a graphics chip, seconds per frame, so a run can fail because the machine was too slow. A push to `main` with a new `versionName` publishes a release.
+Each push to `main` or `dev` builds the app, runs the tests, and uses it on two emulators, Android 10 and 15: it exports a short track with the app closed, makes that video smaller, then opens every screen. Pictures and the exported video from the last run are on the `results-29` and `results-35` branches. The emulators draw without a graphics chip, seconds per frame, so a run can fail because the machine was too slow. A push to `main` with a new `versionName` publishes a release.
 
 The signing key is in a draft release that only people with write access can see. Do not publish or delete it.
 

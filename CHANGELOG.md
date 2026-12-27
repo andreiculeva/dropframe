@@ -13,5 +13,7 @@ First version.
 - Chaos, club lights, contrast, glitch, smear, glow, kick punch, flash and grain controls
 - Your name or title in the picture, and a time code
 - Exports 720p, 1080p or 1440p video at 30 or 60 frames per second, in four shapes
+- A file size slider that says what each size does to the picture, in H.265 or H.264
+- Makes finished videos smaller without rendering them again, and keeps the original
 - Keeps loading and exporting in the background, with a notification
 - Works offline: the app does not have internet permission
