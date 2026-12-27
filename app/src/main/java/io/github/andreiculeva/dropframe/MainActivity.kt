@@ -1163,8 +1163,11 @@ class MainActivity : Activity() {
         if (s is Exports.State.Running) {
             e.bar.progress = (s.progress * 1000).toInt()
             val left = WorkService.left(this, s.secondsLeft)
-            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed) else ""
-            e.detail.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left, speed).filter { it.isNotEmpty() }.joinToString(", ") + "\n" + getString(R.string.export_hint)
+            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) else ""
+            e.detail.text = listOf(
+                listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", "),
+                speed, WorkService.slowed(this), getString(R.string.export_hint),
+            ).filter { it.isNotEmpty() }.joinToString("\n")
         }
         if (e.kind == s.javaClass) return
         e.kind = s.javaClass

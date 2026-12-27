@@ -200,11 +200,14 @@
     <string name="size_change">Prima %1$s, ora %2$s.</string>
     <string name="size_is">%1$s.</string>
     <string name="took">Tempo: %1$s.</string>
-    <string name="speed">%1$.1f× la velocità di riproduzione</string>
+    <string name="speed">Ora %1$.1f× la velocità di riproduzione, in media %2$.1f×</string>
     <string name="already_small">Questo video è già quasi al minimo.</string>
     <string name="error_video">Questo file non è un video che il telefono può convertire.</string>
     <string name="error_sound">L’audio di questo video è in un formato che non si può copiare. L’originale è intatto.</string>
     <string name="error_compress">Il telefono non è riuscito a convertire il video. L’originale è intatto.</string>
+    <string name="slow_hot">Il telefono è caldo e sta rallentando.</string>
+    <string name="slow_warm">Il telefono è tiepido e può rallentare un po’.</string>
+    <string name="slow_saver">Il risparmio energetico è attivo e rallenta il lavoro.</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drop</item>

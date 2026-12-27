@@ -7,6 +7,9 @@ PKG = "io.github.andreiculeva.dropframe"
 os.makedirs(OUT, exist_ok=True)
 shots = 0
 
+children = []
+def background(*a, **k): children.append(subprocess.Popen(*a, start_new_session=True, **k))
+
 def adb(*a, check=True, binary=False, timeout=120):
     r = subprocess.run(["adb", *a], capture_output=True, timeout=timeout)
     if check and r.returncode:
@@ -106,7 +109,7 @@ def settings():
     adb("unroot", check=False); time.sleep(5); adb("wait-for-device"); time.sleep(2)
 
 def export_first():
-    """The heart of the app, with as little tapping as possible: a five second track, the skull,
+    """The heart of the app, with as little tapping as possible: a three second track, the skull,
     a small square picture. The app is left as soon as the export has begun."""
     adb("push", "ci/short.mp3", "/sdcard/Music/Short.mp3")
     # Opened by its address, the way a file manager would
@@ -121,7 +124,7 @@ def export_first():
         if time.time() - t0 > 240: shot("stuck"); raise RuntimeError("the short track did not load")
         time.sleep(2)
     print("short track loaded after %.0f s" % (time.time() - t0)); shot("short")
-    subprocess.Popen("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
+    background("while true; do date +%T; free -m | sed -n 2,3p; sleep 15; done", shell=True, stdout=open(f"{OUT}/memory.txt", "w"))
     for _ in range(10):
         if find("Allow") is not None: tap("Allow"); time.sleep(3)
         if find("Exporting", exact=False) is not None: break
@@ -158,7 +161,7 @@ def export_first():
 
 def compress():
     """Makes the video from the first test smaller, again with the app out of sight."""
-    go("Video", "Part of the track")
+    go("Video", "Shorter parts start")
     go("Make a video smaller", "Which video", scroll=True, tries=25); shot("videos")
     go("Short - Dropframe.mp4", "New size"); shot("compress")
     for _ in range(10):
@@ -191,7 +194,7 @@ def main():
     sh("cmd connectivity airplane-mode enable", check=False)
     sh("logcat -c", check=False)
     # Streamed, so that the last lines survive even if the emulator itself dies
-    subprocess.Popen(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
+    background(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
     export_first()
     # The rest looks at every screen. Emulators here draw a frame in seconds and lose taps, so an
     # unfinished tour is reported but does not fail the run; a crash of the app always does.
@@ -242,7 +245,7 @@ def tour():
     go("Text", "Your name or a title"); tap("Your name or a title"); sh("input text ANDREI"); time.sleep(5)
     sh("input keyevent ENTER"); time.sleep(5); shot("text")
     go("Style", "scenes on"); shot("style-clash")
-    go("Video", "Part of the track")
+    go("Video", "Shorter parts start")
     pick("15 s"); pick("720p")
     # Drag the right end of the selection to the left until two seconds are left: drawing is slow here
     a, y0, c, y1 = map(int, re.findall(r"\d+", find("Waveform", exact=False).get("bounds")))
@@ -275,4 +278,8 @@ keep = [l for l in log.splitlines() if re.search(r"Dropframe|FATAL|E AndroidRunt
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
 if f"Process: {PKG}" in log and "DeadSystemException" not in log:
     print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
+# Anything still running would keep the whole job waiting
+for c in children:
+    try: os.killpg(c.pid, 9)
+    except OSError: pass
 sys.exit(0 if ok else 1)

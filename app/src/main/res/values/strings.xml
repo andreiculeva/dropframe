@@ -204,11 +204,15 @@
     <string name="size_change">Was %1$s, now %2$s.</string>
     <string name="size_is">%1$s.</string>
     <string name="took">Took %1$s.</string>
-    <string name="speed">%1$.1f× playback speed</string>
+    <string name="speed">Now %1$.1f× playback speed, %2$.1f× on average</string>
     <string name="already_small">This video is already about as small as it can get.</string>
     <string name="error_video">This file is not a video that the phone can convert.</string>
     <string name="error_sound">The sound in this video is in a format that cannot be copied. The original is untouched.</string>
     <string name="error_compress">The phone could not convert this video. The original is untouched.</string>
+    <string name="speed_short" translatable="false">%1$.1f×</string>
+    <string name="slow_hot">The phone is hot, so it is slowing itself down.</string>
+    <string name="slow_warm">The phone is warm and may slow down a little.</string>
+    <string name="slow_saver">Battery saver is on, which slows this down.</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drops</item>

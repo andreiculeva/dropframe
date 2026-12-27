@@ -79,6 +79,7 @@ class WorkService : Service() {
             text = getString(R.string.percent, (p * 100).toInt())
             val left = left(this, e.secondsLeft)
             if (left.isNotEmpty()) text += ", $left"
+            if (e.speed > 0f) text += ", " + getString(R.string.speed_short, e.speed)
         } else {
             title = R.string.listening
             p = (l as? Session.State.Loading)?.loader?.progress ?: 0f
@@ -138,6 +139,17 @@ class WorkService : Service() {
             seconds < 0 -> ""
             seconds < 60 -> c.getString(R.string.left_seconds, maxOf(1, seconds))
             else -> c.resources.getQuantityString(R.plurals.left_minutes, (seconds + 30) / 60, (seconds + 30) / 60)
+        }
+
+        /** Why the phone is not going as fast as it can, or an empty text. */
+        fun slowed(c: Context): String {
+            val p = c.getSystemService(PowerManager::class.java)
+            return when {
+                p.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> c.getString(R.string.slow_hot)
+                p.isPowerSaveMode -> c.getString(R.string.slow_saver)
+                p.currentThermalStatus == PowerManager.THERMAL_STATUS_LIGHT -> c.getString(R.string.slow_warm)
+                else -> ""
+            }
         }
 
         /** Tells the user that a video is ready, or that it failed, if the app is not on screen. */

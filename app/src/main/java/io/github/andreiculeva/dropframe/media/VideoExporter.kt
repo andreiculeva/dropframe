@@ -44,6 +44,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
         var video: VideoEncoder? = null
         var audio: AudioFeed? = null
         var engine: VisualEngine? = null
+        val boost = Boost(context)
         try {
             video = VideoEncoder(spec.width, spec.height, spec.fps, spec.bitrate, spec.codec, plain, sink)
             audio = AudioFeed(spec, sink)
@@ -61,6 +62,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 video.surface.submit((t * 1_000_000_000L).toLong())
                 video.drain(false)
                 audio.upTo(t)
+                boost.frame()
                 if (i % 5 == 0) progress(i / total.toFloat())
                 if (i % 30 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
             }
@@ -70,6 +72,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
             muxer.stop()
             progress(1f)
         } finally {
+            boost.close()
             runCatching { engine?.release() }
             audio?.release()
             video?.release()

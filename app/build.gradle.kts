@@ -13,7 +13,7 @@ android {
         applicationId = "io.github.andreiculeva.dropframe"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
+        versionCode = 5
         versionName = "1.0.0"
     }
 

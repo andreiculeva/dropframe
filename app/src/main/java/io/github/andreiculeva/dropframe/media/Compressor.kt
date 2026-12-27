@@ -142,6 +142,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         var encoder: VideoEncoder? = null
         var decoder: MediaCodec? = null
         var screen: Screen? = null
+        val boost = Boost(context)
         try {
             sound = open("audio/")
             val sink = Sink(muxer, if (sound != null) 2 else 1)
@@ -166,10 +167,15 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             val copy = Copier(sound, sink)
             val length = (file.seconds * 1e6f).coerceAtLeast(1f)
             var fed = false
+            var ended = false
             var frames = 0
             var last = -1L
+            // Frames the decoder has let go of and that are not drawn yet. Several at once keep every
+            // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
+            val room = if (Build.VERSION.SDK_INT >= 31 && !plain) 4 else 1
+            val under = ArrayDeque<Long>()
             var alive = System.nanoTime()
-            while (true) {
+            while (!ended || under.isNotEmpty()) {
                 if (cancelled || Thread.interrupted()) throw CancellationException()
                 while (!fed) {
                     val i = decoder.dequeueInputBuffer(0)
@@ -178,28 +184,29 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                     if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
                     else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
                 }
-                val o = decoder.dequeueOutputBuffer(info, 10_000)
-                if (o < 0) {
+                while (!ended && under.size < room) {
+                    val o = decoder.dequeueOutputBuffer(info, if (under.isEmpty()) 10_000 else 0)
+                    if (o < 0) break
+                    alive = System.nanoTime()
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ended = true
+                    val show = info.size > 0 && info.presentationTimeUs > last
+                    if (show) { last = info.presentationTimeUs; under.addLast(last) }
+                    decoder.releaseOutputBuffer(o, show)
+                }
+                if (under.isEmpty()) {
                     encoder.drain(false)
-                    check(System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
+                    check(ended || System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
                     continue
                 }
-                alive = System.nanoTime()
-                val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                val time = info.presentationTimeUs
-                val show = info.size > 0 && time > last
-                decoder.releaseOutputBuffer(o, show)
-                if (show) {
-                    last = time
-                    screen.draw(file.width, file.height)
-                    encoder.surface.submit(time * 1000)
-                    encoder.drain(false)
-                    copy.upTo(time + 500_000)
-                    if (frames % 10 == 0) progress((time / length).coerceIn(0f, 1f))
-                    if (frames % 300 == 0) Log.i("Dropframe", "Compressed ${time / 1_000_000} of ${file.seconds.toInt()} seconds")
-                    frames++
-                }
-                if (end) break
+                val time = under.removeFirst()
+                screen.draw(file.width, file.height)
+                encoder.surface.submit(time * 1000)
+                encoder.drain(false)
+                copy.upTo(time + 500_000)
+                boost.frame()
+                if (frames % 10 == 0) progress((time / length).coerceIn(0f, 1f))
+                if (frames % 300 == 0) Log.i("Dropframe", "Compressed ${time / 1_000_000} of ${file.seconds.toInt()} seconds")
+                frames++
             }
             check(frames > 0) { "The video could not be decoded" }
             encoder.drain(true)
@@ -207,6 +214,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             muxer.stop()
             progress(1f)
         } finally {
+            boost.close()
             runCatching { decoder?.stop() }
             decoder?.release()
             runCatching { screen?.release() }

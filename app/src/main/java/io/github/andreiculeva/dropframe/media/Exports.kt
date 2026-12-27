@@ -18,8 +18,8 @@ import java.util.concurrent.CancellationException
 object Exports {
     sealed class State {
         object Idle : State()
-        /** [speed] is how many seconds of video are done per second, or 0 while that is not clear yet. */
-        class Running(val progress: Float, val secondsLeft: Int, val speed: Float) : State()
+        /** [speed] is how many seconds of video are done per second right now, [average] since the start; 0 while that is not clear yet. */
+        class Running(val progress: Float, val secondsLeft: Int, val speed: Float, val average: Float) : State()
         class Done(val result: ExportResult, val took: Int) : State()
         class Failed(val message: Int) : State()
     }
@@ -38,7 +38,7 @@ object Exports {
         if (state is State.Running) return
         val app = context.applicationContext
         job = e
-        set(State.Running(0f, -1, 0f))
+        set(State.Running(0f, -1, 0f, 0f))
         WorkService.start(app)
         Thread({
             // Without this, Android may move the work to the slowest cores once the app is hidden
@@ -47,14 +47,20 @@ object Exports {
             val end: State = try {
                 fun spent() = (SystemClock.elapsedRealtime() - began) / 1000f
                 var shown = 0L
+                val marks = ArrayDeque<Pair<Float, Float>>()     // time and progress over the last twenty seconds
                 val made = e.run { p ->
                     // A few times a second is enough, however fast the frames go by
                     val now = SystemClock.elapsedRealtime()
                     if (now - shown < 200 && p < 1f) return@run
                     shown = now
                     val clear = spent() > 4f && p * e.seconds > 2f
-                    val left = if (clear) (spent() / p * (1 - p)).toInt() else -1
-                    main.post { if (job === e) set(State.Running(p, left, if (clear) p * e.seconds / spent() else 0f)) }
+                    val at = spent()
+                    marks.addLast(at to p)
+                    while (marks.size > 2 && marks[1].first < at - 20f) marks.removeFirst()
+                    val (since, from) = marks.first()
+                    val speed = if (at - since > 1f) (p - from) * e.seconds / (at - since) else 0f
+                    val left = if (clear && speed > 0f) ((1 - p) * e.seconds / speed).toInt() else -1
+                    main.post { if (job === e) set(State.Running(p, left, if (clear) speed else 0f, if (clear) p * e.seconds / at else 0f)) }
                 }
                 State.Done(made, spent().toInt())
             } catch (_: CancellationException) {
