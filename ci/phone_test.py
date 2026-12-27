@@ -137,7 +137,7 @@ def export_first():
         sh("input tap 270 500"); time.sleep(3)
         if find("Black screen") is not None: break
     else: raise RuntimeError("the black screen does not go away")
-    go("Pause", "Paused"); shot("paused"); time.sleep(5); go("Resume", "Exporting")
+    go("Pause", "Paused"); shot("paused"); time.sleep(5); resume()
     # Leave the app and do not come back: the export has to finish by itself
     sh("input keyevent HOME"); time.sleep(4)
     t0 = time.time()
@@ -200,6 +200,14 @@ def stick(what):
     """Makes the app's own watcher earn its keep: this part of the next video stops answering for good."""
     sh(f"setprop debug.dropframe.stick '{what}'")
 
+def resume():
+    """Taps Resume until it is gone. A short video can be finished before the next look at the screen."""
+    for _ in range(12):
+        n = find("Resume")
+        if n is None: return
+        sh("input tap %d %d" % centre(n)); time.sleep(3)
+    raise RuntimeError("Resume does not work")
+
 def begin(label, codec):
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
     # Newer Androids may not believe that the app made this clip: then the phone's own picker opens
@@ -249,7 +257,7 @@ def compress(label, codec, asleep, stuck, pause):
     if pause:
         go("Pause", "Paused"); shot("paused"); stick(""); time.sleep(8)
         if find("Paused") is None: raise RuntimeError("the pause did not last")
-        go("Resume", "Compressing")
+        resume()
     shot("compressing"); sh("input keyevent 223" if asleep else "input keyevent HOME")
     t0 = time.time()
     while True:
