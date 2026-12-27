@@ -72,32 +72,37 @@ internal interface Out {
 internal class Parcel : Out {
     var format: MediaFormat? = null
         private set
-    private var store = ByteArray(1 shl 20)
+    private class Packet(val block: ByteArray, val info: MediaCodec.BufferInfo)
+
+    // Small blocks instead of one that doubles: several of these are in memory at a time
+    private var block = ByteArray(BLOCK)
     private var used = 0
-    private val packets = ArrayList<MediaCodec.BufferInfo>()
+    private val packets = ArrayList<Packet>()
 
     override fun format(track: Int, f: MediaFormat) { format = f }
 
     override fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
-        if (used + info.size > store.size) store = store.copyOf(maxOf(store.size * 2, used + info.size))
+        if (used + info.size > block.size) { block = ByteArray(maxOf(BLOCK, info.size)); used = 0 }
         data.position(info.offset)
         data.limit(info.offset + info.size)
-        data.get(store, used, info.size)
-        val packet = MediaCodec.BufferInfo()
-        packet.set(used, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
-        packets.add(packet)
+        data.get(block, used, info.size)
+        val i = MediaCodec.BufferInfo()
+        i.set(used, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+        packets.add(Packet(block, i))
         used += info.size
     }
 
     val count get() = packets.size
-    fun time(i: Int) = packets[i].presentationTimeUs
-    fun packet(i: Int, to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) = to(ByteBuffer.wrap(store, 0, used), packets[i])
+    fun time(i: Int) = packets[i].info.presentationTimeUs
+    fun packet(i: Int, to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) = to(ByteBuffer.wrap(packets[i].block), packets[i].info)
 
     /** Whether both can be played as one stream. */
     fun fits(other: MediaFormat): Boolean {
         val f = format ?: return false
         return listOf("csd-0", "csd-1", "csd-2").all { k -> f.getByteBuffer(k)?.duplicate()?.rewind() == other.getByteBuffer(k)?.duplicate()?.rewind() }
     }
+
+    private companion object { const val BLOCK = 1 shl 19 }
 }
 
 /** Puts encoded picture and sound into one file, holding back what arrives before every track is known. */
