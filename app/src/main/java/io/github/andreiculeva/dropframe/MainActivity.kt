@@ -1297,6 +1297,7 @@ class MainActivity : Activity() {
             blackText = text
             blackView = FrameLayout(this).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
+                contentDescription = getString(R.string.black_hint)
                 addView(text, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
                 addView(hint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(48) })
                 hint.animate().alpha(0f).setStartDelay(4000).setDuration(1500).start()
