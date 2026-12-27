@@ -385,6 +385,7 @@ except Exception as e:
     log = f"no log: {e}"
 keep = [l for l in log.splitlines() if re.search(r"Dropframe|FATAL|E AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer", l)]
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
+if not ok: open(f"{OUT}/full.txt", "w").write("\n".join(log.splitlines()[-7000:]))
 if f"Process: {PKG}" in log and "DeadSystemException" not in log:
     print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
 # Anything still running would keep the whole job waiting

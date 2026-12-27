@@ -178,6 +178,9 @@ internal class Relay(private val job: Job, private val count: Int, private var h
 
     private fun replace(h: Hand) {
         Log.w("Dropframe", "Part ${h.part} stopped answering, starting it again")
+        // What everybody is waiting for right now, to find the reason later
+        for ((t, stack) in Thread.getAllStackTraces()) if (t.name.startsWith("hand-") || t.name in listOf("decoder", "encoder", "frames", "snatch"))
+            Log.w("Dropframe", "  ${t.name} ${if (t === h) "(stuck) " else ""}${t.state}: " + stack.take(7).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}" })
         synchronized(lock) {
             h.quit = true
             crew.remove(h)
