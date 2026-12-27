@@ -40,6 +40,12 @@ class EncoderSurface(private val surface: Surface) {
     private var pace = 1f        // seconds per frame lately; assumes a slow phone until it has seen better
     private var last = 0L
 
+    /** Time spent waiting so far, in nanoseconds: for the drawing to finish, and for the encoder to take a frame. */
+    var waitedToDraw = 0L
+        private set
+    var waitedToEncode = 0L
+        private set
+
     /**
      * Hands a drawn frame to the encoder. A fast graphics chip gets the next frames to work on while
      * it finishes this one. A slow one does not: the encoder waits a few seconds for a frame at most,
@@ -55,8 +61,11 @@ class EncoderSurface(private val surface: Surface) {
             drawing.addLast(fence)
             while (drawing.size > AHEAD) GLES30.glClientWaitSync(drawing.first(), GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 5_000_000_000L).also { forget(drawing.size - 1) }
         }
+        val drawn = System.nanoTime()
+        waitedToDraw += drawn - now
         EGLExt.eglPresentationTimeANDROID(display, window, nanos)
         check(EGL14.eglSwapBuffers(display, window)) { "The encoder rejected a frame (EGL ${EGL14.eglGetError()})" }
+        waitedToEncode += System.nanoTime() - drawn
     }
 
     /** Drops the oldest fences until [keep] are left. */

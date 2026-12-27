@@ -57,13 +57,21 @@ object Rates {
  * Holds an encoder to the size that was promised. Phones' encoders often write a good deal more
  * than they are told to when a picture is as busy as these, so this watches what comes out and
  * asks for less, or for a little more, until the average is right.
+ *
+ * [start] is where this encoder's part of the video begins, [debt] the bits already overspent on
+ * other parts, and [gain] how much more than asked this encoder is known to write.
  */
-class RateKeeper(private val target: Int) {
-    private var bytes = 0L
+class RateKeeper(private val target: Int, private val start: Long = 0, private val debt: Double = 0.0, gain: Double = 1.0) {
+    var bytes = 0L
+        private set
+    var gain = gain
+        private set
     private var markBytes = 0L
-    private var markUs = 0L
-    private var asked = target.toDouble()
-    private var gain = 1.0
+    private var markUs = start
+    private var asked = clip(want(0L) / gain)
+
+    /** What to ask for before the first packet. */
+    val opening get() = asked.toInt()
 
     /** Call for every packet. Returns the bitrate to ask for from now on, or 0 for no change. */
     fun wrote(size: Int, us: Long): Int {
@@ -72,12 +80,30 @@ class RateKeeper(private val target: Int) {
         if (span < 2_000_000L) return 0
         val recent = (bytes - markBytes) * 8e6 / span
         gain = (gain * 0.6 + 0.4 * recent / asked).coerceIn(0.7, 3.0)
-        val over = bytes * 8.0 - target * (us / 1e6)
-        // What a calm passage saves, the next busy one may spend
-        val want = (target - over / 30.0).coerceIn(target * 0.55, target * 1.4)
-        asked = (want / gain).coerceIn(target * 0.25, target * 1.8)
+        asked = clip(want(us - start) / gain)
         markBytes = bytes
         markUs = us
         return asked.toInt()
+    }
+
+    /** What a calm passage saves, the next busy one may spend. */
+    private fun want(us: Long): Double {
+        val over = debt + bytes * 8.0 - target * (us / 1e6)
+        return (target - over / 30.0).coerceIn(target * 0.55, target * 1.4)
+    }
+
+    private fun clip(x: Double) = x.coerceIn(target * 0.25, target * 1.8)
+}
+
+/** One size for a whole video whose parts are encoded side by side. */
+class Budget(private val target: Int, private val hands: Int) {
+    private var debt = 0.0
+    private var gain = 1.0
+
+    @Synchronized fun keeper(start: Long) = RateKeeper(target, start, debt / hands, gain)
+
+    @Synchronized fun settle(k: RateKeeper, us: Long) {
+        debt += k.bytes * 8.0 - target * (us / 1e6)
+        gain = gain * 0.5 + k.gain * 0.5
     }
 }

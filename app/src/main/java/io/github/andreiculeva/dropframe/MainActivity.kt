@@ -221,6 +221,12 @@ class MainActivity : Activity() {
 
     /** Opens audio shared from, or opened in, another app. */
     private fun incoming(i: Intent?) {
+        if (i?.type?.startsWith("video/") == true) {
+            val v: Uri? = if (i.action == Intent.ACTION_VIEW) i.data else if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            if (v != null) { if (Exports.state is Exports.State.Running) exportChanged() else readVideo(v) }
+            return
+        }
         val uri: Uri? = when (i?.action) {
             Intent.ACTION_VIEW -> i.data
             Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -1143,6 +1149,14 @@ class MainActivity : Activity() {
 
     private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val buttons: LinearLayout) { var kind: Class<*>? = null }
 
+    /** The parts of the phone a long job is waiting for, the slowest first. */
+    private fun whereTimeGoes(): String {
+        val s = Exports.shares ?: return ""
+        val names = listOf(R.string.part_decoder, R.string.part_graphics, R.string.part_encoder, R.string.part_rest)
+        val top = s.withIndex().filter { it.value >= 3 }.sortedByDescending { if (it.index == 3) -1 else it.value }
+        return getString(R.string.time_goes, top.joinToString(", ") { getString(names[it.index]) + " " + getString(R.string.percent, it.value) })
+    }
+
     private fun showExport(s: Exports.State) {
         if (s is Exports.State.Idle) { if (exportUi != null) sheetClose?.invoke(); return }
         val e = exportUi ?: run {
@@ -1166,7 +1180,7 @@ class MainActivity : Activity() {
             val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) else ""
             e.detail.text = listOf(
                 listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", "),
-                speed, WorkService.slowed(this), getString(R.string.export_hint),
+                speed, whereTimeGoes(), WorkService.slowed(this), getString(R.string.export_hint),
             ).filter { it.isNotEmpty() }.joinToString("\n")
         }
         if (e.kind == s.javaClass) return

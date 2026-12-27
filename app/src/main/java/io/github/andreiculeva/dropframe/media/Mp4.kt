@@ -24,6 +24,7 @@ interface Job {
     var cancelled: Boolean
     /** Length of the video. */
     val seconds: Float
+    val meter: Meter
     fun run(progress: (Float) -> Unit): ExportResult
 }
 
@@ -47,8 +48,42 @@ object Encoders {
     fun plain(): MediaCodecInfo? = all.firstOrNull { c -> c.isSoftwareOnly && c.supportedTypes.any { it.equals(Codec.H264.mime, true) } }
 }
 
+/** Takes what an encoder makes. Track 0 is the picture, 1 the sound. */
+internal interface Out {
+    fun format(track: Int, f: MediaFormat)
+    fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo)
+}
+
+/** Keeps one encoded part of a video in memory until it is its turn to go into the file. */
+internal class Parcel : Out {
+    var format: MediaFormat? = null
+        private set
+    private var data = ByteArray(1 shl 20)
+    private var size = 0
+    private val infos = ArrayList<MediaCodec.BufferInfo>()
+
+    override fun format(track: Int, f: MediaFormat) { format = f }
+
+    override fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
+        if (size + info.size > this.data.size) this.data = this.data.copyOf(maxOf(this.data.size * 2, size + info.size))
+        data.position(info.offset)
+        data.limit(info.offset + info.size)
+        data.get(this.data, size, info.size)
+        infos.add(MediaCodec.BufferInfo().apply { set(size, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()) })
+        size += info.size
+    }
+
+    fun pour(to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) { val b = ByteBuffer.wrap(data, 0, size); for (i in infos) { b.clear(); to(b, i) } }
+
+    /** Whether both can be played as one stream. */
+    fun fits(other: MediaFormat): Boolean {
+        val f = format ?: return false
+        return listOf("csd-0", "csd-1", "csd-2").all { k -> f.getByteBuffer(k)?.duplicate()?.rewind() == other.getByteBuffer(k)?.duplicate()?.rewind() }
+    }
+}
+
 /** Puts encoded picture and sound into one file, holding back what arrives before every track is known. */
-internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) {
+internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) : Out {
     private class Packet(val track: Int, val data: ByteBuffer, val info: MediaCodec.BufferInfo)
 
     private val ids = intArrayOf(-1, -1)
@@ -56,7 +91,7 @@ internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) 
     var started = false
         private set
 
-    fun format(track: Int, f: MediaFormat) {
+    override fun format(track: Int, f: MediaFormat) {
         ids[track] = muxer.addTrack(f)
         if (ids.count { it >= 0 } == tracks) {
             muxer.start()
@@ -66,7 +101,7 @@ internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) 
         }
     }
 
-    fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
+    override fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
         if (started) { muxer.writeSampleData(ids[track], data, info); return }
         val copy = ByteBuffer.allocate(info.size)
         data.position(info.offset)
@@ -77,12 +112,17 @@ internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) 
     }
 }
 
-/** A video encoder with a surface to draw on. [plain] picks Android's own encoder, for when the phone's fails. */
-internal class VideoEncoder(private val w: Int, private val h: Int, private val fps: Int, private val bitrate: Int, codec: Codec, plain: Boolean, private val sink: Sink) {
+/**
+ * A video encoder with a surface to draw on. [plain] picks Android's own encoder, for when the phone's
+ * fails. [hands] is how many of these work at the same time.
+ */
+internal class VideoEncoder(
+    private val w: Int, private val h: Int, private val fps: Int, private val bitrate: Int, codec: Codec, plain: Boolean, private val sink: Out,
+    private val keeper: RateKeeper = RateKeeper(bitrate), private val hands: Int = 1,
+) {
     private val encoder: MediaCodec
     val surface: EncoderSurface
     private val info = MediaCodec.BufferInfo()
-    private val keeper = RateKeeper(bitrate)
 
     init {
         val mime = if (plain) Codec.H264.mime else codec.mime
@@ -107,7 +147,9 @@ internal class VideoEncoder(private val w: Int, private val h: Int, private val 
         val r = ready ?: throw IllegalStateException("No encoder accepts this video", problem)
         encoder = r.first
         surface = try { EncoderSurface(r.second) } catch (e: Exception) { encoder.release(); throw e }
-        Log.i("Dropframe", "Encoding with ${encoder.name} at ${bitrate / 1000} kbps")
+        // Asked for afterwards, so that every part of a video is set up the same way and they fit together
+        if (keeper.opening != bitrate) ask(keeper.opening)
+        Log.i("Dropframe", "Encoding with ${encoder.name} at ${bitrate / 1000} kbps, asking for ${keeper.opening / 1000}")
     }
 
     private fun format(mime: String, can: MediaCodecInfo.CodecCapabilities?) = MediaFormat.createVideoFormat(mime, w, h).apply {
@@ -121,7 +163,7 @@ internal class VideoEncoder(private val w: Int, private val h: Int, private val 
         if (can == null) return@apply
         // As fast as it goes, rather than at the speed of playback
         setInteger(MediaFormat.KEY_PRIORITY, 1)
-        setInteger(MediaFormat.KEY_OPERATING_RATE, 1000)
+        setInteger(MediaFormat.KEY_OPERATING_RATE, if (hands == 1) 1000 else 1200 / hands)
         if (can.encoderCapabilities?.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR) == true)
             setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
         // Left alone, many H.264 encoders use the oldest and least efficient profile
@@ -129,7 +171,9 @@ internal class VideoEncoder(private val w: Int, private val h: Int, private val 
         if (mime == Codec.H264.mime && can.profileLevels.any { it.profile == high }) setInteger(MediaFormat.KEY_PROFILE, high)
     }
 
-    /** Moves finished packets to the file; with [toEnd], waits for the last one. */
+    private fun ask(rate: Int) { runCatching { encoder.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, rate) }) } }
+
+    /** Moves finished packets on; with [toEnd], waits for the last one. */
     fun drain(toEnd: Boolean) {
         if (toEnd) encoder.signalEndOfInputStream()
         var idle = 0
@@ -141,8 +185,8 @@ internal class VideoEncoder(private val w: Int, private val h: Int, private val 
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
                     if (info.size > 0) {
                         sink.write(0, encoder.getOutputBuffer(o)!!, info)
-                        val ask = keeper.wrote(info.size, info.presentationTimeUs)
-                        if (ask > 0) runCatching { encoder.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, ask) }) }
+                        val rate = keeper.wrote(info.size, info.presentationTimeUs)
+                        if (rate > 0) ask(rate)
                     }
                     encoder.releaseOutputBuffer(o, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
@@ -163,8 +207,11 @@ internal class VideoEncoder(private val w: Int, private val h: Int, private val 
     }
 }
 
-/** Creates a video in Movies/Dropframe, lets [write] fill it, and shows it in the gallery once it is whole. */
-internal fun saveVideo(context: Context, job: Job, name: String, before: Long, write: (MediaMuxer, Boolean) -> Unit): ExportResult {
+/**
+ * Creates a video in Movies/Dropframe, lets [write] fill it, and shows it in the gallery once it is whole.
+ * If that breaks off, it starts over with the next, more careful attempt.
+ */
+internal fun saveVideo(context: Context, job: Job, name: String, before: Long, attempts: Int, write: (MediaMuxer, Int) -> Unit): ExportResult {
     val resolver = context.contentResolver
     val values = ContentValues().apply {
         put(MediaStore.Video.Media.DISPLAY_NAME, name)
@@ -173,18 +220,18 @@ internal fun saveVideo(context: Context, job: Job, name: String, before: Long, w
         put(MediaStore.Video.Media.IS_PENDING, 1)
     }
     val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("The gallery did not accept a new video")
-    fun attempt(plain: Boolean) = resolver.openFileDescriptor(uri, "rwt")!!.use { fd: ParcelFileDescriptor ->
+    fun attempt(n: Int) = resolver.openFileDescriptor(uri, "rwt")!!.use { fd: ParcelFileDescriptor ->
         val muxer = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        try { write(muxer, plain) } finally { runCatching { muxer.release() } }
+        try { write(muxer, n) } finally { runCatching { muxer.release() } }
     }
     try {
-        try {
-            attempt(false)
+        for (n in 0 until attempts) try {
+            attempt(n)
+            break
         } catch (e: IllegalStateException) {
             // CancellationException is one of these too
-            if (job.cancelled || e is CancellationException) throw e
-            Log.w("Dropframe", "It stopped, starting over with Android's own encoder", e)
-            attempt(true)
+            if (job.cancelled || e is CancellationException || n == attempts - 1) throw e
+            Log.w("Dropframe", "Attempt ${n + 1} broke off, starting over", e)
         }
         resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
         val bytes = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L

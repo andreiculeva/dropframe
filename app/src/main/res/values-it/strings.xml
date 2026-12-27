@@ -208,6 +208,11 @@
     <string name="slow_hot">Il telefono è caldo e sta rallentando.</string>
     <string name="slow_warm">Il telefono è tiepido e può rallentare un po’.</string>
     <string name="slow_saver">Il risparmio energetico è attivo e rallenta il lavoro.</string>
+    <string name="time_goes">Il tempo va a: %1$s</string>
+    <string name="part_decoder">decodifica</string>
+    <string name="part_graphics">chip grafico</string>
+    <string name="part_encoder">codifica video</string>
+    <string name="part_rest">resto</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drop</item>

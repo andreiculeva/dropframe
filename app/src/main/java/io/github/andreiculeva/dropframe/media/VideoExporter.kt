@@ -34,9 +34,10 @@ class ExportSpec(
 class VideoExporter(private val context: Context, private val spec: ExportSpec) : Job {
     @Volatile override var cancelled = false
     override val seconds get() = spec.length
+    override val meter = Meter()
 
     override fun run(progress: (Float) -> Unit): ExportResult =
-        saveVideo(context, this, fileName(spec.title), 0) { muxer, plain -> encode(muxer, plain, progress) }
+        saveVideo(context, this, fileName(spec.title), 0, 2) { muxer, attempt -> encode(muxer, attempt > 0, progress) }
 
     private fun encode(muxer: MediaMuxer, plain: Boolean, progress: (Float) -> Unit) {
         val sink = Sink(muxer)
@@ -54,6 +55,9 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
             val end = spec.analysis.beatAt(spec.start + spec.length)
             engine.warm(timeline.cuts.filter { it.beat <= end + 4 }.flatMap { listOf(it.scene, it.mate) }.toSet())
             val frame = Frame()
+            var mark = System.nanoTime()
+            var drew = 0L
+            var encoded = 0L
             for (i in 0 until total) {
                 if (cancelled || Thread.interrupted()) throw CancellationException()
                 val t = i.toDouble() / spec.fps
@@ -63,6 +67,10 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 video.drain(false)
                 audio.upTo(t)
                 boost.frame()
+                val now = System.nanoTime()
+                meter.all(now - mark); mark = now
+                meter.graphics(video.surface.waitedToDraw - drew); drew = video.surface.waitedToDraw
+                meter.encoder(video.surface.waitedToEncode - encoded); encoded = video.surface.waitedToEncode
                 if (i % 5 == 0) progress(i / total.toFloat())
                 if (i % 30 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
             }

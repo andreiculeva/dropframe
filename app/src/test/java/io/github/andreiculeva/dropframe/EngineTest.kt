@@ -3,6 +3,7 @@ package io.github.andreiculeva.dropframe
 import io.github.andreiculeva.dropframe.engine.Analysis
 import io.github.andreiculeva.dropframe.engine.Analyzer
 import io.github.andreiculeva.dropframe.engine.Blend
+import io.github.andreiculeva.dropframe.engine.Budget
 import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Frame
@@ -111,6 +112,34 @@ class EngineTest {
             }
             val got = bytes * 8.0 / (frames / fps)
             assertTrue(got < target * 1.04 && got > target * 0.90, "asked for $target with habit $habit, got ${got.toInt()}")
+        }
+    }
+
+    /** The same for a video whose parts are encoded side by side, each by an encoder that starts afresh. */
+    @Test fun partsKeepToTheChosenSizeTogether() {
+        for (target in listOf(1_300_000, 6_000_000)) for (habit in listOf(0.85, 1.35, 1.9)) for (hands in 1..3) {
+            val budget = Budget(target, hands)
+            val fps = 30
+            val part = 30
+            val parts = 40
+            var bytes = 0L
+            for (first in 0 until parts step hands) {
+                val keepers = (first until minOf(parts, first + hands)).map { it to budget.keeper(it * part * 1_000_000L) }
+                for ((n, keeper) in keepers) {
+                    var asked = keeper.opening
+                    for (i in 0 until part * fps) {
+                        val at = n * part * fps + i
+                        val busy = 1 + 0.5 * sin(at / 900.0)
+                        val size = (asked * habit * busy / 8 / fps * if (i % 90 == 0) 5.0 else 0.955).toInt()
+                        bytes += size
+                        val ask = keeper.wrote(size, at * 1_000_000L / fps)
+                        if (ask > 0) asked = ask
+                    }
+                    budget.settle(keeper, part * 1_000_000L)
+                }
+            }
+            val got = bytes * 8.0 / (parts * part)
+            assertTrue(got < target * 1.05 && got > target * 0.90, "asked for $target with habit $habit and $hands at once, got ${got.toInt()}")
         }
     }
 

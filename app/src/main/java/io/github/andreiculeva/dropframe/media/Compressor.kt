@@ -1,5 +1,6 @@
 package io.github.andreiculeva.dropframe.media
 
+import android.app.ActivityManager
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.SurfaceTexture
@@ -14,15 +15,22 @@ import android.opengl.GLES30 as GL
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Process
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Surface
+import io.github.andreiculeva.dropframe.engine.Budget
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** A finished video on the phone. */
 class VideoFile(
@@ -94,14 +102,21 @@ class SoundNotSupported(mime: String) : Exception("Cannot copy $mime sound")
 /**
  * Makes a finished video smaller: the picture is decoded and encoded again with less data, the
  * sound is copied as it is. The original file is only read.
+ *
+ * One stream of frames leaves a phone's video chips idle most of the time, so the video is cut at
+ * key frames into parts, several parts are worked on at once, and the results are joined in order.
  */
 class Compressor(private val context: Context, private val file: VideoFile, private val codec: Codec, private val bitrate: Int, private val suffix: String) : Job {
     @Volatile override var cancelled = false
     override val seconds get() = file.seconds
+    override val meter = Meter()
 
     override fun run(progress: (Float) -> Unit): ExportResult {
         val base = file.name.substringBeforeLast('.').ifEmpty { "Video" }.take(90)
-        return saveVideo(context, this, "$base ($suffix).mp4", file.bytes) { muxer, plain -> convert(muxer, plain, progress) }
+        return saveVideo(context, this, "$base ($suffix).mp4", file.bytes, 3) { muxer, attempt ->
+            // First several parts side by side, then one at a time, and last with Android's own encoder
+            convert(muxer, if (attempt == 0) crew() else 1, attempt == 2, progress)
+        }
     }
 
     private fun open(kind: String): Pair<MediaExtractor, MediaFormat>? {
@@ -118,11 +133,11 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     }
 
     /** As fast as the phone goes if it lets us ask for that, or else at its usual speed. */
-    private fun decoder(format: MediaFormat, to: Surface): MediaCodec {
+    private fun decoder(format: MediaFormat, to: Surface, hands: Int): MediaCodec {
         for (hurry in listOf(true, false)) {
             val c = MediaCodec.createDecoderByType(format.mime())
             try {
-                if (hurry) { format.setInteger(MediaFormat.KEY_PRIORITY, 1); format.setInteger(MediaFormat.KEY_OPERATING_RATE, 1000) }
+                if (hurry) { format.setInteger(MediaFormat.KEY_PRIORITY, 1); format.setInteger(MediaFormat.KEY_OPERATING_RATE, 1200 / hands) }
                 else { format.setInteger(MediaFormat.KEY_PRIORITY, 0); format.setInteger(MediaFormat.KEY_OPERATING_RATE, file.fps) }
                 c.configure(format, to, null, 0)
                 c.start()
@@ -136,91 +151,210 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         error("No decoder")
     }
 
-    private fun convert(muxer: MediaMuxer, plain: Boolean, progress: (Float) -> Unit) {
-        val (video, format) = open("video/") ?: error("No picture in this file")
-        var sound: Pair<MediaExtractor, MediaFormat>? = null
-        var encoder: VideoEncoder? = null
-        var decoder: MediaCodec? = null
-        var screen: Screen? = null
-        val boost = Boost(context)
+    /** How many parts to work on at once: as many as the codecs and the memory allow, up to three. */
+    private fun crew(): Int {
+        if (Build.VERSION.SDK_INT < 31) return 1
+        val encoders = Encoders.find(codec, file.width, file.height, file.fps)?.let { runCatching { it.getCapabilitiesForType(codec.mime).maxSupportedInstances }.getOrNull() } ?: 1
+        val memory = context.getSystemService(ActivityManager::class.java).memoryClass
+        val most = if (file.width * file.height > 1920 * 1088 || memory < 192) 2 else 3
+        return minOf(most, encoders).coerceAtLeast(1)
+    }
+
+    /** Key frames at which to cut the video, beginning with its first frame. */
+    private fun cuts(x: MediaExtractor): List<Long> {
+        // About sixteen megabytes each, so that a few of them fit in memory
+        val part = (16e6 * 8 / bitrate).coerceIn(10.0, 45.0).coerceAtMost(maxOf(1.0, file.seconds / 6.0))
+        val span = (part * 1e6).toLong()
+        x.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        val out = arrayListOf(maxOf(0L, x.sampleTime))
+        val length = (file.seconds * 1e6).toLong()
+        var t = out[0] + span
+        while (t < length - span / 2) {
+            x.seekTo(t, MediaExtractor.SEEK_TO_NEXT_SYNC)
+            val at = x.sampleTime
+            if (at < 0) break
+            if (at > out.last() && x.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) out.add(at)
+            t = maxOf(t, at) + span
+        }
+        return out
+    }
+
+    private fun convert(muxer: MediaMuxer, hands: Int, plain: Boolean, progress: (Float) -> Unit) {
+        val sound = open("audio/")
+        val crew = ArrayList<Hand>()
         try {
-            sound = open("audio/")
             val sink = Sink(muxer, if (sound != null) 2 else 1)
             if (sound != null) {
                 if (sound.second.mime() != MediaFormat.MIMETYPE_AUDIO_AAC) throw SoundNotSupported(sound.second.mime())
                 sink.format(1, sound.second)
             }
-            if (format.containsKey(MediaFormat.KEY_ROTATION)) {
-                // Keep it as a note in the file instead of turning every frame
-                muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
-                format.setInteger(MediaFormat.KEY_ROTATION, 0)
-            }
-            encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, plain, sink)
-            screen = Screen()
-            if (Build.VERSION.SDK_INT >= 31) {
-                format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
-                format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
-            }
-            decoder = decoder(format, screen.surface)
+            val (x, format) = open("video/") ?: error("No picture in this file")
+            val cuts = try { cuts(x) } finally { x.release() }
+            // Keep a turn as a note in the file instead of turning every frame
+            if (format.containsKey(MediaFormat.KEY_ROTATION)) muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
 
-            val info = MediaCodec.BufferInfo()
+            val work = Work(cuts, minOf(hands, cuts.size), plain)
+            Log.i("Dropframe", "Compressing ${cuts.size} parts, ${work.hands} at a time")
+            repeat(work.hands) { crew.add(Hand(work, it).apply { start() }) }
             val copy = Copier(sound, sink)
             val length = (file.seconds * 1e6f).coerceAtLeast(1f)
-            var fed = false
-            var ended = false
-            var frames = 0
-            var last = -1L
-            // Frames the decoder has let go of and that are not drawn yet. Several at once keep every
-            // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
-            val room = if (Build.VERSION.SDK_INT >= 31 && !plain) 4 else 1
-            val under = ArrayDeque<Long>()
-            var alive = System.nanoTime()
-            while (!ended || under.isNotEmpty()) {
-                if (cancelled || Thread.interrupted()) throw CancellationException()
-                while (!fed) {
-                    val i = decoder.dequeueInputBuffer(0)
-                    if (i < 0) break
-                    val n = video.readSampleData(decoder.getInputBuffer(i)!!, 0)
-                    if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
-                    else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
+            var known: MediaFormat? = null
+            for (i in cuts.indices) {
+                var p: Parcel? = null
+                while (p == null) {
+                    if (cancelled || Thread.interrupted()) throw CancellationException()
+                    progress((work.done.get() / length).coerceIn(0f, 0.999f))
+                    p = try { work.parts[i].get(150, TimeUnit.MILLISECONDS) } catch (_: TimeoutException) { null } catch (e: ExecutionException) { throw IllegalStateException("Part $i failed", e.cause) }
                 }
-                while (!ended && under.size < room) {
-                    val o = decoder.dequeueOutputBuffer(info, if (under.isEmpty()) 10_000 else 0)
-                    if (o < 0) break
-                    alive = System.nanoTime()
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) ended = true
-                    val show = info.size > 0 && info.presentationTimeUs > last
-                    if (show) { last = info.presentationTimeUs; under.addLast(last) }
-                    decoder.releaseOutputBuffer(o, show)
+                val k = known ?: p.format!!.also { known = it; sink.format(0, it) }
+                check(p.fits(k)) { "Part $i does not fit the others" }
+                p.pour { data, info ->
+                    copy.upTo(info.presentationTimeUs + 500_000)
+                    sink.write(0, data, info)
                 }
-                if (under.isEmpty()) {
-                    encoder.drain(false)
-                    check(ended || System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
-                    continue
-                }
-                val time = under.removeFirst()
-                screen.draw(file.width, file.height)
-                encoder.surface.submit(time * 1000)
-                encoder.drain(false)
-                copy.upTo(time + 500_000)
-                boost.frame()
-                if (frames % 10 == 0) progress((time / length).coerceIn(0f, 1f))
-                if (frames % 300 == 0) Log.i("Dropframe", "Compressed ${time / 1_000_000} of ${file.seconds.toInt()} seconds")
-                frames++
+                work.parts[i] = CompletableFuture()      // lets go of the memory
+                work.room.release()
             }
-            check(frames > 0) { "The video could not be decoded" }
-            encoder.drain(true)
             copy.upTo(Long.MAX_VALUE)
             muxer.stop()
             progress(1f)
         } finally {
-            boost.close()
-            runCatching { decoder?.stop() }
-            decoder?.release()
-            runCatching { screen?.release() }
-            encoder?.release()
-            video.release()
+            crew.forEach { it.quit = true; it.interrupt() }
+            crew.forEach { it.join(8000) }
             sound?.first?.release()
+        }
+    }
+
+    /** What the hands share: the list of parts, who is next, and what is ready. */
+    private inner class Work(val cuts: List<Long>, val hands: Int, val plain: Boolean) {
+        val next = AtomicInteger()
+        val parts = Array(cuts.size) { CompletableFuture<Parcel>() }
+        val done = AtomicLong()
+        val room = Semaphore(hands + 1)
+        val budget = Budget(bitrate, hands)
+    }
+
+    /** Takes one part after another. A part that fails is tried again: codecs are shared with other apps. */
+    private inner class Hand(private val work: Work, n: Int) : Thread("compress-$n") {
+        @Volatile var quit = false
+
+        override fun run() {
+            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+            val boost = Boost(context)
+            var source: Pair<MediaExtractor, MediaFormat>? = null
+            try {
+                while (!quit) {
+                    work.room.acquire()
+                    val i = work.next.getAndIncrement()
+                    if (i >= work.cuts.size) return
+                    var tries = 0
+                    while (true) {
+                        val counted = AtomicLong()
+                        try {
+                            val s = source ?: (open("video/") ?: error("No picture in this file")).also { source = it }
+                            work.parts[i].complete(part(s, work.cuts[i], work.cuts.getOrElse(i + 1) { Long.MAX_VALUE }, counted, boost))
+                            break
+                        } catch (e: Throwable) {
+                            work.done.addAndGet(-counted.get())
+                            source?.first?.release()
+                            source = null
+                            if (quit || cancelled || e is InterruptedException || e is CancellationException || ++tries == 3) { work.parts[i].completeExceptionally(e); return }
+                            Log.w("Dropframe", "Part $i failed, try $tries", e)
+                            sleep(500L * tries)
+                        }
+                    }
+                }
+            } catch (_: InterruptedException) {
+                // Told to stop
+            } finally {
+                boost.close()
+                source?.first?.release()
+            }
+        }
+
+        /** Decodes and encodes the frames from [from] up to, but not including, [to]. */
+        private fun part(source: Pair<MediaExtractor, MediaFormat>, from: Long, to: Long, counted: AtomicLong, boost: Boost): Parcel {
+            val video = source.first
+            val format = MediaFormat(source.second)
+            val out = Parcel()
+            val keeper = work.budget.keeper(from)
+            var encoder: VideoEncoder? = null
+            var decoder: MediaCodec? = null
+            var screen: Screen? = null
+            try {
+                video.seekTo(from, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, work.plain, out, keeper, work.hands)
+                screen = Screen()
+                if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
+                format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
+                if (Build.VERSION.SDK_INT >= 31) format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+                decoder = decoder(format, screen.surface, work.hands)
+
+                val info = MediaCodec.BufferInfo()
+                var fed = false
+                var ended = false
+                var last = from - 1
+                // Frames the decoder has let go of and that are not drawn yet. Several at once keep every
+                // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
+                val room = if (Build.VERSION.SDK_INT >= 31 && work.hands > 1) 4 else 1
+                val under = ArrayDeque<Long>()
+                var mark = System.nanoTime()
+                var alive = mark
+                while (!ended || under.isNotEmpty()) {
+                    if (quit || cancelled) throw CancellationException()
+                    while (!fed) {
+                        val i = decoder.dequeueInputBuffer(0)
+                        if (i < 0) break
+                        val n = video.readSampleData(decoder.getInputBuffer(i)!!, 0)
+                        if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
+                        else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
+                    }
+                    val t0 = System.nanoTime()
+                    while (!ended && under.size < room) {
+                        val o = decoder.dequeueOutputBuffer(info, if (under.isEmpty()) 10_000 else 0)
+                        if (o < 0) break
+                        alive = System.nanoTime()
+                        val time = info.presentationTimeUs
+                        // Frames come out in the order they are shown, so the first one past the end is the end
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || info.size > 0 && time >= to) ended = true
+                        val show = info.size > 0 && time > last && time < to
+                        if (show) { last = time; under.addLast(time) }
+                        decoder.releaseOutputBuffer(o, show)
+                    }
+                    val t1 = System.nanoTime()
+                    meter.decoder(t1 - t0)
+                    if (under.isEmpty()) {
+                        encoder.drain(false)
+                        check(ended || t1 - alive < 60_000_000_000L) { "The video decoder stopped responding" }
+                        continue
+                    }
+                    val time = under.removeFirst()
+                    val before = encoder.surface.let { it.waitedToDraw to it.waitedToEncode }
+                    screen.draw(file.width, file.height)
+                    meter.decoder(System.nanoTime() - t1)
+                    encoder.surface.submit(time * 1000)
+                    encoder.drain(false)
+                    boost.frame()
+                    meter.graphics(encoder.surface.waitedToDraw - before.first)
+                    meter.encoder(encoder.surface.waitedToEncode - before.second)
+                    val now = System.nanoTime()
+                    meter.all(now - mark); mark = now
+                    val gone = time - from
+                    work.done.addAndGet(gone - counted.getAndSet(gone))
+                }
+                check(last >= from) { "The video could not be decoded" }
+                val t2 = System.nanoTime()
+                encoder.drain(true)
+                meter.encoder(System.nanoTime() - t2); meter.all(System.nanoTime() - t2)
+                checkNotNull(out.format) { "The encoder produced no video" }
+                work.budget.settle(keeper, last - from + 1_000_000L / file.fps)
+                return out
+            } finally {
+                runCatching { decoder?.stop() }
+                decoder?.release()
+                runCatching { screen?.release() }
+                encoder?.release()
+            }
         }
     }
 

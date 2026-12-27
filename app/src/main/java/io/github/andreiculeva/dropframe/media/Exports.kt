@@ -30,6 +30,9 @@ object Exports {
     /** Whether this is a finished video being made smaller, rather than a new one. */
     val compressing get() = job is Compressor
 
+    /** What the time goes to, in percent: decoder, graphics chip, encoder, the rest. */
+    val shares get() = job?.meter?.shares()
+
     var state: State = State.Idle
         private set
     var onChange: (() -> Unit)? = null

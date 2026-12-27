@@ -213,6 +213,11 @@
     <string name="slow_hot">The phone is hot, so it is slowing itself down.</string>
     <string name="slow_warm">The phone is warm and may slow down a little.</string>
     <string name="slow_saver">Battery saver is on, which slows this down.</string>
+    <string name="time_goes">Time goes to: %1$s</string>
+    <string name="part_decoder">decoder</string>
+    <string name="part_graphics">graphics chip</string>
+    <string name="part_encoder">video encoder</string>
+    <string name="part_rest">the rest</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drops</item>
