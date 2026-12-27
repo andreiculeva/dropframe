@@ -196,6 +196,12 @@ def put_clip():
     sh("mkdir -p /sdcard/Movies/Dropframe"); adb("push", "ci/clip.mp4", "/sdcard/Movies/Dropframe/Clip.mp4")
     print(sh("content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name", check=False), sh("ls -l /sdcard/Movies/Dropframe"))
 
+def calm():
+    """Android is busy with itself for minutes after its first start; whatever is measured then says little."""
+    t0 = time.time()
+    while time.time() - t0 < 300 and float(sh("cat /proc/loadavg").split()[0]) > 4: time.sleep(10)
+    print("calm after %.0f s, load" % (time.time() - t0), sh("cat /proc/loadavg").strip(), flush=True)
+
 def stick(what):
     """Makes the app's own watcher earn its keep: this part of the next video stops answering for good."""
     sh(f"setprop debug.dropframe.stick '{what}'")
@@ -299,6 +305,7 @@ def main():
     # Streamed, so that the last lines survive even if the emulator itself dies
     background(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
     put_clip()
+    calm()
     cancel()
     compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
     compress("H.264, plays anywhere", "h264", asleep=False, stuck="all", pause=True)
@@ -385,7 +392,10 @@ except Exception as e:
     log = f"no log: {e}"
 keep = [l for l in log.splitlines() if re.search(r"Dropframe|FATAL|E AndroidRuntime|DEBUG   :|dropframe|MPEG4Writer", l)]
 open(f"{OUT}/log.txt", "w").write("\n".join(keep[-3000:]))
-if not ok: open(f"{OUT}/full.txt", "w").write("\n".join(log.splitlines()[-7000:]))
+if not ok:
+    open(f"{OUT}/full.txt", "w").write("\n".join(log.splitlines()[-7000:]))
+    try: open(f"{OUT}/anr.txt", "w").write(adb("shell", "dumpsys activity lastanr-traces", check=False)[:400000])
+    except Exception as e: print("no traces:", e)
 if f"Process: {PKG}" in log and "DeadSystemException" not in log:
     print("\n".join(l for l in log.splitlines() if "AndroidRuntime" in l)[:4000]); ok = False
 # Anything still running would keep the whole job waiting
