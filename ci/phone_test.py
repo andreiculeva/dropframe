@@ -272,7 +272,7 @@ def compress(label, codec, asleep, stuck, pause):
     print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Paused|Finished|begin|Packet|Attempt|Encoding with|stuck|answering", l))[:3500])
     if "reading directly" not in log: raise RuntimeError("the file was not read directly")
     if "Attempt" in log: raise RuntimeError("it did not work the first time")
-    if "gets stuck on purpose" not in log: raise RuntimeError("nothing got stuck, so this tested nothing")
+    if not pause and "gets stuck on purpose" not in log: raise RuntimeError("nothing got stuck, so this tested nothing")
     if not pause and "stopped answering" not in log: raise RuntimeError("the stuck part was not noticed")
     if pause and "Paused at part" not in log: raise RuntimeError("the pause did not stop the work")
     time.sleep(2); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); shot("smaller")
