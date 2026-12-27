@@ -1,5 +1,8 @@
 package io.github.andreiculeva.dropframe.engine
 
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -18,10 +21,15 @@ import kotlin.math.sqrt
 class Analyzer(private val inputRate: Int) {
     private val fft = Fft(N)
     private val window = FloatArray(N) { (0.5 - 0.5 * cos(2 * PI * it / N)).toFloat() }
-    private val ring = FloatArray(N)
-    private var ringPos = 0
-    private var sinceHop = 0
-    private var produced = 0L
+
+    // Samples are gathered into blocks of many hops, which several processor cores then look at at
+    // once. Blocks overlap by what a hop needs to know of the ones before it, so the result is the same.
+    private var block = FloatArray(LEAD + BLOCK * HOP)
+    private var filled = LEAD
+    private var first = true
+    private val waiting = ArrayDeque<Future<Heard>>()
+    private val cores = (Runtime.getRuntime().availableProcessors() - 2).coerceIn(1, 6)
+    private val pool = Executors.newFixedThreadPool(cores) { Thread(it, "analyzer").apply { isDaemon = true } }
 
     // Box-filter resampler state
     private val ratio = SR.toDouble() / inputRate
@@ -30,11 +38,6 @@ class Analyzer(private val inputRate: Int) {
     private var prev = 0f
     private var upPhase = 0.0
     private var samplesIn = 0L
-
-    private val re = FloatArray(N)
-    private val im = FloatArray(N)
-    private val hist = Array(3) { FloatArray(BINS) }
-    private var histPos = 0
 
     private val lowL = FloatList()
     private val midL = FloatList()
@@ -73,51 +76,91 @@ class Analyzer(private val inputRate: Int) {
     }
 
     private fun sample(x: Float) {
-        ring[ringPos] = x
-        ringPos = (ringPos + 1) and (N - 1)
-        produced++
-        if (++sinceHop == HOP) {
-            sinceHop = 0
-            frame()
-        }
+        block[filled++] = x
+        if (filled == block.size) send()
     }
 
-    private fun frame() {
-        var sum = 0f
-        for (i in 0 until N) {
-            val v = ring[(ringPos + i) and (N - 1)]
-            re[i] = v * window[i]
-            im[i] = 0f
-            sum += re[i] * re[i]
+    /** Hands the hops gathered so far to the next free core. */
+    private fun send() {
+        val hops = (filled - LEAD) / HOP
+        if (hops > 0) {
+            val b = block
+            val start = first
+            first = false
+            waiting.addLast(pool.submit(Callable { listen(b, hops, start) }))
+            block = FloatArray(b.size)
+            // The rest of an unfinished hop comes along with the overlap
+            val keep = LEAD + hops * HOP
+            b.copyInto(block, 0, keep - LEAD, filled)
+            filled -= hops * HOP
         }
-        fft.transform(re, im)
-        val cur = hist[histPos]
-        val old = hist[(histPos + 1) % 3] // two hops back
-        histPos = (histPos + 1) % 3
-        var fl = 0f; var fm = 0f; var fh = 0f
-        var l = 0f; var m = 0f; var h = 0f
-        for (b in 1 until BINS) {
-            val p = (re[b] * re[b] + im[b] * im[b]) / (N * N / 16f)
-            // The low band stays linear: compressing it would make every bass note look like a kick
-            val lg = if (b <= LOW_TO) sqrt(p) else ln(1f + 300f * sqrt(p))
-            val d = lg - old[b]
-            val up = if (d > 0) d else 0f
-            if (b <= LOW_TO) {
-                if (b >= LOW_FROM) { l += p; fl += up }
-            } else if (b <= MID_TO) {
-                if (b >= MID_FROM) { m += p; fm += up }
-            } else if (b >= HIGH_FROM) { h += p; fh += up }
-            cur[b] = lg
-        }
-        lowL.add(sqrt(l)); midL.add(sqrt(m)); highL.add(sqrt(h)); rmsL.add(sqrt(sum / N))
-        fluxLow.add(fl); fluxMid.add(fm); fluxHigh.add(fh)
+        while (waiting.size > cores * 2) take()
     }
+
+    private fun take() {
+        val h = waiting.removeFirst().get()
+        lowL.add(h.low); midL.add(h.mid); highL.add(h.high); rmsL.add(h.rms)
+        fluxLow.add(h.fluxLow); fluxMid.add(h.fluxMid); fluxHigh.add(h.fluxHigh)
+    }
+
+    /** What was found in one block, a number per hop. */
+    private class Heard(n: Int) {
+        val low = FloatArray(n); val mid = FloatArray(n); val high = FloatArray(n); val rms = FloatArray(n)
+        val fluxLow = FloatArray(n); val fluxMid = FloatArray(n); val fluxHigh = FloatArray(n)
+    }
+
+    private fun listen(x: FloatArray, hops: Int, start: Boolean): Heard {
+        val out = Heard(hops)
+        val re = FloatArray(N)
+        val im = FloatArray(N)
+        val hist = Array(3) { FloatArray(BINS) }
+        var histPos = 0
+        // Each hop is compared with the one two before it, so begin two early, except at the very start
+        for (hop in (if (start) 0 else -2) until hops) {
+            val from = LEAD + (hop + 1) * HOP - N
+            var sum = 0f
+            for (i in 0 until N) {
+                re[i] = x[from + i] * window[i]
+                im[i] = 0f
+                sum += re[i] * re[i]
+            }
+            fft.transform(re, im)
+            val cur = hist[histPos]
+            val old = hist[(histPos + 1) % 3] // two hops back
+            histPos = (histPos + 1) % 3
+            var fl = 0f; var fm = 0f; var fh = 0f
+            var l = 0f; var m = 0f; var h = 0f
+            for (b in 1 until BINS) {
+                val p = (re[b] * re[b] + im[b] * im[b]) / (N * N / 16f)
+                // The low band stays linear: compressing it would make every bass note look like a kick
+                val lg = if (b <= LOW_TO) sqrt(p) else ln(1f + 300f * sqrt(p))
+                val d = lg - old[b]
+                val up = if (d > 0) d else 0f
+                if (b <= LOW_TO) {
+                    if (b >= LOW_FROM) { l += p; fl += up }
+                } else if (b <= MID_TO) {
+                    if (b >= MID_FROM) { m += p; fm += up }
+                } else if (b >= HIGH_FROM) { h += p; fh += up }
+                cur[b] = lg
+            }
+            if (hop < 0) continue
+            out.low[hop] = sqrt(l); out.mid[hop] = sqrt(m); out.high[hop] = sqrt(h); out.rms[hop] = sqrt(sum / N)
+            out.fluxLow[hop] = fl; out.fluxMid[hop] = fm; out.fluxHigh[hop] = fh
+        }
+        return out
+    }
+
+    /** Stops the helpers. Call when done, also after giving up halfway. */
+    fun close() { pool.shutdownNow() }
 
     fun finish(): Analysis {
         val duration = (samplesIn.toDouble() / inputRate).toFloat()
         // Flush so that the last half window is analysed, and drop the first half window:
         // frame i is then centred on time i * HOP / SR.
         for (i in 0 until N / 2) sample(0f)
+        send()
+        while (waiting.isNotEmpty()) take()
+        close()
         val skip = N / 2 / HOP - 1
         val want = max(1, (duration * RATE).toInt())
         fun cut(l: FloatList) = FloatArray(want) { val k = it + skip; if (k < l.size) l[k] else 0f }
@@ -651,6 +694,8 @@ class Analyzer(private val inputRate: Int) {
         private const val N = 1024
         private const val HOP = 256
         private const val BINS = 470
+        private const val BLOCK = 512      // hops handed over at a time, about six seconds
+        private const val LEAD = N + HOP   // samples before a block that its first hops look back at
         const val RATE = SR.toFloat() / HOP
         // Bands, as FFT bins of 21.5 Hz
         private const val LOW_FROM = 2     // 43 to 118 Hz: kick and sub
@@ -674,6 +719,12 @@ internal class FloatList {
     fun add(v: Float) {
         if (size == a.size) a = a.copyOf(size * 2)
         a[size++] = v
+    }
+
+    fun add(v: FloatArray) {
+        if (size + v.size > a.size) a = a.copyOf(maxOf(a.size * 2, size + v.size))
+        v.copyInto(a, size)
+        size += v.size
     }
 
     operator fun get(i: Int) = a[i]

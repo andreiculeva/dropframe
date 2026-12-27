@@ -47,13 +47,14 @@ class TrackLoader(private val context: Context, private val uri: Uri) {
         val dir = File(context.cacheDir, "pcm").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, "track-${System.nanoTime()}.pcm")
+        val began = System.nanoTime()
+        var analyzer: Analyzer? = null
         try {
             AudioDecoder(context, uri).use { d ->
                 val expected = d.durationUs / 1e6
                 val need = (expected * 48000 * 4).toLong()
                 if (need > 0 && dir.usableSpace < need + 200_000_000L) throw NotEnoughSpace((need + 200_000_000L - dir.usableSpace) / 1_000_000L)
                 PcmWriter(file).use { w ->
-                    var analyzer: Analyzer? = null
                     while (true) {
                         if (cancelled) throw CancellationException()
                         val n = d.next()
@@ -71,14 +72,18 @@ class TrackLoader(private val context: Context, private val uri: Uri) {
                     }
                     val pcm = w.finish()
                     if (pcm.duration < 2f) throw TooShort()
+                    val heard = System.nanoTime()
                     val analysis = analyzer!!.finish()
                     analysis.travel // worked out here, off the main thread
+                    Log.i("Dropframe", "Heard ${pcm.duration.toInt()} s of music in ${(heard - began) / 1_000_000} ms, found the beat in ${(System.nanoTime() - heard) / 1_000_000} ms")
                     return Track(uri, title(), pcm, analysis, shape(analysis))
                 }
             }
         } catch (e: Throwable) {
             file.delete()
             throw e
+        } finally {
+            analyzer?.close()
         }
     }
 

@@ -32,6 +32,7 @@ class AudioDecoder(context: Context, uri: Uri) : Closeable {
     /** Interleaved samples of the block returned by [next]. */
     var samples = FloatArray(0)
         private set
+    private var shorts = ShortArray(0)
 
     init {
         extractor = open(context, uri)
@@ -90,17 +91,17 @@ class AudioDecoder(context: Context, uri: Uri) : Closeable {
     fun next(): Int {
         var idle = 0
         while (!outputDone) {
-            if (!inputDone) {
+            // Hand over all there is room for, so that the decoder can work ahead
+            while (!inputDone) {
                 val i = codec.dequeueInputBuffer(0)
-                if (i >= 0) {
-                    val n = extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
-                    if (n < 0) {
-                        codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
-                    } else {
-                        codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
-                        extractor.advance()
-                    }
+                if (i < 0) break
+                val n = extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
+                if (n < 0) {
+                    codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    inputDone = true
+                } else {
+                    codec.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
+                    extractor.advance()
                 }
             }
             val o = codec.dequeueOutputBuffer(info, 10_000)
@@ -133,7 +134,11 @@ class AudioDecoder(context: Context, uri: Uri) : Closeable {
         if (samples.size < n) samples = FloatArray(n)
         when {
             width == 1 -> for (i in 0 until n) samples[i] = ((b.get().toInt() and 255) - 128) / 128f
-            width == 2 -> { val s = b.asShortBuffer(); for (i in 0 until n) samples[i] = s.get(i) / 32768f }
+            width == 2 -> {
+                if (shorts.size < n) shorts = ShortArray(n)
+                b.asShortBuffer().get(shorts, 0, n)
+                for (i in 0 until n) samples[i] = shorts[i] / 32768f
+            }
             width == 3 -> for (i in 0 until n) {
                 val v = (b.get().toInt() and 255) or ((b.get().toInt() and 255) shl 8) or (b.get().toInt() shl 16)
                 samples[i] = v / 8388608f
