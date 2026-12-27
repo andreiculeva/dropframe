@@ -132,19 +132,25 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         return null
     }
 
-    /** As fast as the phone goes if it lets us ask for that, or else at its usual speed. */
+    /**
+     * As fast as the phone goes if it lets us ask for that, or else at its usual speed. Unlike the
+     * encoder, the decoder must not be given a low priority: many phones then run it slowly.
+     */
     private fun decoder(format: MediaFormat, to: Surface, hands: Int): MediaCodec {
-        for (hurry in listOf(true, false)) {
+        for (share in listOf(1f, 0.5f, 0f)) {
             val c = MediaCodec.createDecoderByType(format.mime())
             try {
-                if (hurry) { format.setInteger(MediaFormat.KEY_PRIORITY, 1); format.setInteger(MediaFormat.KEY_OPERATING_RATE, 1200 / hands) }
-                else { format.setInteger(MediaFormat.KEY_PRIORITY, 0); format.setInteger(MediaFormat.KEY_OPERATING_RATE, file.fps) }
+                val most = runCatching { c.codecInfo.getCapabilitiesForType(format.mime()).videoCapabilities!!.getSupportedFrameRatesFor(file.width, file.height).upper }.getOrDefault(240.0)
+                // What a chip made for 8K can do in all, shared between the parts
+                val rate = minOf(most, 1.4e9 / (file.width * file.height) / hands) * share
+                format.setFloat(MediaFormat.KEY_OPERATING_RATE, maxOf(rate.toFloat(), file.fps.toFloat()))
                 c.configure(format, to, null, 0)
                 c.start()
+                Log.i("Dropframe", "Decoding with ${c.name} at up to ${rate.toInt()} frames a second")
                 return c
             } catch (e: Exception) {
                 c.release()
-                if (!hurry) throw e
+                if (share == 0f) throw e
                 Log.w("Dropframe", "The decoder will not hurry", e)
             }
         }

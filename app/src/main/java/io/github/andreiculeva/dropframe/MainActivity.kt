@@ -344,12 +344,14 @@ class MainActivity : Activity() {
     private fun refreshClock() {
         if (!resumed) return
         val p = player
+        // A moving picture behind a long job would only heat the phone and slow the job down
+        val busy = Exports.state is Exports.State.Running || Session.state is Session.State.Loading
         if (p != null) {
             preview.clock = { p.position() }
             preview.run(p.playing)
         } else {
             preview.clock = { (SystemClock.elapsedRealtime() - demoStart) / 1000f % demo.duration }
-            preview.run(true)
+            preview.run(!busy)
         }
     }
 
@@ -1145,7 +1147,14 @@ class MainActivity : Activity() {
         Exports.start(this, Compressor(this, v, codec, rate, getString(R.string.small_suffix)))
     }
 
-    private fun exportChanged() = showExport(Exports.state)
+    private var working = false
+
+    private fun exportChanged() {
+        val s = Exports.state
+        val now = s is Exports.State.Running
+        if (now != working) { working = now; refreshClock() }
+        showExport(s)
+    }
 
     private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val buttons: LinearLayout) { var kind: Class<*>? = null }
 

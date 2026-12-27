@@ -163,13 +163,11 @@ def compress():
     so it is cut into parts that are worked on side by side."""
     owner = f"--bind owner_package_name:s:{PKG}"
     sh(f"content insert --uri content://media/external/video/media --bind _display_name:s:Clip.mp4 --bind relative_path:s:Movies/Dropframe/ --bind mime_type:s:video/mp4 {owner}")
-    q = sh("content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name:is_pending"); print(q)
-    mid = re.search(r"_id=(\d+), _display_name=Clip", q).group(1)
-    adb("push", "ci/clip.mp4", "/data/local/tmp/clip.mp4")
-    sh(f"content write --uri content://media/external/video/media/{mid} < /data/local/tmp/clip.mp4")
-    print(sh("ls -l /sdcard/Movies/Dropframe"))
+    sh("mkdir -p /sdcard/Movies/Dropframe"); adb("push", "ci/clip.mp4", "/sdcard/Movies/Dropframe/Clip.mp4")
+    print(sh("content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name", check=False), sh("ls -l /sdcard/Movies/Dropframe"))
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(8)
-    go("Make a video smaller", "Which video", tries=25); shot("videos")
+    # Newer Androids do not believe that the app made this clip: then the phone's own picker opens
+    go("Make a video smaller", "Clip.mp4", tries=25); shot("videos")
     go("Clip.mp4", "New size", tries=25); shot("compress")
     for _ in range(10):
         if find("Compressing", exact=False) is not None or find("Video saved") is not None: break
