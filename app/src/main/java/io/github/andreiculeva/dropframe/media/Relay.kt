@@ -47,8 +47,8 @@ internal class Hand(private val relay: Relay, n: Int) : Thread("hand-$n") {
     fun excuse() { seen = SystemClock.uptimeMillis() }
     fun begin(i: Int) { part = i; gone = 0; excuse() }
 
-    /** Slow phones get more time, judged by the slowest frame so far, and so does everybody at the start. */
-    fun stuck(now: Long): Boolean = part >= 0 && now - seen > if (frames < 10) 45_000L else (longest * 6).coerceIn(12_000L, 90_000L)
+    /** Slow phones get more time, judged by the slowest frame so far, and so does everybody at the start of a part. */
+    fun stuck(now: Long): Boolean = part >= 0 && now - seen > maxOf(if (frames < 10) 45_000L else if (gone == 0L) 30_000L else 12_000L, minOf(longest * 6, 90_000L))
 
     fun snatch() { val m = maker ?: return; thread(isDaemon = true, name = "snatch") { runCatching { m.snatch() } } }
 
@@ -135,24 +135,38 @@ internal class Relay(private val job: Job, private val count: Int, private var h
         lock.notifyAll()
     }
 
+    /**
+     * Looks after the hands and does nothing else, so that only one thing can hold it up: the phone
+     * putting the whole app to sleep. Then nobody gets blamed for the time that passed.
+     */
+    private fun watch() {
+        var tick = SystemClock.uptimeMillis()
+        try {
+            while (true) {
+                Thread.sleep(250)
+                val now = SystemClock.uptimeMillis()
+                synchronized(lock) {
+                    if (now - tick > 4000) crew.forEach { it.excuse() }
+                    crew.filter { it.stuck(now) }
+                }.forEach { replace(it) }
+                tick = now
+            }
+        } catch (_: InterruptedException) { }
+    }
+
     /** [pour] gets every part in order; [idle] is called several times a second in between. */
     fun run(pour: (Int, Parcel) -> Unit, idle: () -> Unit) {
-        var tick = SystemClock.uptimeMillis()
+        val watch = thread(isDaemon = true, name = "watch") { watch() }
         try {
             while (poured < count) {
                 if (job.cancelled || Thread.interrupted()) throw CancellationException()
-                val now = SystemClock.uptimeMillis()
-                // If this thread was held up as well, the phone had put the whole app to sleep
-                if (now - tick > 4000) crew.forEach { it.excuse() }
-                tick = now
                 if (job.paused) {
-                    if (crew.isNotEmpty()) { dismiss(); Log.i("Dropframe", "Paused at part $poured of $count") }
+                    if (synchronized(lock) { crew.isNotEmpty() }) { dismiss(); Log.i("Dropframe", "Paused at part $poured of $count") }
                     idle()
                     Thread.sleep(150)
                     continue
                 }
-                while (crew.size < minOf(hands, count - poured)) crew.add(Hand(this, hired++).also { it.start() })
-                for (h in crew.toList()) if (h.stuck(now)) replace(h)
+                synchronized(lock) { while (crew.size < minOf(hands, count - poured)) crew.add(Hand(this, hired++).also { it.start() }) }
                 val t = synchronized(lock) { trouble.also { trouble = null } }
                 if (t != null) {
                     // With nothing made yet, another way of doing it may work. Later on, what is there is worth keeping.
@@ -168,15 +182,16 @@ internal class Relay(private val job: Job, private val count: Int, private var h
                 if (p != null) {
                     pour(poured, p)
                     synchronized(lock) { poured++; lock.notifyAll() }
-                    tick = SystemClock.uptimeMillis()
                 }
             }
         } finally {
+            watch.interrupt()
             dismiss()
         }
     }
 
     private fun replace(h: Hand) {
+        synchronized(lock) { if (h.quit) return }
         Log.w("Dropframe", "Part ${h.part} stopped answering, starting it again")
         // What everybody is waiting for right now, to find the reason later
         for ((t, stack) in Thread.getAllStackTraces()) if (t.name.startsWith("hand-") || t.name in listOf("decoder", "encoder", "frames", "snatch"))
@@ -198,13 +213,13 @@ internal class Relay(private val job: Job, private val count: Int, private var h
             for (h in crew) { h.quit = true; if (h.part >= 0) again.add(h.part) }
             lock.notifyAll()
         }
-        crew.forEach { it.interrupt() }
+        val home = synchronized(lock) { crew.toList().also { crew.clear() } }
+        home.forEach { it.interrupt() }
         val end = SystemClock.uptimeMillis() + 2500
-        for (h in crew) h.join(maxOf(1, end - SystemClock.uptimeMillis()))
-        val left = crew.filter { it.isAlive }
+        for (h in home) h.join(maxOf(1, end - SystemClock.uptimeMillis()))
+        val left = home.filter { it.isAlive }
         left.forEach { it.snatch() }
         left.forEach { it.join(1000) }
-        synchronized(lock) { crew.clear() }
     }
 }
 

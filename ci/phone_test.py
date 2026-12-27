@@ -292,6 +292,8 @@ def compress(label, codec, asleep, stuck, pause):
 
 def main():
     sh("settings put global window_animation_scale 0")
+    # Android restarts itself when a part of it waits too long, which this machine makes it do
+    sh("settings put global system_server_watchdog_timeout_ms 900000; settings put secure anr_show_background 1", check=False)
     # A quarter of the pixels, laid out the same: this machine draws them all without a graphics chip
     sh("wm size 540x1200; wm density 210", check=False)
     adb("install", "-r", APK, timeout=300)
