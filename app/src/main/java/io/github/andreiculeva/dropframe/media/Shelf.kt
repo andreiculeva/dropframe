@@ -33,6 +33,8 @@ object Shelf {
         @Volatile var out: Uri? = null
         /** Which way of doing it is being tried, the more careful ones later. */
         @Volatile var attempt = 0
+        /** Seconds of work so far, over all the times it was taken up. */
+        @Volatile var spent = 0
         /** Times the app went down since the last bit of progress. */
         @Volatile var crashes = 0
         @Volatile var partsAtCrash = 0
@@ -44,7 +46,7 @@ object Shelf {
         @Volatile var carriedOn = Why.NONE
 
         fun json(): JSONObject = JSONObject().put("id", id).put("compress", compress).put("title", title).put("spec", spec).put("state", state.name).put("percent", percent).put("parts", parts)
-            .put("out", out?.toString() ?: "").put("attempt", attempt).put("crashes", crashes).put("partsAtCrash", partsAtCrash).put("paused", paused).put("gentle", gentle).put("why", why.name).put("carriedOn", carriedOn.name)
+            .put("out", out?.toString() ?: "").put("spent", spent).put("attempt", attempt).put("crashes", crashes).put("partsAtCrash", partsAtCrash).put("paused", paused).put("gentle", gentle).put("why", why.name).put("carriedOn", carriedOn.name)
     }
 
     private val list = ArrayList<Item>()
@@ -71,7 +73,7 @@ object Shelf {
                 list.add(Item(j.getString("id"), j.getBoolean("compress"), j.getString("title"), j.getJSONObject("spec")).apply {
                     state = State.valueOf(j.getString("state")); percent = j.getInt("percent"); parts = j.getInt("parts")
                     out = j.getString("out").ifEmpty { null }?.let(Uri::parse)
-                    attempt = j.getInt("attempt"); crashes = j.getInt("crashes"); partsAtCrash = j.getInt("partsAtCrash")
+                    spent = j.optInt("spent"); attempt = j.getInt("attempt"); crashes = j.getInt("crashes"); partsAtCrash = j.getInt("partsAtCrash")
                     paused = j.getBoolean("paused"); gentle = j.getBoolean("gentle")
                     why = Why.valueOf(j.getString("why")); carriedOn = Why.valueOf(j.getString("carriedOn"))
                 })

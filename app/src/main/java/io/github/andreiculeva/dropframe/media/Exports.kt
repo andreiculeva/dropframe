@@ -88,13 +88,15 @@ object Exports {
                 val e = Orders.job(app, i, app.getString(R.string.small_suffix))
                 main.post { if (running?.item === i) { job = e; e.paused = i.paused } else { e.cancelled = true } }
                 val gauge = Gauge(app, e)
+                val earlier = i.spent
                 val r = e.run { p ->
                     if (!Shelf.items.contains(i)) e.cancelled = true
                     pulse = SystemClock.uptimeMillis()
+                    i.spent = earlier + gauge.worked().toInt()
                     gauge.read(p)?.let { s -> main.post { if (running?.item === i) { note(i, p); running = s; changed() } } }
                 }
                 Log.i("Dropframe", "Finished ${r.name}, ${r.bytes / 1000} kB, in ${gauge.worked().toInt()} s")
-                made = Done(i, r, gauge.worked().toInt())
+                made = Done(i, r, i.spent)
             } catch (_: CancellationException) {
                 // Nobody is waiting for this any more
             } catch (x: Throwable) {

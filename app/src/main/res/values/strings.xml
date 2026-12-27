@@ -219,7 +219,7 @@
     <string name="part_graphics">waiting for the graphics chip</string>
     <string name="part_encoder">waiting for the video encoder</string>
     <string name="allow_background">Allow full background work</string>
-    <string name="black_screen">Black screen</string>
+    <string name="black_screen">Black screen now</string>
     <string name="black_hint">Still working. The screen stays on so that the phone does not slow down. Touch to go back.</string>
     <string name="speed_dark">%1$.1f× with the screen off</string>
     <string name="resume">Resume</string>

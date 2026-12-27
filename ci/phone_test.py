@@ -132,10 +132,10 @@ def export_first():
         if n is not None: sh("input tap %d %d" % centre(n))
         time.sleep(5)
     shot("exporting")
-    go("Black screen", "Touch to go back"); shot("black")
+    go("Black screen now", "Touch to go back"); shot("black")
     for _ in range(6):
         sh("input tap 270 500"); time.sleep(3)
-        if find("Black screen") is not None: break
+        if find("Black screen now") is not None: break
     else: raise RuntimeError("the black screen does not go away")
     go("Pause", "Paused"); shot("paused"); time.sleep(5); resume()
     # Leave the app and do not come back: the export has to finish by itself

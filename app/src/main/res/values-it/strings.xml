@@ -214,7 +214,7 @@
     <string name="part_graphics">attesa del chip grafico</string>
     <string name="part_encoder">attesa della codifica video</string>
     <string name="allow_background">Consenti il lavoro in background</string>
-    <string name="black_screen">Schermo nero</string>
+    <string name="black_screen">Schermo nero adesso</string>
     <string name="black_hint">Il lavoro continua. Lo schermo resta acceso così il telefono non rallenta. Tocca per tornare.</string>
     <string name="speed_dark">%1$.1f× a schermo spento</string>
     <string name="resume">Riprendi</string>
