@@ -60,7 +60,7 @@ def tap(text, exact=True, wait=20, scroll=False):
             time.sleep(1.2)
             return True
         if scroll:
-            w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups())
+            w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
             sh(f"input swipe {w // 2} {int(h * .88)} {w // 2} {int(h * .74)} 400")
         time.sleep(1)
     shot("missing")
@@ -73,7 +73,7 @@ def go(text, then, scroll=False, tries=12):
         n = find(text)
         if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(4)
         elif scroll:
-            w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups())
+            w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
             sh(f"input swipe {w // 2} {int(h * .88)} {w // 2} {int(h * .74)} 400"); time.sleep(2)
         else: time.sleep(2)
     shot("missing")
