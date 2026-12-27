@@ -35,7 +35,7 @@ To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` fun
 
 `./gradlew assembleDebug` needs JDK 17 or newer and the Android SDK.
 
-Each push to `main` or `dev` builds the app, runs the tests, and uses it on an emulator: it loads a track, opens every tab and exports a video. Pictures from the last run are on the `results-35` branch. A push to `main` with a new `versionName` publishes a release.
+Each push to `main` or `dev` builds the app, runs the tests, and uses it on two emulators, Android 10 and 15: it exports a short track with the app closed, then opens every screen. Pictures and the exported video from the last run are on the `results-29` and `results-35` branches. The emulators draw without a graphics chip, seconds per frame, so a run can fail because the machine was too slow. A push to `main` with a new `versionName` publishes a release.
 
 The signing key is in a draft release that only people with write access can see. Do not publish or delete it.
 
