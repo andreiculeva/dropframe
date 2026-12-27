@@ -151,8 +151,34 @@ def export_first():
     shot("saved")
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
+    print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
     tap("Done"); time.sleep(2); alive()
+    compress()
     sh(f"pm clear {PKG}"); time.sleep(2)
+
+def compress():
+    """Makes the video from the first test smaller, again with the app out of sight."""
+    go("Video", "Part of the track")
+    go("Make a video smaller", "Which video", scroll=True, tries=25); shot("videos")
+    go("Short - Dropframe.mp4", "New size"); shot("compress")
+    for _ in range(10):
+        if find("Compressing", exact=False) is not None or find("Video saved") is not None: break
+        n = find("Compress")
+        if n is not None: sh("input tap %d %d" % centre(n))
+        time.sleep(3)
+    shot("compressing")
+    sh("input keyevent HOME")
+    t0 = time.time()
+    while "(small).mp4" not in sh("ls /sdcard/Movies/Dropframe", check=False) or ".pending" in sh("ls -a /sdcard/Movies/Dropframe", check=False):
+        alive()
+        if "Export failed" in adb("logcat", "-d", "-s", "Dropframe:E", check=False): shot("failed"); raise RuntimeError("compressing failed")
+        if time.time() - t0 > 900: shot("slow"); raise RuntimeError("compressing did not finish in the background")
+        time.sleep(3)
+    print("compressed in %.0f s" % (time.time() - t0))
+    time.sleep(3); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(6); shot("smaller")
+    print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
+    print(sh("ls -l /sdcard/Movies/Dropframe"))
+    adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe (small).mp4", f"{OUT}/smaller.mp4", timeout=300)
 
 def main():
     sh("settings put global window_animation_scale 0")

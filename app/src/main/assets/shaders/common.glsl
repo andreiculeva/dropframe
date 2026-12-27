@@ -31,8 +31,9 @@ float hash(float v) { return hash(ivec2(int(floor(v)), 7)); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = p - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  ivec2 k = ivec2(i);
+  return mix(mix(hash(k), hash(k + ivec2(1, 0)), f.x),
+             mix(hash(k + ivec2(0, 1)), hash(k + ivec2(1, 1)), f.x), f.y);
 }
 mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 

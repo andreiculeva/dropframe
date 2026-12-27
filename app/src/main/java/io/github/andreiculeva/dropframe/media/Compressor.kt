@@ -1,0 +1,305 @@
+package io.github.andreiculeva.dropframe.media
+
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.SurfaceTexture
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
+import android.net.Uri
+import android.opengl.GLES11Ext
+import android.opengl.GLES30 as GL
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Log
+import android.view.Surface
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CancellationException
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+
+/** A finished video on the phone. */
+class VideoFile(
+    val uri: Uri, val name: String, val bytes: Long, val seconds: Float,
+    val width: Int, val height: Int, val fps: Int, val soundRate: Int,
+) {
+    /** Bits per second of the picture alone. */
+    val bitrate: Int get() = ((bytes * 8.0 / seconds.coerceAtLeast(0.1f)) - soundRate).coerceIn(50_000.0, 400_000_000.0).toInt()
+
+    companion object {
+        /** The videos this app has made, newest first. Android shows an app its own files without asking. */
+        fun mine(context: Context): List<VideoFile> = runCatching {
+            val m = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val out = ArrayList<VideoFile>()
+            val columns = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.SIZE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.WIDTH, MediaStore.Video.Media.HEIGHT)
+            context.contentResolver.query(m, columns, "${MediaStore.Video.Media.RELATIVE_PATH} LIKE ? AND ${MediaStore.Video.Media.IS_PENDING} = 0", arrayOf("Movies/Dropframe%"), "${MediaStore.Video.Media.DATE_ADDED} DESC")?.use { c ->
+                while (c.moveToNext() && out.size < 40)
+                    out.add(VideoFile(ContentUris.withAppendedId(m, c.getLong(0)), c.getString(1) ?: "", c.getLong(2), c.getLong(3) / 1000f, c.getInt(4), c.getInt(5), 30, 0))
+            }
+            out
+        }.onFailure { Log.w("Dropframe", "Could not list videos", it) }.getOrDefault(emptyList())
+
+        /** Reads what the slider needs to know. Null if this is not a video that can be compressed. */
+        fun read(context: Context, uri: Uri): VideoFile? {
+            val x = MediaExtractor()
+            try {
+                x.setDataSource(context, uri, null)
+                val formats = (0 until x.trackCount).map { x.getTrackFormat(it) }
+                val v = formats.firstOrNull { it.mime().startsWith("video/") } ?: return null
+                val a = formats.firstOrNull { it.mime().startsWith("audio/") }
+                var name = ""
+                var bytes = 0L
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) { name = c.getString(0) ?: ""; bytes = c.getLong(1) }
+                }
+                if (bytes <= 0) bytes = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
+                val us = if (v.containsKey(MediaFormat.KEY_DURATION)) v.getLong(MediaFormat.KEY_DURATION) else 0L
+                val seconds = us / 1e6f
+                if (seconds < 0.5f || bytes <= 0) return null
+                val fps = frames(context, uri, seconds) ?: v.number(MediaFormat.KEY_FRAME_RATE) ?: 30
+                val sound = a?.number(MediaFormat.KEY_BIT_RATE) ?: if (a != null) 256_000 else 0
+                return VideoFile(uri, name, bytes, seconds, v.getInteger(MediaFormat.KEY_WIDTH), v.getInteger(MediaFormat.KEY_HEIGHT), fps.coerceIn(10, 120), sound)
+            } catch (e: Exception) {
+                Log.w("Dropframe", "Cannot read the video $uri", e)
+                return null
+            } finally {
+                x.release()
+            }
+        }
+
+        private fun frames(context: Context, uri: Uri, seconds: Float): Int? {
+            val r = MediaMetadataRetriever()
+            return try {
+                r.setDataSource(context, uri)
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toIntOrNull()?.let { (it / seconds + 0.5f).toInt() }?.takeIf { it > 0 }
+            } catch (_: Exception) { null } finally { runCatching { r.release() } }
+        }
+    }
+}
+
+internal fun MediaFormat.mime() = getString(MediaFormat.KEY_MIME) ?: ""
+
+/** Some files store whole numbers as fractions. */
+private fun MediaFormat.number(key: String): Int? =
+    if (!containsKey(key)) null else runCatching { getInteger(key) }.getOrElse { runCatching { (getFloat(key) + 0.5f).toInt() }.getOrNull() }
+
+class SoundNotSupported(mime: String) : Exception("Cannot copy $mime sound")
+
+/**
+ * Makes a finished video smaller: the picture is decoded and encoded again with less data, the
+ * sound is copied as it is. The original file is only read.
+ */
+class Compressor(private val context: Context, private val file: VideoFile, private val codec: Codec, private val bitrate: Int, private val suffix: String) : Job {
+    @Volatile override var cancelled = false
+    override val seconds get() = file.seconds
+
+    override fun run(progress: (Float) -> Unit): ExportResult {
+        val base = file.name.substringBeforeLast('.').ifEmpty { "Video" }.take(90)
+        return saveVideo(context, this, "$base ($suffix).mp4", file.bytes) { muxer, plain -> convert(muxer, plain, progress) }
+    }
+
+    private fun open(kind: String): Pair<MediaExtractor, MediaFormat>? {
+        val x = MediaExtractor()
+        try {
+            x.setDataSource(context, file.uri, null)
+            for (i in 0 until x.trackCount) {
+                val f = x.getTrackFormat(i)
+                if (f.mime().startsWith(kind)) { x.selectTrack(i); return x to f }
+            }
+        } catch (e: Throwable) { x.release(); throw e }
+        x.release()
+        return null
+    }
+
+    /** As fast as the phone goes if it lets us ask for that, or else at its usual speed. */
+    private fun decoder(format: MediaFormat, to: Surface): MediaCodec {
+        for (hurry in listOf(true, false)) {
+            val c = MediaCodec.createDecoderByType(format.mime())
+            try {
+                if (hurry) { format.setInteger(MediaFormat.KEY_PRIORITY, 1); format.setInteger(MediaFormat.KEY_OPERATING_RATE, 1000) }
+                else { format.setInteger(MediaFormat.KEY_PRIORITY, 0); format.setInteger(MediaFormat.KEY_OPERATING_RATE, file.fps) }
+                c.configure(format, to, null, 0)
+                c.start()
+                return c
+            } catch (e: Exception) {
+                c.release()
+                if (!hurry) throw e
+                Log.w("Dropframe", "The decoder will not hurry", e)
+            }
+        }
+        error("No decoder")
+    }
+
+    private fun convert(muxer: MediaMuxer, plain: Boolean, progress: (Float) -> Unit) {
+        val (video, format) = open("video/") ?: error("No picture in this file")
+        var sound: Pair<MediaExtractor, MediaFormat>? = null
+        var encoder: VideoEncoder? = null
+        var decoder: MediaCodec? = null
+        var screen: Screen? = null
+        try {
+            sound = open("audio/")
+            val sink = Sink(muxer, if (sound != null) 2 else 1)
+            if (sound != null) {
+                if (sound.second.mime() != MediaFormat.MIMETYPE_AUDIO_AAC) throw SoundNotSupported(sound.second.mime())
+                sink.format(1, sound.second)
+            }
+            if (format.containsKey(MediaFormat.KEY_ROTATION)) {
+                // Keep it as a note in the file instead of turning every frame
+                muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
+                format.setInteger(MediaFormat.KEY_ROTATION, 0)
+            }
+            encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, plain, sink)
+            screen = Screen()
+            if (Build.VERSION.SDK_INT >= 31) {
+                format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
+                format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+            }
+            decoder = decoder(format, screen.surface)
+
+            val info = MediaCodec.BufferInfo()
+            val copy = Copier(sound, sink)
+            val length = (file.seconds * 1e6f).coerceAtLeast(1f)
+            var fed = false
+            var frames = 0
+            var last = -1L
+            var alive = System.nanoTime()
+            while (true) {
+                if (cancelled || Thread.interrupted()) throw CancellationException()
+                while (!fed) {
+                    val i = decoder.dequeueInputBuffer(0)
+                    if (i < 0) break
+                    val n = video.readSampleData(decoder.getInputBuffer(i)!!, 0)
+                    if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
+                    else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
+                }
+                val o = decoder.dequeueOutputBuffer(info, 10_000)
+                if (o < 0) {
+                    encoder.drain(false)
+                    check(System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
+                    continue
+                }
+                alive = System.nanoTime()
+                val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                val time = info.presentationTimeUs
+                val show = info.size > 0 && time > last
+                decoder.releaseOutputBuffer(o, show)
+                if (show) {
+                    last = time
+                    screen.draw(file.width, file.height)
+                    encoder.surface.submit(time * 1000)
+                    encoder.drain(false)
+                    copy.upTo(time + 500_000)
+                    if (frames % 10 == 0) progress((time / length).coerceIn(0f, 1f))
+                    if (frames % 300 == 0) Log.i("Dropframe", "Compressed ${time / 1_000_000} of ${file.seconds.toInt()} seconds")
+                    frames++
+                }
+                if (end) break
+            }
+            check(frames > 0) { "The video could not be decoded" }
+            encoder.drain(true)
+            copy.upTo(Long.MAX_VALUE)
+            muxer.stop()
+            progress(1f)
+        } finally {
+            runCatching { decoder?.stop() }
+            decoder?.release()
+            runCatching { screen?.release() }
+            encoder?.release()
+            video.release()
+            sound?.first?.release()
+        }
+    }
+
+    /** Copies the sound packet by packet, in step with the picture. */
+    private class Copier(sound: Pair<MediaExtractor, MediaFormat>?, private val sink: Sink) {
+        private val x = sound?.first
+        private val info = MediaCodec.BufferInfo()
+        private val buffer: ByteBuffer = ByteBuffer.allocateDirect(maxOf(64 * 1024, sound?.second?.number(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0))
+
+        fun upTo(us: Long) {
+            val x = x ?: return
+            while (true) {
+                val t = x.sampleTime
+                if (t < 0 || t > us) return
+                buffer.clear()
+                val n = x.readSampleData(buffer, 0)
+                if (n < 0) return
+                info.set(0, n, t, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                sink.write(1, buffer, info)
+                x.advance()
+            }
+        }
+    }
+
+    /** Where the decoder shows its frames. Each is waited for and drawn once, so none is lost or doubled. */
+    private class Screen : SurfaceTexture.OnFrameAvailableListener {
+        private val thread = HandlerThread("frames").apply { start() }
+        private val ready = Semaphore(0)
+        private val tex = IntArray(1)
+        private val picture: SurfaceTexture
+        val surface: Surface
+        private val program: Int
+        private val turn = FloatArray(16)
+        private val corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
+
+        init {
+            GL.glGenTextures(1, tex, 0)
+            GL.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0])
+            GL.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GL.GL_TEXTURE_MIN_FILTER, GL.GL_LINEAR)
+            GL.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GL.GL_TEXTURE_MAG_FILTER, GL.GL_LINEAR)
+            GL.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GL.GL_TEXTURE_WRAP_S, GL.GL_CLAMP_TO_EDGE)
+            GL.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GL.GL_TEXTURE_WRAP_T, GL.GL_CLAMP_TO_EDGE)
+            picture = SurfaceTexture(tex[0])
+            picture.setOnFrameAvailableListener(this, Handler(thread.looper))
+            surface = Surface(picture)
+            program = GL.glCreateProgram()
+            for ((type, code) in listOf(GL.GL_VERTEX_SHADER to VERTEX, GL.GL_FRAGMENT_SHADER to FRAGMENT)) {
+                val s = GL.glCreateShader(type)
+                GL.glShaderSource(s, code)
+                GL.glCompileShader(s)
+                GL.glAttachShader(program, s)
+                GL.glDeleteShader(s)
+            }
+            GL.glBindAttribLocation(program, 0, "aPos")
+            GL.glLinkProgram(program)
+            val ok = IntArray(1)
+            GL.glGetProgramiv(program, GL.GL_LINK_STATUS, ok, 0)
+            check(ok[0] != 0) { "The copy shader did not link: ${GL.glGetProgramInfoLog(program)}" }
+        }
+
+        override fun onFrameAvailable(s: SurfaceTexture) = ready.release()
+
+        fun draw(w: Int, h: Int) {
+            check(ready.tryAcquire(20, TimeUnit.SECONDS)) { "A decoded frame never arrived" }
+            GL.glActiveTexture(GL.GL_TEXTURE0)
+            picture.updateTexImage()
+            picture.getTransformMatrix(turn)
+            GL.glViewport(0, 0, w, h)
+            GL.glUseProgram(program)
+            GL.glUniformMatrix4fv(GL.glGetUniformLocation(program, "uTurn"), 1, false, turn, 0)
+            GL.glUniform1i(GL.glGetUniformLocation(program, "uPicture"), 0)
+            GL.glEnableVertexAttribArray(0)
+            GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 0, corners)
+            GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
+        }
+
+        fun release() {
+            surface.release()
+            picture.release()
+            GL.glDeleteTextures(1, tex, 0)
+            GL.glDeleteProgram(program)
+            thread.quitSafely()
+        }
+
+        private companion object {
+            const val VERTEX = "attribute vec2 aPos;\nuniform mat4 uTurn;\nvarying vec2 vUv;\nvoid main() { vUv = (uTurn * vec4(aPos * 0.5 + 0.5, 0.0, 1.0)).xy; gl_Position = vec4(aPos, 0.0, 1.0); }"
+            const val FRAGMENT = "#extension GL_OES_EGL_image_external : require\nprecision highp float;\nvarying vec2 vUv;\nuniform samplerExternalOES uPicture;\nvoid main() { gl_FragColor = vec4(texture2D(uPicture, vUv).rgb, 1.0); }"
+        }
+    }
+}

@@ -8,6 +8,8 @@ import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
+import io.github.andreiculeva.dropframe.engine.RateKeeper
+import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
 import io.github.andreiculeva.dropframe.engine.SectionType
 import io.github.andreiculeva.dropframe.engine.Timeline
@@ -66,6 +68,49 @@ class EngineTest {
                 val off = a.beats.minOf { abs(it - want) }
                 assertTrue(off < 0.012f, "beat $b at $bpm BPM is off by ${off * 1000} ms")
             }
+        }
+    }
+
+    @Test fun fileSizesCanBeChosen() {
+        val hours3 = 3 * 3600f
+        fun gb(level: Float) = Rates.bitrate(level, 1280, 720, 30).let { Rates.bytes(it, Rates.sound(it, rate), hours3) / 1e9 }
+        assertTrue(gb(0f) < 1.5, "the smallest three hour video is ${gb(0f)} GB")
+        assertTrue(gb(1f) > 17, "the largest three hour video is ${gb(1f)} GB")
+        assertTrue(abs(gb(Rates.usual) - 6.0) < 0.3, "the usual three hour video is ${gb(Rates.usual)} GB")
+        for (q in listOf(720, 1080, 1440)) for (fps in listOf(30, 60)) {
+            val w = q * 16 / 9
+            var before = 0
+            for (i in 0..100) {
+                val b = Rates.bitrate(i / 100f, w, q, fps)
+                assertTrue(b > before)
+                assertEquals(i / 100f, Rates.level(b, w, q, fps), 0.001f)
+                before = b
+            }
+            assertEquals(4, Rates.quality(before, w, q, fps, true))
+            assertEquals(3, Rates.quality(Rates.bitrate(Rates.usual, w, q, fps), w, q, fps, true))
+        }
+        assertEquals(0f, Rates.grain(1_300_000, 1280, 720, 30, true))
+        assertEquals(1f, Rates.grain(6_000_000, 1280, 720, 30, true))
+    }
+
+    /** Whatever an encoder makes of the bitrate it is given, the file ends up the size that was promised. */
+    @Test fun filesKeepToTheChosenSize() {
+        for (target in listOf(1_300_000, 4_200_000, 12_000_000)) for (habit in listOf(0.85, 1.0, 1.35, 1.9)) {
+            val keeper = RateKeeper(target)
+            val rnd = Random(9)
+            var asked = target
+            var bytes = 0L
+            val fps = 30
+            val frames = 10 * 60 * fps
+            for (i in 0 until frames) {
+                val busy = 1 + 0.5 * sin(i / 900.0) + 0.3 * (rnd.nextDouble() - 0.5)
+                val size = (asked * habit * busy / 8 / fps * if (i % 90 == 0) 5.0 else 0.955).toInt()
+                bytes += size
+                val ask = keeper.wrote(size, i * 1_000_000L / fps)
+                if (ask > 0) asked = ask
+            }
+            val got = bytes * 8.0 / (frames / fps)
+            assertTrue(got < target * 1.04 && got > target * 0.90, "asked for $target with habit $habit, got ${got.toInt()}")
         }
     }
 

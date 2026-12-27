@@ -383,6 +383,8 @@ class VisualEngine(private val assets: AssetManager) {
     private inline fun pass(p: Program, fbo: Int, w: Int, h: Int, setup: (Program) -> Unit) {
         GL.glUseProgram(p.id)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo)
+        // Every pass covers the whole picture, so the chip need not fetch what was there before
+        GL.glInvalidateFramebuffer(GL.GL_FRAMEBUFFER, 1, if (fbo == 0) WINDOW else TEXTURE, 0)
         GL.glViewport(0, 0, w, h)
         p.set("uRes", w.toFloat(), h.toFloat())
         setup(p)
@@ -431,6 +433,8 @@ class VisualEngine(private val assets: AssetManager) {
     companion object {
         /** One of the simplest shaders in the app. */
         private val STAND_IN = Scene.DOTS
+        private val WINDOW = intArrayOf(GL.GL_COLOR)
+        private val TEXTURE = intArrayOf(GL.GL_COLOR_ATTACHMENT0)
         const val HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
         private const val VERTEX = "#version 300 es\nvoid main() {\n" +
             "  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);\n" +

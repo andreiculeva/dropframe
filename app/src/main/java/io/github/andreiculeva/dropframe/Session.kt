@@ -10,9 +10,11 @@ import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
+import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
 import io.github.andreiculeva.dropframe.engine.TextPlace
 import io.github.andreiculeva.dropframe.media.AudioDecoder
+import io.github.andreiculeva.dropframe.media.Codec
 import io.github.andreiculeva.dropframe.media.NotEnoughSpace
 import io.github.andreiculeva.dropframe.media.TooShort
 import io.github.andreiculeva.dropframe.media.Track
@@ -38,7 +40,11 @@ enum class Shape(val label: String, val w: Int, val h: Int) {
 /** Seconds of the track to use; 0 means all of it. */
 enum class Part(val seconds: Int) { WHOLE(0), S60(60), S30(30), S15(15) }
 
-data class Output(val shape: Shape = Shape.WIDE, val quality: Int = 1080, val fps: Int = 30, val part: Part = Part.WHOLE)
+/** [size] is where the file size slider stands, see [Rates]. */
+data class Output(
+    val shape: Shape = Shape.WIDE, val quality: Int = 1080, val fps: Int = 30, val part: Part = Part.WHOLE,
+    val size: Float = Rates.usual, val codec: Codec = Codec.H265,
+)
 
 /** The one open project. Lives as long as the process, so rotation and backgrounding keep it. */
 object Session {
@@ -180,6 +186,8 @@ object Session {
             .put("quality", output.quality)
             .put("fps", output.fps)
             .put("part", output.part.name)
+            .put("size", output.size.toDouble())
+            .put("codec", output.codec.name)
         prefs().edit().putString("v2", j.toString()).apply()
     }
 
@@ -212,7 +220,8 @@ object Session {
                 textPlace = TextPlace.valueOf(j.getString("textPlace")),
                 seed = j.getLong("seed"),
             )
-            output = Output(Shape.valueOf(j.getString("shape")), j.getInt("quality"), j.getInt("fps"), Part.valueOf(j.getString("part")))
+            output = Output(Shape.valueOf(j.getString("shape")), j.getInt("quality"), j.getInt("fps"), Part.valueOf(j.getString("part")),
+                j.optDouble("size", Rates.usual.toDouble()).toFloat().coerceIn(0f, 1f), if (j.optString("codec") == Codec.H264.name) Codec.H264 else Codec.H265)
         }.onFailure { Log.w("Dropframe", "Saved settings were unreadable", it) }
     }
 }

@@ -17,7 +17,12 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** A named slider: the label sits on the left, the value on the right, the track underneath. */
-class SliderView(context: Context, private val name: String, value: Float, private val onChange: (Float) -> Unit) : View(context) {
+class SliderView(
+    context: Context, private val name: String, value: Float,
+    /** How the value reads; plain sliders show 0 to 100. */
+    private val show: (Float) -> String = { "${(it * 100 + 0.5f).toInt()}" },
+    private val onChange: (Float) -> Unit,
+) : View(context) {
     var value = value
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
 
@@ -41,7 +46,7 @@ class SliderView(context: Context, private val name: String, value: Float, priva
         val pad = dpf(9f)
         val base = text.textSize + dpf(2f)
         c.drawText(name, 0f, base, text)
-        c.drawText("${(value * 100 + 0.5f).toInt()}", width.toFloat(), base, number)
+        c.drawText(show(value), width.toFloat(), base, number)
         val y = base + dpf(19f)
         val x0 = pad
         val x1 = width - pad
@@ -94,6 +99,7 @@ class SliderView(context: Context, private val name: String, value: Float, priva
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
         super.onInitializeAccessibilityNodeInfo(info)
         info.className = SeekBar::class.java.name
+        if (android.os.Build.VERSION.SDK_INT >= 30) info.stateDescription = show(value)
         info.rangeInfo = @Suppress("DEPRECATION") AccessibilityNodeInfo.RangeInfo.obtain(AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_PERCENT, 0f, 100f, value * 100)
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
         info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)

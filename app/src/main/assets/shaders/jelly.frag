@@ -4,6 +4,7 @@ vec3 one(vec2 p, float h, float t) {
   float squeeze = 0.5 + 0.5 * cos(beat * 2.0 * PI);
   float w = mix(0.50, 0.64, squeeze), tall = mix(0.60, 0.46, squeeze);
   vec2 q = p;
+  if (abs(q.x) > 1.25 || q.y > 1.2 || q.y < -1.75) return vec3(0.0);   // too far away to light anything
   q.x += 0.05 * sin(q.y * 3.0 + t * 1.3 + h * 6.0) * smoothstep(0.2, -1.2, q.y);
   float rim = -0.05 + 0.03 * cos(q.x / w * 14.0);
   float r = length(vec2(q.x / w, max(q.y, 0.0) / tall));

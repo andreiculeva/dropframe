@@ -36,15 +36,34 @@ class EncoderSurface(private val surface: Surface) {
         check(EGL14.eglMakeCurrent(display, window, window, context)) { "Could not make the context current" }
     }
 
+    private val drawing = ArrayDeque<Long>()
+    private var pace = 1f        // seconds per frame lately; assumes a slow phone until it has seen better
+    private var last = 0L
+
+    /**
+     * Hands a drawn frame to the encoder. A fast graphics chip gets the next frames to work on while
+     * it finishes this one. A slow one does not: the encoder waits a few seconds for a frame at most,
+     * and gives up on the whole video if it was handed several that are far from done.
+     */
     fun submit(nanos: Long) {
-        // Hand over finished frames only. The encoder waits a few seconds for a frame at most, and
-        // gives up on the whole video if a slow graphics chip is not done with it by then.
-        GLES30.glFinish()
+        val now = System.nanoTime()
+        if (last != 0L) pace += ((now - last) / 1e9f - pace) * 0.25f
+        last = now
+        val fence = if (pace < 0.15f) GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0) else 0L
+        if (fence == 0L) { GLES30.glFinish(); forget(0) }
+        else {
+            drawing.addLast(fence)
+            while (drawing.size > AHEAD) GLES30.glClientWaitSync(drawing.first(), GLES30.GL_SYNC_FLUSH_COMMANDS_BIT, 5_000_000_000L).also { forget(drawing.size - 1) }
+        }
         EGLExt.eglPresentationTimeANDROID(display, window, nanos)
         check(EGL14.eglSwapBuffers(display, window)) { "The encoder rejected a frame (EGL ${EGL14.eglGetError()})" }
     }
 
+    /** Drops the oldest fences until [keep] are left. */
+    private fun forget(keep: Int) { while (drawing.size > keep) GLES30.glDeleteSync(drawing.removeFirst()) }
+
     fun release() {
+        forget(0)
         EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
         EGL14.eglDestroySurface(display, window)
         EGL14.eglDestroyContext(display, context)
@@ -52,5 +71,9 @@ class EncoderSurface(private val surface: Surface) {
         surface.release()
     }
 
-    private companion object { const val EGL_RECORDABLE_ANDROID = 0x3142 }
+    private companion object {
+        const val EGL_RECORDABLE_ANDROID = 0x3142
+        /** Frames the graphics chip may still be drawing when the next one starts. */
+        const val AHEAD = 2
+    }
 }

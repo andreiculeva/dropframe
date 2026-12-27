@@ -42,15 +42,20 @@ import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
+import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
 import io.github.andreiculeva.dropframe.engine.SectionType
 import io.github.andreiculeva.dropframe.engine.TextPlace
 import io.github.andreiculeva.dropframe.engine.demoAnalysis
+import io.github.andreiculeva.dropframe.media.Codec
+import io.github.andreiculeva.dropframe.media.Compressor
+import io.github.andreiculeva.dropframe.media.Encoders
 import io.github.andreiculeva.dropframe.media.ExportSpec
 import io.github.andreiculeva.dropframe.media.Exports
 import io.github.andreiculeva.dropframe.media.Player
 import io.github.andreiculeva.dropframe.media.Track
 import io.github.andreiculeva.dropframe.media.VideoExporter
+import io.github.andreiculeva.dropframe.media.VideoFile
 import io.github.andreiculeva.dropframe.media.WorkService
 import io.github.andreiculeva.dropframe.ui.AspectBox
 import io.github.andreiculeva.dropframe.ui.ColorPicker
@@ -239,7 +244,9 @@ class MainActivity : Activity() {
 
     @Deprecated("Platform callback")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == PICK && result == RESULT_OK) data?.data?.let { load(it) }
+        if (result != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (request == PICK) load(uri) else if (request == PICK_VIDEO) readVideo(uri)
     }
 
     override fun onResume() {
@@ -445,6 +452,7 @@ class MainActivity : Activity() {
                 val text = if (s is Session.State.Failed) getString(s.message, s.arg) else getString(R.string.home_line)
                 box.addView(label(text, 16f, Kit.regular, 0xFFD6D6D4.toInt()), lp(MATCH, WRAP, t = dp(10)))
                 box.addView(primary(R.string.choose_track) { choose() }.apply { minHeight = dp(54) }, lp(MATCH, WRAP, t = dp(24)))
+                box.addView(secondary(R.string.compress_video) { chooseVideo() }, lp(MATCH, WRAP, t = dp(10)))
             }
         }
         ui.addView(box, FrameLayout.LayoutParams(minOf(MATCH, if (resources.configuration.screenWidthDp > 600) dp(480) else MATCH), WRAP, Gravity.BOTTOM or Gravity.START))
@@ -924,10 +932,19 @@ class MainActivity : Activity() {
         lateinit var speed: Segmented
         val sizes = listOf(720, 1080, 1440)
         fun ok(q: Int, fps: Int): Boolean { val (w, h) = Session.output.shape.size(q); return VideoExporter.supported(w, h, fps) }
+        lateinit var size: SliderView
+        lateinit var note: TextView
+        lateinit var format: Segmented
         fun refresh() {
             quality.enabledAt = { ok(sizes[it], 30) }
             speed.enabledAt = { it == 0 || ok(Session.output.quality, 60) }
             if (Session.output.fps == 60 && !ok(Session.output.quality, 60)) { Session.setOutput(Session.output.copy(fps = 30)); speed.selected = 0 }
+            val (w, h) = Session.output.shape.size(Session.output.quality)
+            val hevc = Encoders.find(Codec.H265, w, h, Session.output.fps) != null
+            format.enabledAt = { it == 1 || hevc }
+            format.selected = if (codec() == Codec.H265) 0 else 1
+            size.invalidate()
+            note.text = qualityNote(bitrate(), w, h, Session.output.fps, codec())
             paintSize()
         }
         val shapes = Segmented(this, Shape.entries.map { it.label }, o.shape.ordinal) {
@@ -942,21 +959,43 @@ class MainActivity : Activity() {
         b.heading(R.string.fps)
         speed = Segmented(this, listOf("30", "60"), if (o.fps == 60) 1 else 0) { Session.setOutput(Session.output.copy(fps = if (it == 1) 60 else 30)); refresh() }
         b.addView(speed, lp(MATCH, WRAP, l = dp(16), r = dp(16)))
+        size = SliderView(this, getString(R.string.file_size), o.size, { sizeText(bytes()) }) { Session.setOutput(Session.output.copy(size = it)); refresh() }
+        b.addView(size, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(24)))
+        note = label("", 12.5f, Kit.regular, Kit.DIM)
+        b.addView(note, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(4)))
+        b.heading(R.string.format)
+        format = Segmented(this, listOf(getString(R.string.format_small), getString(R.string.format_all)), if (codec() == Codec.H265) 0 else 1) { Session.setOutput(Session.output.copy(codec = Codec.entries[it])); refresh() }
+        b.addView(format, lp(MATCH, WRAP, l = dp(16), r = dp(16)))
         sizeLabel = label("", 13f, Kit.regular, Kit.DIM)
         b.addView(sizeLabel, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(16)))
+        b.addView(secondary(R.string.compress_video) { pause(); chooseVideo() }, lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(22)))
         refresh()
     }
 
-    private fun bytes(): Long {
+    /** H.265 only where the phone has a chip for it. */
+    private fun codec(): Codec {
         val o = Session.output
         val (w, h) = o.shape.size(o.quality)
-        return ((VideoExporter.bitrate(w, h, o.fps) + 256_000L) / 8.0 * Session.clipLength).toLong()
+        return if (o.codec == Codec.H265 && Encoders.find(Codec.H265, w, h, o.fps) != null) Codec.H265 else Codec.H264
+    }
+
+    private fun bitrate(): Int { val o = Session.output; val (w, h) = o.shape.size(o.quality); return Rates.bitrate(o.size, w, h, o.fps) }
+
+    private fun bytes(): Long = Rates.bytes(bitrate(), Rates.sound(bitrate(), Session.track?.pcm?.rate ?: 44_100), Session.clipLength)
+
+    private fun sizeText(bytes: Long): String =
+        if (bytes >= 999_500_000L) getString(R.string.size_gb, bytes / 1e9) else getString(R.string.size_mb, ((bytes + 500_000L) / 1_000_000L).coerceAtLeast(1).toInt())
+
+    /** What this much data does to the picture, in plain words. */
+    private fun qualityNote(bitrate: Int, w: Int, h: Int, fps: Int, codec: Codec): String {
+        val words = intArrayOf(R.string.look_blocky, R.string.look_soft, R.string.look_softer, R.string.look_close, R.string.look_same)
+        return getString(words[Rates.quality(bitrate, w, h, fps, codec == Codec.H265)]) + " " + getString(R.string.mbps, bitrate / 1e6)
     }
 
     private fun summary(): String {
         val o = Session.output
         val (w, h) = o.shape.size(o.quality)
-        return getString(R.string.summary, w, h, o.fps, clock(Session.clipLength), (bytes() / 1_000_000L).coerceAtLeast(1).toInt())
+        return getString(R.string.summary, w, h, o.fps, clock(Session.clipLength), sizeText(bytes()))
     }
 
     private fun paintSize() { sizeLabel?.text = summary() }
@@ -982,20 +1021,122 @@ class MainActivity : Activity() {
             showExport(Exports.State.Failed(R.string.error_disk_full))
             return
         }
-        val prefs = getSharedPreferences("app", MODE_PRIVATE)
-        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("asked", false) && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            // Ask first and export after the answer, so that the notification shows from the start
-            prefs.edit().putBoolean("asked", true).apply()
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
-            return
-        }
+        if (askToNotify { export() }) return
         val (w, h) = o.shape.size(q)
-        val l = Session.look
-        Exports.start(this, ExportSpec(t.pcm, t.analysis, l, TextArt.overlay(l, t.analysis.bpm), Session.clipStart, Session.clipLength, w, h, fps, t.title))
+        val rate = bitrate()
+        val codec = codec()
+        val l = Session.look.let { it.copy(grain = it.grain * Rates.grain(rate, w, h, fps, codec == Codec.H265)) }
+        Exports.start(this, VideoExporter(this, ExportSpec(
+            t.pcm, t.analysis, l, TextArt.overlay(l, t.analysis.bpm), Session.clipStart, Session.clipLength, w, h, fps, t.title,
+            codec, rate, Rates.sound(rate, t.pcm.rate),
+        )))
+    }
+
+    private var afterAnswer: (() -> Unit)? = null
+
+    /** Asks once, before the first long job, and does [next] after the answer, so that the notification shows from the start. */
+    private fun askToNotify(next: () -> Unit): Boolean {
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("asked", false) || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
+        prefs.edit().putBoolean("asked", true).apply()
+        afterAnswer = next
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+        return true
     }
 
     override fun onRequestPermissionsResult(request: Int, permissions: Array<out String>, results: IntArray) {
-        if (request == NOTIFY) export()
+        if (request == NOTIFY) afterAnswer?.also { afterAnswer = null }?.invoke()
+    }
+
+    // ---- making finished videos smaller -----------------------------------------------------
+
+    private var reading = 0
+
+    /** Lists the videos made here. Others can be picked with the phone's own file picker. */
+    private fun chooseVideo() {
+        if (Exports.state is Exports.State.Running) { exportChanged(); return }
+        val mine = VideoFile.mine(this)
+        if (mine.isEmpty()) { pickVideo(); return }
+        val list = column()
+        for (v in mine) list.addView(column(
+            label(v.name, 15f, Kit.medium).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END },
+            label(listOf(sizeText(v.bytes), clock(v.seconds)).joinToString(", "), 12.5f, Kit.regular, Kit.DIM).apply { setPadding(0, dp(4), 0, 0) },
+        ).apply {
+            background = rippled(null, dpf(6f))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            minimumHeight = dp(48)
+            setOnClickListener { readVideo(v.uri) }
+        }, lp(MATCH, WRAP))
+        val most = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        val scroll = object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(most, View.MeasureSpec.AT_MOST))
+        }.apply { isVerticalScrollBarEnabled = false; addView(list) }
+        sheet(scrim = true, column(
+            label(getString(R.string.compress_which), 20f, Kit.bold),
+            scroll.apply { layoutParams = lp(MATCH, WRAP, l = -dp(12), r = -dp(12), t = dp(12)) },
+            secondary(R.string.compress_other) { pickVideo() }.apply { layoutParams = lp(MATCH, WRAP, t = dp(14)) },
+        ))
+    }
+
+    private fun pickVideo() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+        @Suppress("DEPRECATION")
+        runCatching { startActivityForResult(i, PICK_VIDEO) }
+    }
+
+    private fun readVideo(uri: Uri) {
+        val turn = ++reading
+        Thread {
+            val v = VideoFile.read(this, uri)
+            handler.post { if (turn == reading && !isDestroyed) if (v == null) refuse(R.string.error_video) else compressSheet(v) }
+        }.start()
+    }
+
+    private fun refuse(message: Int) = sheet(scrim = true, column(
+        label(getString(message), 16f),
+        secondary(R.string.close) { sheetClose?.invoke() }.apply { layoutParams = lp(MATCH, WRAP, t = dp(20)) },
+    ))
+
+    private fun compressSheet(v: VideoFile) {
+        val fast = Encoders.find(Codec.H265, v.width, v.height, v.fps) != null
+        if (!fast && Encoders.find(Codec.H264, v.width, v.height, v.fps) == null) { refuse(R.string.error_video); return }
+        val least = Rates.least(v.width, v.height, v.fps)
+        val most = (v.bitrate * 0.85).toInt()
+        if (most < least * 1.15) { refuse(R.string.already_small); return }
+        var codec = if (fast) Codec.H265 else Codec.H264
+        var level = 0.5f
+        fun rate() = Rates.between(level, least, most)
+        fun bytes() = Rates.bytes(rate(), v.soundRate, v.seconds)
+        // Start at the usual quality if that is a saving, or else halfway
+        val usual = Rates.bitrate(Rates.usual, v.width, v.height, v.fps)
+        if (usual < most) level = (kotlin.math.ln(usual.toDouble() / least) / kotlin.math.ln(most.toDouble() / least)).toFloat().coerceIn(0f, 1f)
+        val note = label("", 12.5f, Kit.regular, Kit.DIM)
+        fun paint() { note.text = qualityNote(rate(), v.width, v.height, v.fps, codec) }
+        val slider = SliderView(this, getString(R.string.new_size), level, { sizeText(bytes()) }) { level = it; paint() }
+        val format = Segmented(this, listOf(getString(R.string.format_small), getString(R.string.format_all)), codec.ordinal) { codec = Codec.entries[it]; paint() }
+        format.enabledAt = { it == 1 || fast }
+        paint()
+        sheet(scrim = true, column(
+            label(getString(R.string.compress_video), 20f, Kit.bold),
+            label(v.name, 14f, Kit.regular, 0xFFC6C6C8.toInt()).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.MIDDLE; layoutParams = lp(MATCH, WRAP, t = dp(8)) },
+            label(getString(R.string.compress_now, sizeText(v.bytes), clock(v.seconds), v.width, v.height), 12.5f, Kit.regular, Kit.DIM).apply { layoutParams = lp(MATCH, WRAP, t = dp(4)) },
+            slider.apply { layoutParams = lp(MATCH, WRAP, t = dp(22)) },
+            note.apply { layoutParams = lp(MATCH, WRAP, t = dp(4)) },
+            format.apply { layoutParams = lp(MATCH, WRAP, t = dp(18)) },
+            label(getString(R.string.compress_keeps), 12.5f, Kit.regular, Kit.DIM).apply { layoutParams = lp(MATCH, WRAP, t = dp(14)) },
+            row {
+                addView(primary(R.string.compress) { compress(v, codec, rate(), bytes()) }, lp(0, WRAP, 1f, r = dp(10)))
+                addView(secondary(R.string.cancel) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
+            }.apply { layoutParams = lp(MATCH, WRAP, t = dp(18)) },
+        ))
+    }
+
+    private fun compress(v: VideoFile, codec: Codec, rate: Int, bytes: Long) {
+        if (askToNotify { compress(v, codec, rate, bytes) }) return
+        pause()
+        sheetClose?.invoke()
+        if (Environment.getExternalStorageDirectory().usableSpace < bytes + 100_000_000L) { refuse(R.string.error_disk_full); return }
+        Exports.start(this, Compressor(this, v, codec, rate, getString(R.string.small_suffix)))
     }
 
     private fun exportChanged() = showExport(Exports.state)
@@ -1022,20 +1163,23 @@ class MainActivity : Activity() {
         if (s is Exports.State.Running) {
             e.bar.progress = (s.progress * 1000).toInt()
             val left = WorkService.left(this, s.secondsLeft)
-            e.detail.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", ") + "\n" + getString(R.string.export_hint)
+            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed) else ""
+            e.detail.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left, speed).filter { it.isNotEmpty() }.joinToString(", ") + "\n" + getString(R.string.export_hint)
         }
         if (e.kind == s.javaClass) return
         e.kind = s.javaClass
         e.buttons.removeAllViews()
         when (s) {
             is Exports.State.Running -> {
-                e.title.text = getString(R.string.exporting)
+                e.title.text = getString(if (Exports.compressing) R.string.compressing else R.string.exporting)
                 e.bar.visibility = View.VISIBLE
                 e.buttons.addView(secondary(R.string.cancel) { Exports.cancel() }, lp(0, WRAP, 1f))
             }
             is Exports.State.Done -> {
                 e.title.text = getString(R.string.export_done)
-                e.detail.text = getString(R.string.saved_to, (s.result.bytes / 1_000_000L).coerceAtLeast(1).toInt())
+                val r = s.result
+                val sizes = if (r.before > 0) getString(R.string.size_change, sizeText(r.before), sizeText(r.bytes)) else getString(R.string.size_is, sizeText(r.bytes))
+                e.detail.text = getString(R.string.saved_to) + "\n" + sizes + " " + getString(R.string.took, clock(s.took.toFloat()))
                 e.bar.visibility = View.GONE
                 e.buttons.addView(primary(R.string.watch) { open(s.result.uri) }, lp(0, WRAP, 1f, r = dp(10)))
                 e.buttons.addView(secondary(R.string.share) { share(s.result.uri) }, lp(0, WRAP, 1f, r = dp(10)))
@@ -1100,6 +1244,7 @@ class MainActivity : Activity() {
     private companion object {
         const val PICK = 1
         const val NOTIFY = 2
+        const val PICK_VIDEO = 3
         const val SHAPE_CHANGES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
             ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
     }

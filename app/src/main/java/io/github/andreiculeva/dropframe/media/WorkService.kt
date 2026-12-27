@@ -74,7 +74,7 @@ class WorkService : Service() {
         val p: Float
         var text = ""
         if (e is Exports.State.Running) {
-            title = R.string.exporting
+            title = if (Exports.compressing) R.string.compressing else R.string.exporting
             p = e.progress
             text = getString(R.string.percent, (p * 100).toInt())
             val left = left(this, e.secondsLeft)
