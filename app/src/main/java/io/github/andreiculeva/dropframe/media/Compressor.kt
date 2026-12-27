@@ -287,6 +287,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             var encoder: VideoEncoder? = null
             var decoder: MediaCodec? = null
             var screen: Screen? = null
+            val clock = meter.Clock()
             try {
                 video.seekTo(from, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, work.plain, out, keeper, work.hands)
@@ -304,8 +305,8 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
                 val room = if (Build.VERSION.SDK_INT >= 31 && work.hands > 1) 4 else 1
                 val under = ArrayDeque<Long>()
-                var mark = System.nanoTime()
-                var alive = mark
+                var alive = System.nanoTime()
+                clock.to(Meter.Part.STARTING)
                 while (!ended || under.isNotEmpty()) {
                     if (quit || cancelled) throw CancellationException()
                     while (!fed) {
@@ -315,7 +316,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                         if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
                         else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
                     }
-                    val t0 = System.nanoTime()
+                    clock.to(Meter.Part.READING)
                     while (!ended && under.size < room) {
                         val o = decoder.dequeueOutputBuffer(info, if (under.isEmpty()) 10_000 else 0)
                         if (o < 0) break
@@ -327,31 +328,28 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                         if (show) { last = time; under.addLast(time) }
                         decoder.releaseOutputBuffer(o, show)
                     }
-                    val t1 = System.nanoTime()
-                    meter.decoder(t1 - t0)
+                    clock.to(Meter.Part.DECODER)
                     if (under.isEmpty()) {
                         encoder.drain(false)
-                        check(ended || t1 - alive < 60_000_000_000L) { "The video decoder stopped responding" }
+                        check(ended || System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
                         continue
                     }
                     val time = under.removeFirst()
                     val before = encoder.surface.let { it.waitedToDraw to it.waitedToEncode }
+                    screen.await()
+                    clock.to(Meter.Part.DECODER)
                     screen.draw(file.width, file.height)
-                    meter.decoder(System.nanoTime() - t1)
                     encoder.surface.submit(time * 1000)
+                    clock.split(encoder.surface.waitedToDraw - before.first, encoder.surface.waitedToEncode - before.second, Meter.Part.DRAWING)
                     encoder.drain(false)
+                    clock.to(Meter.Part.COLLECTING)
                     boost.frame()
-                    meter.graphics(encoder.surface.waitedToDraw - before.first)
-                    meter.encoder(encoder.surface.waitedToEncode - before.second)
-                    val now = System.nanoTime()
-                    meter.all(now - mark); mark = now
                     val gone = time - from
                     work.done.addAndGet(gone - counted.getAndSet(gone))
                 }
                 check(last >= from) { "The video could not be decoded" }
-                val t2 = System.nanoTime()
                 encoder.drain(true)
-                meter.encoder(System.nanoTime() - t2); meter.all(System.nanoTime() - t2)
+                clock.to(Meter.Part.ENCODER)
                 checkNotNull(out.format) { "The encoder produced no video" }
                 work.budget.settle(keeper, last - from + 1_000_000L / file.fps)
                 return out
@@ -360,6 +358,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 decoder?.release()
                 runCatching { screen?.release() }
                 encoder?.release()
+                clock.to(Meter.Part.STARTING)
             }
         }
     }
@@ -393,6 +392,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         private val picture: SurfaceTexture
         val surface: Surface
         private val program: Int
+        private val turnAt: Int
         private val turn = FloatArray(16)
         private val corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
 
@@ -419,21 +419,24 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             val ok = IntArray(1)
             GL.glGetProgramiv(program, GL.GL_LINK_STATUS, ok, 0)
             check(ok[0] != 0) { "The copy shader did not link: ${GL.glGetProgramInfoLog(program)}" }
+            // Nothing else draws in this context, so all this stays as it is for every frame
+            GL.glUseProgram(program)
+            GL.glUniform1i(GL.glGetUniformLocation(program, "uPicture"), 0)
+            turnAt = GL.glGetUniformLocation(program, "uTurn")
+            GL.glActiveTexture(GL.GL_TEXTURE0)
+            GL.glEnableVertexAttribArray(0)
+            GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 0, corners)
         }
 
         override fun onFrameAvailable(s: SurfaceTexture) = ready.release()
 
+        fun await() = check(ready.tryAcquire(20, TimeUnit.SECONDS)) { "A decoded frame never arrived" }
+
         fun draw(w: Int, h: Int) {
-            check(ready.tryAcquire(20, TimeUnit.SECONDS)) { "A decoded frame never arrived" }
-            GL.glActiveTexture(GL.GL_TEXTURE0)
             picture.updateTexImage()
             picture.getTransformMatrix(turn)
             GL.glViewport(0, 0, w, h)
-            GL.glUseProgram(program)
-            GL.glUniformMatrix4fv(GL.glGetUniformLocation(program, "uTurn"), 1, false, turn, 0)
-            GL.glUniform1i(GL.glGetUniformLocation(program, "uPicture"), 0)
-            GL.glEnableVertexAttribArray(0)
-            GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 0, corners)
+            GL.glUniformMatrix4fv(turnAt, 1, false, turn, 0)
             GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
         }
 

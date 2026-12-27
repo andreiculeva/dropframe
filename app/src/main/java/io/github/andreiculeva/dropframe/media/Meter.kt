@@ -1,25 +1,49 @@
 package io.github.andreiculeva.dropframe.media
 
+import io.github.andreiculeva.dropframe.R
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicLongArray
 
-/** Adds up what a long job spends its time waiting for, so that the app can say what holds it up. */
+/** Adds up what a long job spends its time on, so that the app can say what holds it up. */
 class Meter {
-    private val decoder = AtomicLong()
-    private val graphics = AtomicLong()
-    private val encoder = AtomicLong()
-    private val all = AtomicLong()
+    /** The first three are chips being waited for; the others are the processor's own work. */
+    enum class Part(val label: Int) {
+        DECODER(R.string.part_decoder), GRAPHICS(R.string.part_graphics), ENCODER(R.string.part_encoder),
+        READING(R.string.part_reading), DRAWING(R.string.part_drawing), COLLECTING(R.string.part_collecting),
+        SOUND(R.string.part_sound), STARTING(R.string.part_starting),
+        REST(R.string.part_rest),
+    }
 
-    fun decoder(nanos: Long) { decoder.addAndGet(nanos) }
-    fun graphics(nanos: Long) { graphics.addAndGet(nanos) }
-    fun encoder(nanos: Long) { encoder.addAndGet(nanos) }
-    fun all(nanos: Long) { all.addAndGet(nanos) }
+    private val spent = AtomicLongArray(Part.entries.size)
+    private val total = AtomicLong()
 
-    /** Percent of the time spent on the decoder, the graphics chip, the encoder and everything else, or null if it is too early to say. */
-    fun shares(): IntArray? {
-        val sum = all.get()
-        if (sum < 3_000_000_000L) return null
-        fun part(x: AtomicLong) = (x.get() * 100 / sum).toInt().coerceIn(0, 100)
-        val d = part(decoder); val g = part(graphics); val e = part(encoder)
-        return intArrayOf(d, g, e, maxOf(0, 100 - d - g - e))
+    /** One of these per thread. Each [to] books the time since the previous one. */
+    inner class Clock {
+        private var mark = System.nanoTime()
+
+        fun to(p: Part) {
+            val now = System.nanoTime()
+            spent.addAndGet(p.ordinal, now - mark)
+            total.addAndGet(now - mark)
+            mark = now
+        }
+
+        /** Books the time since the last call to [p], except for [waited] and [encoded], which were spent waiting for chips. */
+        fun split(waited: Long, encoded: Long, p: Part) {
+            to(p)
+            spent.addAndGet(p.ordinal, -waited - encoded)
+            spent.addAndGet(Part.GRAPHICS.ordinal, waited)
+            spent.addAndGet(Part.ENCODER.ordinal, encoded)
+        }
+    }
+
+    /** Percent of the time, the largest first and the rest last, or nothing while it is too early to say. */
+    fun shares(): List<Pair<Part, Int>> {
+        val sum = total.get()
+        if (sum < 3_000_000_000L) return emptyList()
+        val all = Part.entries.filter { it != Part.REST }.map { it to (spent.get(it.ordinal) * 100.0 / sum + 0.5).toInt().coerceIn(0, 100) }
+        val shown = all.filter { it.second >= 2 }.sortedByDescending { it.second }
+        val rest = 100 - shown.sumOf { it.second }
+        return if (rest >= 2) shown + (Part.REST to rest) else shown
     }
 }

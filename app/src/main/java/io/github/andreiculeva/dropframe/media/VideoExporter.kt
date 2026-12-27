@@ -55,7 +55,7 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
             val end = spec.analysis.beatAt(spec.start + spec.length)
             engine.warm(timeline.cuts.filter { it.beat <= end + 4 }.flatMap { listOf(it.scene, it.mate) }.toSet())
             val frame = Frame()
-            var mark = System.nanoTime()
+            val clock = meter.Clock()
             var drew = 0L
             var encoded = 0L
             for (i in 0 until total) {
@@ -64,13 +64,14 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 timeline.fill((spec.start + t).toFloat(), frame)
                 engine.draw(frame, spec.width, spec.height)
                 video.surface.submit((t * 1_000_000_000L).toLong())
+                clock.split(video.surface.waitedToDraw - drew, video.surface.waitedToEncode - encoded, Meter.Part.DRAWING)
+                drew = video.surface.waitedToDraw
+                encoded = video.surface.waitedToEncode
                 video.drain(false)
+                clock.to(Meter.Part.COLLECTING)
                 audio.upTo(t)
+                clock.to(Meter.Part.SOUND)
                 boost.frame()
-                val now = System.nanoTime()
-                meter.all(now - mark); mark = now
-                meter.graphics(video.surface.waitedToDraw - drew); drew = video.surface.waitedToDraw
-                meter.encoder(video.surface.waitedToEncode - encoded); encoded = video.surface.waitedToEncode
                 if (i % 5 == 0) progress(i / total.toFloat())
                 if (i % 30 == 0) Log.i("Dropframe", "Exported $i of $total frames at ${spec.width} x ${spec.height}")
             }

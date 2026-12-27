@@ -1158,12 +1158,11 @@ class MainActivity : Activity() {
 
     private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val buttons: LinearLayout) { var kind: Class<*>? = null }
 
-    /** The parts of the phone a long job is waiting for, the slowest first. */
+    /** What a long job spends its time on, the slowest first. */
     private fun whereTimeGoes(): String {
-        val s = Exports.shares ?: return ""
-        val names = listOf(R.string.part_decoder, R.string.part_graphics, R.string.part_encoder, R.string.part_rest)
-        val top = s.withIndex().filter { it.value >= 3 }.sortedByDescending { if (it.index == 3) -1 else it.value }
-        return getString(R.string.time_goes, top.joinToString(", ") { getString(names[it.index]) + " " + getString(R.string.percent, it.value) })
+        val s = Exports.shares
+        if (s.isEmpty()) return ""
+        return getString(R.string.time_goes, s.joinToString(", ") { (part, share) -> getString(part.label) + " " + getString(R.string.percent, share) })
     }
 
     private fun showExport(s: Exports.State) {
