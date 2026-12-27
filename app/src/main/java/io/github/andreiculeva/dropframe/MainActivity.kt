@@ -1176,6 +1176,9 @@ class MainActivity : Activity() {
         return getString(R.string.time_goes, s.joinToString(", ") { (part, share) -> getString(part.label) + " " + getString(R.string.percent, share) })
     }
 
+    /** Only touches the screen when there is something new. */
+    private fun TextView.say(t: String) { if (text.toString() != t) text = t }
+
     private fun showExport(s: Exports.State) {
         if (s is Exports.State.Idle) { if (exportUi != null) sheetClose?.invoke(); return }
         val e = exportUi ?: run {
@@ -1198,15 +1201,12 @@ class MainActivity : Activity() {
             e.bar.progress = (s.progress * 1000).toInt()
             val left = WorkService.left(this, s.secondsLeft)
             val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) + (if (s.dark > 0f) ", " + getString(R.string.speed_dark, s.dark) else "") else ""
-            blackText?.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n")
+            blackText?.say(listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n"))
             val rescued = if (s.rescues > 0) resources.getQuantityString(R.plurals.rescued, s.rescues, s.rescues) else ""
-            if (s.paused) e.detail.text = listOf(
-                getString(R.string.percent, (s.progress * 100).toInt()), if (s.troubled) getString(R.string.troubled) else "", rescued, getString(R.string.paused_hint),
-            ).filter { it.isNotEmpty() }.joinToString("\n")
-            else            e.detail.text = listOf(
-                listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", "),
-                speed, whereTimeGoes(), rescued, WorkService.slowed(this), getString(R.string.export_hint),
-            ).filter { it.isNotEmpty() }.joinToString("\n")
+            val percent = getString(R.string.percent, (s.progress * 100).toInt())
+            val lines = if (s.paused) listOf(percent, if (s.troubled) getString(R.string.troubled) else "", rescued, getString(R.string.paused_hint))
+            else listOf(listOf(percent, left).filter { it.isNotEmpty() }.joinToString(", "), speed, whereTimeGoes(), rescued, WorkService.slowed(this), getString(R.string.export_hint))
+            e.detail.say(lines.filter { it.isNotEmpty() }.joinToString("\n"))
         }
         val kind = s.javaClass.name + (s as? Exports.State.Running)?.paused
         if (e.kind == kind) return
@@ -1276,7 +1276,8 @@ class MainActivity : Activity() {
         val busy = working && (Exports.state as? Exports.State.Running)?.paused != true
         if (resumed && (busy || Session.state is Session.State.Loading)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (busy && blackView == null) handler.postDelayed(goBlack, 30_000)
+            // Emulators, where the tests run, need much longer for everything
+            if (busy && blackView == null) handler.postDelayed(goBlack, if (Encoders.emulator) 300_000 else 30_000)
         } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 

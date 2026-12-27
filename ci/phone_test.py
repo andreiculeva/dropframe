@@ -226,7 +226,7 @@ def cancel():
     stick("all"); begin("H.264, plays anywhere", "h264"); time.sleep(12)
     if "gets stuck on purpose" not in adb("logcat", "-d", "-s", "Dropframe:V", check=False): time.sleep(15)
     shot("stuck")
-    n = find("Cancel"); t0 = time.time(); sh("input tap %d %d" % centre(n))
+    t0 = time.time(); tap("Cancel", wait=60); t0 = time.time()
     while find("Compressing", exact=False) is not None:
         if time.time() - t0 > 40: shot("locked"); raise RuntimeError("Cancel does not work")
         n = find("Cancel")
@@ -247,7 +247,7 @@ def compress(label, codec, asleep, stuck, pause):
     sh("logcat -c", check=False); stick(stuck)
     codec = begin(label, codec)
     if pause:
-        go("Pause", "Paused"); shot("paused"); time.sleep(8)
+        go("Pause", "Paused"); shot("paused"); stick(""); time.sleep(8)
         if find("Paused") is None: raise RuntimeError("the pause did not last")
         go("Resume", "Compressing")
     shot("compressing"); sh("input keyevent 223" if asleep else "input keyevent HOME")
@@ -293,7 +293,7 @@ def main():
     put_clip()
     cancel()
     compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
-    compress("H.264, plays anywhere", "h264", asleep=False, stuck=1, pause=True)
+    compress("H.264, plays anywhere", "h264", asleep=False, stuck="all", pause=True)
     sh(f"am force-stop {PKG}"); stick(1)
     export_first()
     stick("")
