@@ -217,11 +217,12 @@ def begin(label, codec):
         time.sleep(2)
     return codec
 
-def pending(): return [n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().startswith(".pending")]
+def videos(): return {n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().endswith(".mp4")}
 
 def cancel():
     """Every part is stuck for good. Cancel has to work all the same, and the app has to stay usable."""
     print("---- cancelling while everything is stuck", flush=True)
+    before = videos()
     stick("all"); begin("H.264, plays anywhere", "h264"); time.sleep(12)
     if "gets stuck on purpose" not in adb("logcat", "-d", "-s", "Dropframe:V", check=False): time.sleep(15)
     shot("stuck")
@@ -232,7 +233,7 @@ def cancel():
         if n is not None and time.time() - t0 > 12: sh("input tap %d %d" % centre(n))
     print("cancelled within %.0f s" % (time.time() - t0)); alive(); shot("cancelled")
     for _ in range(12):
-        if not pending(): break
+        if videos() == before: break
         time.sleep(4)
     else: raise RuntimeError("the unfinished file is still there")
     stick("")
@@ -242,8 +243,7 @@ def compress(label, codec, asleep, stuck, pause):
     key frame every second, so it is cut into parts that are worked on side by side. One of them gets
     stuck on the way."""
     print("---- compressing to", codec, "with the screen off" if asleep else "behind the home screen", "with a pause" if pause else "", flush=True)
-    made = lambda: {n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().endswith(".mp4")}
-    before = made()
+    before = videos()
     sh("logcat -c", check=False); stick(stuck)
     codec = begin(label, codec)
     if pause:
@@ -256,11 +256,11 @@ def compress(label, codec, asleep, stuck, pause):
         alive()
         log = adb("logcat", "-d", "-s", "Dropframe:V", check=False)
         if "Export failed" in log: shot("failed"); raise RuntimeError("compressing failed")
-        new = made() - before
-        if new and not any(n.startswith(".") for n in new): break
+        # Android 10 shows the unfinished file under its final name, so go by what the app says
+        if "Video saved" in sh("dumpsys notification --noredact", check=False): break
         if time.time() - t0 > 900: shot("slow"); raise RuntimeError("compressing did not finish in the background")
         time.sleep(3)
-    print("compressed in %.0f s" % (time.time() - t0))
+    print("compressed in %.0f s" % (time.time() - t0)); new = videos() - before
     print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Paused|Packet|Attempt|Encoding with|stuck|answering", l))[:3500])
     if "reading directly" not in log: raise RuntimeError("the file was not read directly")
     if "Attempt" in log: raise RuntimeError("it did not work the first time")
