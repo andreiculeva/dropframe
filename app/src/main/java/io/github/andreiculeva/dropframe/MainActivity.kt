@@ -57,8 +57,10 @@ import io.github.andreiculeva.dropframe.media.Compressor
 import io.github.andreiculeva.dropframe.media.Encoders
 import io.github.andreiculeva.dropframe.media.ExportSpec
 import io.github.andreiculeva.dropframe.media.Exports
+import io.github.andreiculeva.dropframe.media.Orders
 import io.github.andreiculeva.dropframe.media.Past
 import io.github.andreiculeva.dropframe.media.Player
+import io.github.andreiculeva.dropframe.media.Shelf
 import io.github.andreiculeva.dropframe.media.Track
 import io.github.andreiculeva.dropframe.media.VideoExporter
 import io.github.andreiculeva.dropframe.media.VideoFile
@@ -73,6 +75,7 @@ import io.github.andreiculeva.dropframe.ui.SceneCard
 import io.github.andreiculeva.dropframe.ui.Segmented
 import io.github.andreiculeva.dropframe.ui.SliderView
 import io.github.andreiculeva.dropframe.ui.TextArt
+import io.github.andreiculeva.dropframe.ui.VideosPage
 import io.github.andreiculeva.dropframe.ui.WRAP
 import io.github.andreiculeva.dropframe.ui.WaveView
 import io.github.andreiculeva.dropframe.ui.clock
@@ -84,6 +87,7 @@ import io.github.andreiculeva.dropframe.ui.iconButton
 import io.github.andreiculeva.dropframe.ui.label
 import io.github.andreiculeva.dropframe.ui.lp
 import io.github.andreiculeva.dropframe.ui.primary
+import io.github.andreiculeva.dropframe.ui.progressBar
 import io.github.andreiculeva.dropframe.ui.rippled
 import io.github.andreiculeva.dropframe.ui.rounded
 import io.github.andreiculeva.dropframe.ui.row
@@ -99,6 +103,7 @@ class MainActivity : Activity() {
     private lateinit var stage: AspectBox
     private lateinit var preview: PreviewView
     private lateinit var ui: FrameLayout
+    private lateinit var pages: FrameLayout
     private lateinit var sheets: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
 
@@ -131,7 +136,10 @@ class MainActivity : Activity() {
     private val pictures = HashMap<Scene, Bitmap>()
     private var picturesFor: Palette? = null
     private val sceneCards = HashMap<Scene, SceneCard>()
-    private var exportUi: ExportUi? = null
+    private var page: VideosPage? = null
+    private var mini: LinearLayout? = null
+    private var miniText: TextView? = null
+    private var miniBar: ProgressBar? = null
 
     private val dark = 0xFF0A0A0B.toInt()
 
@@ -150,6 +158,7 @@ class MainActivity : Activity() {
         preview = PreviewView(this).apply { onBroken = { showBroken() } }
         stage = AspectBox(this).apply { addView(preview) }
         ui = FrameLayout(this)
+        pages = FrameLayout(this)
         sheets = FrameLayout(this)
         root = FrameLayout(this).apply {
             setBackgroundColor(Kit.BG)
@@ -158,6 +167,7 @@ class MainActivity : Activity() {
             descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
             addView(stage, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(ui, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(pages, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(sheets, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         root.setOnApplyWindowInsetsListener { _, w -> takeInsets(w); w }
@@ -166,6 +176,7 @@ class MainActivity : Activity() {
 
         build()
         listen()
+        if (Exports.running != null || savedInstanceState?.getBoolean("videos") == true) openVideos()
         if (savedInstanceState == null) incoming(intent)
         askForPictures()
     }
@@ -185,6 +196,8 @@ class MainActivity : Activity() {
         tellPast()
     }
 
+    override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putBoolean("videos", page != null) }
+
     private fun takeInsets(w: WindowInsets) {
         val t: Int; val b: Int; val l: Int; val r: Int; val k: Int
         if (Build.VERSION.SDK_INT >= 30) {
@@ -202,7 +215,7 @@ class MainActivity : Activity() {
         if (t == insetTop && b == insetBottom && l == insetLeft && r == insetRight && k == keyboard) return
         insetTop = t; insetBottom = b; insetLeft = l; insetRight = r; keyboard = k
         applyInsets()
-        exportUi?.box?.setPadding(dp(20), dp(22), dp(20), dp(20) + insetBottom)
+        page?.insets(insetLeft, insetTop, insetRight, insetBottom)
     }
 
     /** The picture lives behind the interface. This keeps it lined up with the gap left for it. */
@@ -242,7 +255,7 @@ class MainActivity : Activity() {
         if (i?.type?.startsWith("video/") == true) {
             val v: Uri? = if (i.action == Intent.ACTION_VIEW) i.data else if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
-            if (v != null) { if (Exports.state is Exports.State.Running) exportChanged() else readVideo(v) }
+            if (v != null) readVideo(v)
             return
         }
         val uri: Uri? = when (i?.action) {
@@ -270,7 +283,11 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         if (result != RESULT_OK) return
         val uri = data?.data ?: return
-        if (request == PICK) load(uri) else if (request == PICK_VIDEO) readVideo(uri)
+        if (request == PICK) load(uri) else if (request == PICK_VIDEO) {
+            // So that the video can still be read if this has to go on after a restart
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            readVideo(uri)
+        } else if (request == DELETE) deleted?.also { deleted = null }?.invoke()
     }
 
     override fun onResume() {
@@ -282,10 +299,10 @@ class MainActivity : Activity() {
         refreshClock()
         if (picturesFor != Session.look.palette) askForPictures()
         stayAwake()
-        exportUi?.kind = null      // a permission may have been given
         listen()
+        page?.refresh()
         // Android may have ended the service in the meantime; from here it can be started again
-        if (Exports.state is Exports.State.Running) WorkService.start(this)
+        if (Exports.running != null) WorkService.start(this)
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
@@ -324,8 +341,9 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         val close = sheetClose
         if (blackView != null) { blacken(false); return }
-        if (Exports.state is Exports.State.Running) { moveTaskToBack(true); return }
         if (close != null) { close(); return }
+        if (page != null) { closeVideos(); return }
+        if (Exports.running != null) { moveTaskToBack(true); return }
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -341,7 +359,6 @@ class MainActivity : Activity() {
 
     private fun play() {
         val p = player ?: return
-        if (Exports.state is Exports.State.Running) return
         getSystemService(AudioManager::class.java).requestAudioFocus(focus)
         p.play()
         preview.run(true)
@@ -373,10 +390,10 @@ class MainActivity : Activity() {
         if (!resumed) return
         val p = player
         // A moving picture behind a long job would only heat the phone and slow the job down
-        val busy = Exports.state is Exports.State.Running || Session.state is Session.State.Loading
+        val busy = Exports.running != null || Session.state is Session.State.Loading || page != null
         if (p != null) {
             preview.clock = { p.position() }
-            preview.run(p.playing)
+            preview.run(p.playing && page == null)
         } else {
             preview.clock = { (SystemClock.elapsedRealtime() - demoStart) / 1000f % demo.duration }
             preview.run(!busy)
@@ -402,6 +419,7 @@ class MainActivity : Activity() {
     // ---- screens ---------------------------------------------------------------------------
 
     private fun build() {
+        mini = null; miniText = null; miniBar = null
         wave = null; playButton = null; timeLabel = null; panel = null; tabRow = null; exportButton = null; sizeLabel = null
         sceneCards.clear()
         homeBox = null
@@ -414,6 +432,7 @@ class MainActivity : Activity() {
         }
         applyInsets()
         look()
+        paintMini()
     }
 
     private fun look() {
@@ -487,8 +506,10 @@ class MainActivity : Activity() {
             else -> {
                 val text = if (s is Session.State.Failed) getString(s.message, s.arg) else getString(R.string.home_line)
                 box.addView(label(text, 16f, Kit.regular, 0xFFD6D6D4.toInt()), lp(MATCH, WRAP, t = dp(10)))
+                box.addView(miniature(), lp(MATCH, WRAP, t = dp(20)))
                 box.addView(primary(R.string.choose_track) { choose() }.apply { minHeight = dp(54) }, lp(MATCH, WRAP, t = dp(24)))
                 box.addView(secondary(R.string.compress_video) { chooseVideo() }, lp(MATCH, WRAP, t = dp(10)))
+                box.addView(secondary(R.string.videos) { openVideos() }, lp(MATCH, WRAP, t = dp(10)))
             }
         }
         ui.addView(box, FrameLayout.LayoutParams(minOf(MATCH, if (resources.configuration.screenWidthDp > 600) dp(480) else MATCH), WRAP, Gravity.BOTTOM or Gravity.START))
@@ -519,6 +540,7 @@ class MainActivity : Activity() {
                 label(t.title, 15f, Kit.bold).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                 label(facts, 12.5f, Kit.regular, Kit.DIM).apply { setPadding(0, dp(3), 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
             ).apply { layoutParams = lp(0, WRAP, 1f, l = dp(4), r = dp(10)) },
+            iconButton(R.drawable.ic_videos, R.string.videos) { pause(); openVideos() },
             primary(R.string.export) { export() }.apply { minHeight = dp(40); exportButton = this },
         ).apply { setPadding(dp(4), dp(4), dp(12), dp(4)) }
 
@@ -564,6 +586,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.FILL_VERTICAL
                 addView(column {
                     addView(top.apply { setBackgroundColor(Kit.BG) }, lp(MATCH, WRAP))
+                    addView(miniature(), lp(MATCH, WRAP))
                     addView(slot, lp(MATCH, 0, 1f))
                     addView(transport, lp(MATCH, WRAP))
                 }, lp(0, MATCH, 1f))
@@ -573,6 +596,7 @@ class MainActivity : Activity() {
             panelHeight = dp((resources.configuration.screenHeightDp * 0.36f).toInt().coerceIn(210, 340))
             ui.addView(column {
                 addView(top.apply { setBackgroundColor(Kit.BG) }, lp(MATCH, WRAP))
+                addView(miniature(), lp(MATCH, WRAP))
                 addView(slot, lp(MATCH, 0, 1f))
                 addView(transport, lp(MATCH, WRAP))
                 addView(tabs, lp(MATCH, WRAP))
@@ -1040,7 +1064,6 @@ class MainActivity : Activity() {
 
     private fun export() {
         val t = Session.track ?: return
-        if (Exports.state is Exports.State.Running) { exportChanged(); return }
         pause()
         hideKeyboard()
         val o = Session.output
@@ -1053,8 +1076,7 @@ class MainActivity : Activity() {
         }
         if (q != o.quality || fps != o.fps) Session.setOutput(o.copy(quality = q, fps = fps))
         if (Environment.getExternalStorageDirectory().usableSpace < bytes() + 100_000_000L) {
-            Exports.clear()
-            showExport(Exports.State.Failed(R.string.error_disk_full))
+            refuse(R.string.error_disk_full)
             return
         }
         if (askToNotify { export() }) return
@@ -1062,17 +1084,17 @@ class MainActivity : Activity() {
         val rate = bitrate()
         val codec = codec()
         val l = Session.look.let { it.copy(grain = it.grain * Rates.grain(rate, w, h, fps, codec == Codec.H265)) }
-        Exports.start(this, VideoExporter(this, ExportSpec(
+        Exports.add(this, Orders.export(ExportSpec(
             t.pcm, t.analysis, l, TextArt.overlay(l, t.analysis.bpm), Session.clipStart, Session.clipLength, w, h, fps, t.title,
             codec, rate, Rates.sound(rate, t.pcm.rate),
         )))
+        openVideos()
     }
 
     private var afterAnswer: (() -> Unit)? = null
 
     /** Asks once, before the first long job, and does [next] after the answer, so that the notification shows from the start. */
     private fun askToNotify(next: () -> Unit): Boolean {
-        val prefs = getSharedPreferences("app", MODE_PRIVATE)
         if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("asked", false) || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
         prefs.edit().putBoolean("asked", true).apply()
         afterAnswer = next
@@ -1090,7 +1112,6 @@ class MainActivity : Activity() {
 
     /** Lists the videos made here. Others can be picked with the phone's own file picker. */
     private fun chooseVideo() {
-        if (Exports.state is Exports.State.Running) { exportChanged(); return }
         val mine = VideoFile.mine(this)
         if (mine.isEmpty()) { pickVideo(); return }
         val list = column()
@@ -1115,7 +1136,7 @@ class MainActivity : Activity() {
     }
 
     private fun pickVideo() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         @Suppress("DEPRECATION")
         runCatching { startActivityForResult(i, PICK_VIDEO) }
     }
@@ -1134,163 +1155,207 @@ class MainActivity : Activity() {
     ))
 
     private fun compressSheet(v: VideoFile) {
-        val fast = Encoders.find(Codec.H265, v.width, v.height, v.fps) != null
-        if (!fast && Encoders.find(Codec.H264, v.width, v.height, v.fps) == null) { refuse(R.string.error_video); return }
-        val least = Rates.least(v.width, v.height, v.fps)
-        val most = (v.bitrate * 0.85).toInt()
-        if (most < least * 1.15) { refuse(R.string.already_small); return }
-        var codec = if (fast) Codec.H265 else Codec.H264
+        // The original size, and the usual smaller ones
+        val short = minOf(v.width, v.height)
+        val sizes = listOf(short) + listOf(1080, 720, 480, 360).filter { it < short * 0.9f }.take(2)
+        var size = short
+        fun scaled(x: Int) = if (size == short) x else (x.toLong() * size / short / 2 * 2).toInt()
+        fun w() = scaled(v.width)
+        fun h() = scaled(v.height)
+        fun fast() = Encoders.find(Codec.H265, w(), h(), v.fps) != null
+        if (!fast() && Encoders.find(Codec.H264, w(), h(), v.fps) == null) { refuse(R.string.error_video); return }
+        fun least() = Rates.least(w(), h(), v.fps)
+        // A smaller picture never needs more than the largest size of an export
+        fun most() = minOf((v.bitrate * 0.85).toInt(), if (size == short) Int.MAX_VALUE else Rates.bitrate(1f, w(), h(), v.fps))
+        if (sizes.size == 1 && most() < least() * 1.15) { refuse(R.string.already_small); return }
+        var codec = if (fast()) Codec.H265 else Codec.H264
         var level = 0.5f
-        fun rate() = Rates.between(level, least, most)
+        fun room() = most() >= least() * 1.15
+        fun rate() = if (room()) Rates.between(level, least(), most()) else most()
         fun bytes() = Rates.bytes(rate(), v.soundRate, v.seconds)
         // Start at the usual quality if that is a saving, or else halfway
-        val usual = Rates.bitrate(Rates.usual, v.width, v.height, v.fps)
-        if (usual < most) level = (kotlin.math.ln(usual.toDouble() / least) / kotlin.math.ln(most.toDouble() / least)).toFloat().coerceIn(0f, 1f)
+        fun usual() {
+            level = 0.5f
+            val usual = Rates.bitrate(Rates.usual, w(), h(), v.fps)
+            if (room() && usual < most()) level = (kotlin.math.ln(usual.toDouble() / least()) / kotlin.math.ln(most().toDouble() / least())).toFloat().coerceIn(0f, 1f)
+        }
+        usual()
         val note = label("", 12.5f, Kit.regular, Kit.DIM)
-        fun paint() { note.text = qualityNote(rate(), v.width, v.height, v.fps, codec) }
-        val slider = SliderView(this, getString(R.string.new_size), level, { sizeText(bytes()) }) { level = it; paint() }
+        fun paint() { note.text = qualityNote(rate(), w(), h(), v.fps, codec) }
+        val slot = FrameLayout(this)
+        fun slider() {
+            slot.removeAllViews()
+            slot.addView(SliderView(this, getString(R.string.new_size), level, { sizeText(bytes()) }) { level = it; paint() }, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
         val format = Segmented(this, listOf(getString(R.string.format_small), getString(R.string.format_all)), codec.ordinal) { codec = Codec.entries[it]; paint() }
-        format.enabledAt = { it == 1 || fast }
+        format.enabledAt = { it == 1 || fast() }
+        slider()
         paint()
-        sheet(scrim = true, column(
+        val box = column(
             label(getString(R.string.compress_video), 20f, Kit.bold),
             label(v.name, 14f, Kit.regular, 0xFFC6C6C8.toInt()).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.MIDDLE; layoutParams = lp(MATCH, WRAP, t = dp(8)) },
             label(getString(R.string.compress_now, sizeText(v.bytes), clock(v.seconds), v.width, v.height), 12.5f, Kit.regular, Kit.DIM).apply { layoutParams = lp(MATCH, WRAP, t = dp(4)) },
-            slider.apply { layoutParams = lp(MATCH, WRAP, t = dp(22)) },
-            note.apply { layoutParams = lp(MATCH, WRAP, t = dp(4)) },
-            format.apply { layoutParams = lp(MATCH, WRAP, t = dp(18)) },
-            label(getString(R.string.compress_keeps), 12.5f, Kit.regular, Kit.DIM).apply { layoutParams = lp(MATCH, WRAP, t = dp(14)) },
-            row {
-                addView(primary(R.string.compress) { compress(v, codec, rate(), bytes()) }, lp(0, WRAP, 1f, r = dp(10)))
-                addView(secondary(R.string.cancel) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
-            }.apply { layoutParams = lp(MATCH, WRAP, t = dp(18)) },
-        ))
+        )
+        if (sizes.size > 1) {
+            box.addView(label(getString(R.string.resolution), 14f, Kit.bold), lp(MATCH, WRAP, t = dp(18), b = dp(8)))
+            box.addView(Segmented(this, sizes.mapIndexed { k, x -> if (k == 0) getString(R.string.as_it_is) else "${x}p" }, 0) { size = sizes[it]; if (!fast()) { codec = Codec.H264; format.selected = 1 }; usual(); slider(); paint() }, lp(MATCH, WRAP))
+        }
+        box.addView(slot, lp(MATCH, WRAP, t = dp(20)))
+        box.addView(note, lp(MATCH, WRAP, t = dp(4)))
+        box.addView(format, lp(MATCH, WRAP, t = dp(18)))
+        box.addView(label(getString(if (Exports.running != null) R.string.compress_later else R.string.compress_keeps), 12.5f, Kit.regular, Kit.DIM), lp(MATCH, WRAP, t = dp(14)))
+        box.addView(row {
+            addView(primary(R.string.compress) { compress(v, codec, rate(), w(), h(), bytes()) }, lp(0, WRAP, 1f, r = dp(10)))
+            addView(secondary(R.string.cancel) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
+        }, lp(MATCH, WRAP, t = dp(18)))
+        sheet(scrim = true, box)
     }
 
-    private fun compress(v: VideoFile, codec: Codec, rate: Int, bytes: Long) {
-        if (askToNotify { compress(v, codec, rate, bytes) }) return
+    private fun compress(v: VideoFile, codec: Codec, rate: Int, width: Int, height: Int, bytes: Long) {
+        if (askToNotify { compress(v, codec, rate, width, height, bytes) }) return
         pause()
         sheetClose?.invoke()
         if (Environment.getExternalStorageDirectory().usableSpace < bytes + 100_000_000L) { refuse(R.string.error_disk_full); return }
-        Exports.start(this, Compressor(this, v, codec, rate, getString(R.string.small_suffix)))
+        Exports.add(this, Orders.compress(v, codec, rate, width, height))
+        openVideos()
     }
 
-    // ---- what went wrong the last time -------------------------------------------------------
+    // ---- the videos page -----------------------------------------------------------------------
 
-    private var tellingPast = false
+    private val prefs by lazy { getSharedPreferences("app", MODE_PRIVATE) }
 
-    /** If the app went down while nobody was looking, says so, why, and what can be done about it. */
-    private fun tellPast() {
-        val end = Past.ending ?: return
-        if (tellingPast || !resumed || Exports.state !is Exports.State.Idle || Session.state is Session.State.Loading) return
-        tellingPast = true
-        val job = end.job
-        val source = job?.source
-        sheet(scrim = true, column {
-            addView(label(getString(if (job != null) R.string.ended_job else R.string.ended_title), 20f, Kit.bold))
-            if (job != null) addView(label(getString(R.string.ended_at, job.title, job.percent), 14f, Kit.regular, 0xFFC6C6C8.toInt()), lp(MATCH, WRAP, t = dp(8)))
-            addView(label(getString(end.reason), 14f, Kit.regular, 0xFFC6C6C8.toInt()), lp(MATCH, WRAP, t = dp(8)))
-            if (end.details.isNotEmpty()) {
-                val copy = secondary(R.string.ended_copy) {}
-                copy.setOnClickListener {
-                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Dropframe", end.details))
-                    copy.text = getString(R.string.ended_copied)
-                }
-                addView(copy, lp(MATCH, WRAP, t = dp(18)))
+    private val host = object : VideosPage.Host {
+        override fun leave() = closeVideos()
+        override fun smaller() = chooseVideo()
+        override fun smaller(uri: Uri) = readVideo(uri)
+        override fun watch(uri: Uri) = open(uri)
+        override fun share(uri: Uri) = this@MainActivity.share(uri)
+        override fun delete(uri: Uri, name: String, then: () -> Unit) = ask(getString(R.string.delete_really, name), getString(R.string.delete_forever), R.string.delete) { erase(uri, then) }
+        override fun stop(i: Shelf.Item) = askToStop(i)
+        override fun black() = blacken(true)
+        override fun allowBackground() = askForBackground()
+        override fun sizeText(bytes: Long) = this@MainActivity.sizeText(bytes)
+        override fun source(i: Shelf.Item) = Orders.source(i)
+        override var autoBlack: Boolean
+            get() = prefs.getBoolean("black", true)
+            set(v) { prefs.edit().putBoolean("black", v).apply(); stayAwake() }
+    }
+
+    private fun openVideos() {
+        if (page == null) {
+            hideKeyboard()
+            page = VideosPage(this, host).also {
+                it.insets(insetLeft, insetTop, insetRight, insetBottom)
+                pages.addView(it, FrameLayout.LayoutParams(MATCH, MATCH))
             }
-            addView(row {
-                if (source != null) addView(primary(R.string.start_again) { sheetClose?.invoke(); readVideo(source) }, lp(0, WRAP, 1f, r = dp(10)))
-                addView(secondary(R.string.close) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
-            }, lp(MATCH, WRAP, t = dp(10)))
-        }) { tellingPast = false; Past.told() }
+            refreshClock()
+        }
     }
+
+    private fun closeVideos() {
+        page?.close()
+        page = null
+        pages.removeAllViews()
+        refreshClock()
+        paintMini()
+    }
+
+    /** A question with one button that does it and one that does not. */
+    private fun ask(title: String, text: String, yes: Int, then: () -> Unit) = sheet(scrim = true, column(
+        label(title, 18f, Kit.bold),
+        label(text, 14f, Kit.regular, 0xFFC6C6C8.toInt()).apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) },
+        row {
+            addView(primary(yes) { sheetClose?.invoke(); then() }, lp(0, WRAP, 1f, r = dp(10)))
+            addView(secondary(R.string.back) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
+        }.apply { layoutParams = lp(MATCH, WRAP, t = dp(20)) },
+    ))
+
+    /** Little is lost in the beginning. Later on it may be hours of work, so there is a choice. */
+    private fun askToStop(i: Shelf.Item) {
+        if (i.percent < 3 && i.parts == 0) { Exports.cancel(this, i); return }
+        val running = Exports.running?.item === i
+        sheet(scrim = true, column {
+            addView(label(getString(R.string.stop_title), 20f, Kit.bold))
+            addView(label(getString(R.string.stop_text, i.percent), 14f, Kit.regular, 0xFFC6C6C8.toInt()), lp(MATCH, WRAP, t = dp(8)))
+            if (running) addView(primary(R.string.stop_later) { sheetClose?.invoke(); Exports.stop(this@MainActivity, i) }, lp(MATCH, WRAP, t = dp(20)))
+            if (i.parts > 0) addView(secondary(R.string.keep_part) { sheetClose?.invoke(); Exports.stop(this@MainActivity, i); Exports.keep(this@MainActivity, i) { page?.refresh() } }, lp(MATCH, WRAP, t = dp(10)))
+            addView(secondary(R.string.stop_delete) { sheetClose?.invoke(); Exports.cancel(this@MainActivity, i) }, lp(MATCH, WRAP, t = dp(10)))
+            addView(secondary(R.string.back) { sheetClose?.invoke() }, lp(MATCH, WRAP, t = dp(10)))
+        })
+    }
+
+    private var deleted: (() -> Unit)? = null
+
+    /** Deletes a video for good. Android asks once more if another app made it. */
+    private fun erase(uri: Uri, then: () -> Unit) {
+        val gone = runCatching {
+            if (android.provider.DocumentsContract.isDocumentUri(this, uri)) android.provider.DocumentsContract.deleteDocument(contentResolver, uri) else contentResolver.delete(uri, null, null) > 0
+        }
+        if (gone.getOrNull() == true) { then(); return }
+        val e = gone.exceptionOrNull()
+        val sender = when {
+            uri.authority != android.provider.MediaStore.AUTHORITY -> null
+            Build.VERSION.SDK_INT >= 30 -> runCatching { android.provider.MediaStore.createDeleteRequest(contentResolver, listOf(uri)).intentSender }.getOrNull()
+            e is android.app.RecoverableSecurityException -> e.userAction.actionIntent.intentSender
+            else -> null
+        }
+        if (sender == null) { refuse(R.string.error_delete); return }
+        deleted = then
+        @Suppress("DEPRECATION")
+        runCatching { startIntentSenderForResult(sender, DELETE, null, 0, 0, 0) }.onFailure { refuse(R.string.error_delete) }
+    }
+
+    /** A strip that shows on every other screen how the work is going. It opens the videos page. */
+    private fun miniature(): View {
+        val text = label("", 14f, Kit.medium).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        val bar = progressBar()
+        miniText = text
+        miniBar = bar
+        return column(text, bar.apply { layoutParams = lp(MATCH, dp(4), t = dp(10)) }).apply {
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            background = rippled(rounded(Kit.RAISED, if (homeBox != null) dpf(8f) else 0f), 0f)
+            visibility = View.GONE
+            setOnClickListener { pause(); openVideos() }
+            mini = this
+        }
+    }
+
+    private fun paintMini() {
+        val m = mini ?: return
+        val now = Exports.running
+        val broken = Shelf.items.count { it.state == Shelf.State.STOPPED }
+        val text = when {
+            now != null -> getString(if (now.paused) R.string.paused else if (now.item.compress) R.string.compressing else R.string.exporting) + ", " +
+                listOf(getString(R.string.percent, (now.progress * 100).toInt()), WorkService.left(this, now.secondsLeft)).filter { it.isNotEmpty() }.joinToString(", ")
+            Exports.done != null -> getString(R.string.export_done) + ": " + Exports.done!!.result.name
+            broken > 0 -> resources.getQuantityString(R.plurals.interrupted, broken, broken)
+            else -> ""
+        }
+        val there = if (text.isEmpty()) View.GONE else View.VISIBLE
+        if (m.visibility != there) m.visibility = there
+        miniText?.let { if (it.text.toString() != text) it.text = text }
+        miniBar?.let { b -> b.visibility = if (now != null) View.VISIBLE else View.GONE; if (now != null) b.progress = (now.progress * 1000).toInt() }
+    }
+
+    /** If the app went down while nobody was looking, the page says so, why, and what can be done about it. */
+    private fun tellPast() { if (Past.ending != null) openVideos(); page?.update() }
 
     private var working = false
+    private var last: Exports.Done? = null
 
     private fun exportChanged() {
-        val s = Exports.state
-        val now = s is Exports.State.Running
-        if (now != working) { working = now; refreshClock(); stayAwake(); if (!now) askForPictures() }
-        if (s is Exports.State.Idle) blacken(false)
-        showExport(s)
-    }
-
-    private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val extra: LinearLayout, val buttons: LinearLayout) { var kind: String? = null }
-
-    /** What a long job spends its time on, the slowest first. */
-    private fun whereTimeGoes(): String {
-        val s = Exports.shares
-        if (s.isEmpty()) return ""
-        return getString(R.string.time_goes, s.joinToString(", ") { (part, share) -> getString(part.label) + " " + getString(R.string.percent, share) })
-    }
-
-    /** Only touches the screen when there is something new. */
-    private fun TextView.say(t: String) { if (text.toString() != t) text = t }
-
-    private fun showExport(s: Exports.State) {
-        if (s is Exports.State.Idle) { if (exportUi != null) sheetClose?.invoke(); return }
-        val e = exportUi ?: run {
-            val title = label("", 20f, Kit.bold)
-            val detail = label("", 14f, Kit.regular, 0xFFC6C6C8.toInt())
-            val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 1000
-                progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
-                    rounded(Kit.LINE, dpf(3f)),
-                    android.graphics.drawable.ClipDrawable(rounded(Kit.accent, dpf(3f)), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
-                )).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
-            }
-            val extra = column()
-            val buttons = row()
-            val box = column(title, detail.apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) }, bar.apply { layoutParams = lp(MATCH, dp(6), t = dp(20)) }, extra, buttons.apply { layoutParams = lp(MATCH, WRAP, t = dp(12)) })
-            sheet(scrim = true, box) { exportUi = null; if (Exports.state !is Exports.State.Running) Exports.clear() }
-            ExportUi(box, title, detail, bar, extra, buttons).also { exportUi = it }
-        }
-        if (s is Exports.State.Running) {
-            e.bar.progress = (s.progress * 1000).toInt()
-            val left = WorkService.left(this, s.secondsLeft)
-            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) + (if (s.dark > 0f) ", " + getString(R.string.speed_dark, s.dark) else "") else ""
-            blackText?.say(listOf(getString(if (Exports.compressing) R.string.compressing else R.string.exporting), getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n"))
-            val rescued = if (s.rescues > 0) resources.getQuantityString(R.plurals.rescued, s.rescues, s.rescues) else ""
-            val percent = getString(R.string.percent, (s.progress * 100).toInt())
-            val lines = if (s.paused) listOf(percent, if (s.troubled) getString(R.string.troubled) else "", rescued, getString(R.string.paused_hint))
-            else listOf(listOf(percent, left).filter { it.isNotEmpty() }.joinToString(", "), speed, whereTimeGoes(), rescued, WorkService.slowed(this), getString(R.string.export_hint))
-            e.detail.say(lines.filter { it.isNotEmpty() }.joinToString("\n"))
-        }
-        val kind = s.javaClass.name + (s as? Exports.State.Running)?.paused
-        if (e.kind == kind) return
-        e.kind = kind
-        stayAwake()
-        e.buttons.removeAllViews()
-        e.extra.removeAllViews()
-        if (s !is Exports.State.Running) blackText?.text = getString(if (s is Exports.State.Done) R.string.export_done else R.string.export_failed)
-        when (s) {
-            is Exports.State.Running -> {
-                e.title.text = getString(if (s.paused) R.string.paused else if (Exports.compressing) R.string.compressing else R.string.exporting)
-                e.bar.visibility = View.VISIBLE
-                if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
-                    e.extra.addView(secondary(R.string.allow_background) { askForBackground() }, lp(MATCH, WRAP, t = dp(16)))
-                if (!s.paused) e.extra.addView(secondary(R.string.black_screen) { blacken(true) }, lp(MATCH, WRAP, t = dp(10)))
-                e.buttons.addView(if (s.paused) primary(R.string.resume) { Exports.pause(false) } else secondary(R.string.pause) { Exports.pause(true) }, lp(0, WRAP, 1f, r = dp(10)))
-                e.buttons.addView(secondary(R.string.cancel) { Exports.cancel(this) }, lp(0, WRAP, 1f))
-            }
-            is Exports.State.Done -> {
-                e.title.text = getString(R.string.export_done)
-                val r = s.result
-                val sizes = if (r.before > 0) getString(R.string.size_change, sizeText(r.before), sizeText(r.bytes)) else getString(R.string.size_is, sizeText(r.bytes))
-                e.detail.text = getString(R.string.saved_to) + "\n" + sizes + " " + getString(R.string.took, clock(s.took.toFloat()))
-                e.bar.visibility = View.GONE
-                e.buttons.addView(primary(R.string.watch) { open(s.result.uri) }, lp(0, WRAP, 1f, r = dp(10)))
-                e.buttons.addView(secondary(R.string.share) { share(s.result.uri) }, lp(0, WRAP, 1f, r = dp(10)))
-                e.buttons.addView(secondary(R.string.done) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
-            }
-            is Exports.State.Failed -> {
-                e.title.text = getString(R.string.export_failed)
-                e.detail.text = getString(s.message)
-                e.bar.visibility = View.GONE
-                e.buttons.addView(secondary(R.string.done) { sheetClose?.invoke() }, lp(0, WRAP, 1f))
-            }
-            else -> Unit
-        }
+        val now = Exports.running
+        val busy = now != null
+        if (busy != working) { working = busy; refreshClock(); stayAwake(); if (!busy) askForPictures() }
+        if (Exports.done !== last) { last = Exports.done; page?.reload() }
+        page?.update()
+        paintMini()
+        val t = blackText ?: return
+        val text = if (now == null) getString(if (Exports.done != null) R.string.export_done else R.string.export_failed) else listOf(
+            getString(if (now.paused) R.string.paused else if (now.item.compress) R.string.compressing else R.string.exporting),
+            getString(R.string.percent, (now.progress * 100).toInt()), WorkService.left(this, now.secondsLeft),
+        ).filter { it.isNotEmpty() }.joinToString("\n")
+        if (t.text.toString() != text) t.text = text
     }
 
     /** Without this, Samsung phones among others may put the app to sleep once the screen is off. */
@@ -1321,11 +1386,11 @@ class MainActivity : Activity() {
      */
     private fun stayAwake() {
         handler.removeCallbacks(goBlack)
-        val busy = working && (Exports.state as? Exports.State.Running)?.paused != true
+        val busy = working && Exports.running?.paused != true
         if (resumed && (busy || Session.state is Session.State.Loading)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             // Emulators, where the tests run, need much longer for everything
-            if (busy && blackView == null) handler.postDelayed(goBlack, if (Encoders.emulator) 300_000 else 90_000)
+            if (busy && blackView == null && prefs.getBoolean("black", true)) handler.postDelayed(goBlack, if (Encoders.emulator) 300_000 else 90_000)
         } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -1351,7 +1416,7 @@ class MainActivity : Activity() {
                 setOnClickListener { blacken(false) }
             }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
             handler.postDelayed(wander, 30_000)
-            showExport(Exports.state)
+            exportChanged()
         } else {
             root.removeView(blackView)
             blackView = null
@@ -1383,7 +1448,7 @@ class MainActivity : Activity() {
         val back = View(this).apply {
             if (scrim) setBackgroundColor(0xB3000000.toInt())
             contentDescription = getString(R.string.close)
-            setOnClickListener { if (Exports.state !is Exports.State.Running) sheetClose?.invoke() }
+            setOnClickListener { sheetClose?.invoke() }
         }
         sheets.addView(back, FrameLayout.LayoutParams(MATCH, MATCH))
         val p = FrameLayout.LayoutParams(if (wide) dp(440) else MATCH, WRAP, Gravity.BOTTOM or if (wide) Gravity.END else Gravity.CENTER_HORIZONTAL)
@@ -1410,6 +1475,7 @@ class MainActivity : Activity() {
         const val PICK = 1
         const val NOTIFY = 2
         const val PICK_VIDEO = 3
+        const val DELETE = 4
         const val SHAPE_CHANGES = ActivityInfo.CONFIG_ORIENTATION or ActivityInfo.CONFIG_SCREEN_SIZE or ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
             ActivityInfo.CONFIG_SCREEN_LAYOUT or ActivityInfo.CONFIG_DENSITY or ActivityInfo.CONFIG_FONT_SCALE
     }

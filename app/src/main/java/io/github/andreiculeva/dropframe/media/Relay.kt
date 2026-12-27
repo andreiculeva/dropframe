@@ -38,8 +38,13 @@ internal class Hand(private val relay: Relay, n: Int) : Thread("hand-$n") {
     /** Says that the work goes on, and that [done] microseconds of the part are finished. */
     fun beat(done: Long) {
         if (quit) throw Dismissed()
-        val now = SystemClock.uptimeMillis()
-        if (done > gone) { frames++; longest = maxOf(longest, now - seen) }
+        var now = SystemClock.uptimeMillis()
+        if (done > gone) {
+            frames++
+            longest = maxOf(longest, now - seen)
+            // To keep the phone cool, rest as long as the work took
+            if (relay.gentle) { sleep((now - seen).coerceIn(4, 120)); now = SystemClock.uptimeMillis() }
+        }
         seen = now
         gone = done
     }
@@ -84,17 +89,19 @@ internal class Hand(private val relay: Relay, n: Int) : Thread("hand-$n") {
  * touches a codec or the graphics chip, because those can stop answering for good. It watches the
  * hands instead: one that has gone silent is left behind, and a fresh one makes its part again.
  */
-internal class Relay(private val job: Job, private val count: Int, private var hands: Int, private val length: (Int) -> Long, val maker: () -> Maker) {
+internal class Relay(private val job: Job, private val count: Int, from: Int, private var hands: Int, private val length: (Int) -> Long, val maker: () -> Maker) {
     private val lock = Object()
     private val ready = HashMap<Int, Parcel>()
     private val again = TreeSet<Int>()
     private val tries = IntArray(count)
     private val crew = ArrayList<Hand>()
     private var hired = 0
-    private var next = 0
-    private var poured = 0
-    private var made = 0L
+    private var next = from
+    private var poured = from
+    private var made = (0 until from).sumOf { length(it) }
     private var trouble: Throwable? = null
+
+    val gentle get() = job.item.gentle
 
     /** Microseconds of video that are done. */
     val done: Long get() = synchronized(lock) { made + crew.sumOf { if (it.part >= 0) it.gone else 0L } }

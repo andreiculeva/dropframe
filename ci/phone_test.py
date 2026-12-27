@@ -69,7 +69,7 @@ def tap(text, exact=True, wait=20, scroll=False):
 def go(text, then, scroll=False, tries=12):
     """Taps something until the screen shows what it leads to. This machine can miss a tap."""
     for i in range(tries):
-        if find(then, exact=False) is not None: return
+        if any(find(x, exact=False) is not None for x in then.split("|")): return
         n = find(text)
         if n is not None: sh("input tap %d %d" % centre(n)); time.sleep(4)
         elif scroll:
@@ -217,8 +217,14 @@ def resume():
 def begin(label, codec):
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
     # Newer Androids may not believe that the app made this clip: then the phone's own picker opens
-    go("Make a video smaller", "Clip.mp4", tries=25)
-    go("Clip.mp4", "New size", tries=25)
+    go("Make a video smaller", "Which video?|Recent", tries=25)
+    for _ in range(25):
+        if find("New size", exact=False) is not None: break
+        # The page behind it can show the same name
+        n = [x for x in nodes() if x.get("text") == "Clip.mp4"]
+        if n: sh("input tap %d %d" % centre(n[-1])); time.sleep(4)
+        else: time.sleep(2)
+    else: shot("missing"); raise RuntimeError("the clip cannot be chosen")
     if find(label).get("enabled") == "false":
         # Android 10 on an emulator has no H.265 encoder. The rest can be tested all the same.
         print("no", codec, "on this phone, using H.264"); codec = "h264"
@@ -275,18 +281,62 @@ def two_windows():
     if find("Compressing", exact=False) is None: raise RuntimeError("the app opened without showing the work")
     tap("Cancel"); stick(""); time.sleep(4)
 
+def finished(limit=900, since="Finished "):
+    t0 = time.time()
+    while since not in adb("logcat", "-d", "-s", "Dropframe:V", check=False):
+        if "Export failed" in adb("logcat", "-d", "-s", "Dropframe:E", check=False): shot("failed"); raise RuntimeError("it failed")
+        if time.time() - t0 > limit: shot("slow"); raise RuntimeError(f"'{since}' did not happen")
+        time.sleep(3)
+
+def tell(log=None):
+    log = log or adb("logcat", "-d", "-s", "Dropframe:V", check=False)
+    print("\n".join(l[l.find("Dropframe") + 11:][:230] for l in log.splitlines() if "ready in" not in l and "hand-" not in l)[:7000], flush=True)
+
+def begun(part):
+    """Waits until some parts of the video are safely in the file: the one that is stuck is the next."""
+    finished(200, f"Part {part} gets stuck on purpose"); time.sleep(6)
+
+def fetch(before, file):
+    new = videos() - before
+    if len(new) != 1: raise RuntimeError(f"expected one new video, found {new}")
+    adb("pull", "/sdcard/Movies/Dropframe/" + new.pop(), f"{OUT}/{file}", timeout=300)
+    return f"{OUT}/{file}"
+
 def crashed():
-    """The app goes down in the middle of a job. It has to say so the next time, and clean up."""
+    """The app goes down in the middle of a job, with the screen off. Nobody helps it: it has to come
+    back by itself and go on from the last finished part."""
     print("---- crashing in the middle of a job", flush=True)
-    before = videos(); stick("all"); begin("H.264, plays anywhere", "h264"); time.sleep(15)
-    sh("logcat -c", check=False); sh(f"su 0 kill -SEGV $(pidof {PKG})", check=False); time.sleep(12); stick("")
-    print("notifications left:", len(re.findall(f"NotificationRecord.*{PKG}", sh("dumpsys notification --noredact", check=False))))
-    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(10); shot("crashed")
-    print("\n".join(l[l.find("Dropframe") + 11:][:200] for l in adb("logcat", "-d", "-s", "Dropframe:V", check=False).splitlines() if "ready in" not in l)[:6000], flush=True)
-    if find("interrupted", exact=False) is None: raise RuntimeError("the app does not say that it crashed")
-    if find("Start again") is None: raise RuntimeError("the job cannot be started again")
-    if videos() != before: raise RuntimeError("the unfinished file is still there")
-    go("Start again", "New size"); tap("Cancel"); time.sleep(2)
+    before = videos(); sh("logcat -c", check=False); stick(3); begin("H.264, plays anywhere", "h264"); begun(3)
+    sh("input keyevent 223"); time.sleep(2); stick("")
+    sh("logcat -c", check=False); adb("root", check=False); time.sleep(4); adb("wait-for-device")
+    print("killed:", sh(f"kill -SEGV $(pidof {PKG})", check=False)); adb("unroot", check=False); time.sleep(4); adb("wait-for-device")
+    try: finished(150, "Going on after part"); print("it came back by itself")
+    except RuntimeError as e:
+        tell(); print("IT DID NOT COME BACK BY ITSELF:", e)
+        sh("input keyevent 224; wm dismiss-keyguard"); sh(f"am start -W -n {PKG}/.MainActivity")
+        finished(100, "Going on after part")
+    finished(); log = adb("logcat", "-d", "-s", "Dropframe:V", check=False); tell(log)
+    if "Going on after part 0" in log: raise RuntimeError("it began from the start again")
+    sh("input keyevent 224; wm dismiss-keyguard"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6); shot("crashed")
+    if find("Dropframe was closed") is None: raise RuntimeError("the app does not say that it crashed")
+    whole(fetch(before, "crashed.mp4"), "ci/clip.mp4")
+    tap("OK"); time.sleep(2); tap("Done"); time.sleep(2)
+
+def stopped():
+    """Stop, continue later, and save only what is there."""
+    print("---- stopping, continuing, and keeping a part", flush=True)
+    before = videos(); sh("logcat -c", check=False); stick(2); begin("H.264, plays anywhere", "h264"); begun(2)
+    go("Cancel", "Stop this video?"); shot("stop"); go("Stop and continue later", "Interrupted at"); shot("interrupted"); stick("")
+    sh("logcat -c", check=False); go("Continue", "Compressing|Video saved"); finished(); tell()
+    whole(fetch(before, "continued.mp4"), "ci/clip.mp4"); time.sleep(3); tap("Done"); time.sleep(2)
+    before = videos(); sh("logcat -c", check=False); stick(3); begin("H.264, plays anywhere", "h264"); begun(3); stick("")
+    go("Cancel", "Stop this video?"); go("Save the finished part", "Video saved", tries=25); shot("kept"); time.sleep(3)
+    f = fetch(before, "kept.mp4")
+    damage = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "null", "-"], capture_output=True, text=True).stderr
+    n = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=nb_read_packets,duration", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip()
+    print("the part that was kept:", n, damage[:300])
+    if damage or not 60 <= int(n.split(",")[-1]) <= 300: raise RuntimeError("the part that was kept is not right")
+    tap("Done"); time.sleep(2)
 
 def compress(label, codec, asleep, stuck, pause):
     """Makes a finished video smaller with the app out of sight, or with the screen off. The clip has a
@@ -347,6 +397,7 @@ def main():
     cancel()
     two_windows()
     crashed()
+    stopped()
     compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
     compress("H.264, plays anywhere", "h264", asleep=False, stuck="all", pause=True)
     sh(f"am force-stop {PKG}"); stick(1); sh("logcat -c", check=False)

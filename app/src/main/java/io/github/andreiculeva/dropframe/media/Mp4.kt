@@ -6,30 +6,29 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
-import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Log
 import android.view.Surface
 import io.github.andreiculeva.dropframe.engine.RateKeeper
 import io.github.andreiculeva.dropframe.gl.EncoderGl
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-/** Something that takes a while and ends in a video. */
-abstract class Job {
+/** Something that takes a while and ends in a video. [item] is what is written down about it. */
+abstract class Job(val item: Shelf.Item) {
     @Volatile var cancelled = false
     /** While this is set, nothing is worked on and the phone's video chips are free. */
-    @Volatile var paused = false
+    @Volatile var paused = item.paused
     /** Set when one place went wrong again and again, and the job paused itself instead of giving up. */
     @Volatile var troubled = false
     /** How often something stopped answering and was replaced. */
@@ -38,9 +37,6 @@ abstract class Job {
 
     /** Length of the video. */
     abstract val seconds: Float
-    abstract val title: String
-    /** The video this is made from, if there is one. */
-    open val source: Uri? get() = null
     abstract fun run(progress: (Float) -> Unit): ExportResult
 }
 
@@ -101,52 +97,26 @@ internal class Parcel : Out {
     fun time(i: Int) = packets[i].info.presentationTimeUs
     fun packet(i: Int, to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) = to(ByteBuffer.wrap(packets[i].block), packets[i].info)
 
-    /** Whether both can be played as one stream. */
-    fun fits(other: MediaFormat): Boolean {
-        val f = format ?: return false
-        return listOf("csd-0", "csd-1", "csd-2").all { k -> f.getByteBuffer(k)?.duplicate()?.rewind() == other.getByteBuffer(k)?.duplicate()?.rewind() }
-    }
-
     private companion object { const val BLOCK = 1 shl 19 }
 }
 
-/** Puts encoded picture and sound into one file, holding back what arrives before every track is known. */
-internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) : Out {
-    private class Packet(val track: Int, val data: ByteBuffer, val info: MediaCodec.BufferInfo)
-
-    private val ids = intArrayOf(-1, -1)
-    private val waiting = ArrayList<Packet>()
-    var started = false
-        private set
-
-    override fun format(track: Int, f: MediaFormat) {
-        ids[track] = muxer.addTrack(f)
-        if (ids.count { it >= 0 } == tracks) {
-            muxer.start()
-            started = true
-            for (p in waiting.sortedBy { it.info.presentationTimeUs }) muxer.writeSampleData(ids[p.track], p.data, p.info)
-            waiting.clear()
-        }
-    }
-
-    override fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
-        if (started) { muxer.writeSampleData(ids[track], data, info); return }
-        val copy = ByteBuffer.allocate(info.size)
-        data.position(info.offset)
-        data.limit(info.offset + info.size)
-        copy.put(data).flip()
-        val i = MediaCodec.BufferInfo().apply { set(0, info.size, info.presentationTimeUs, info.flags) }
-        waiting.add(Packet(track, copy, i))
-    }
+/** Hands what an encoder made on to the file. */
+internal fun Film.write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
+    data.limit(info.offset + info.size)
+    data.position(info.offset)
+    packet(track, data, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0)
 }
 
-/**
- * A video encoder that [gl] draws into. [plain] picks Android's own encoder, for when the phone's
- * fails. [hands] is how many of these work at the same time.
- *
- * A thread of its own takes the finished packets away. If the drawing thread did that, both could end
- * up waiting for each other for good: the encoder for room to put a packet, the drawing for the encoder.
- */
+/** What a file has to say about a track, taken from what an encoder or another file says. */
+internal fun MediaFormat.setup(width: Int = 0, height: Int = 0): TrackSetup {
+    fun n(k: String) = if (containsKey(k)) runCatching { getInteger(k) }.getOrDefault(0) else 0
+    val parts = listOf("csd-0", "csd-1", "csd-2").mapNotNull { k -> getByteBuffer(k)?.duplicate()?.let { b -> b.rewind(); ByteArray(b.remaining()).also { b.get(it) } } }
+    return TrackSetup(
+        getString(MediaFormat.KEY_MIME)!!, width, height, n(MediaFormat.KEY_SAMPLE_RATE), n(MediaFormat.KEY_CHANNEL_COUNT), n(MediaFormat.KEY_BIT_RATE), parts,
+        n(MediaFormat.KEY_COLOR_RANGE) == MediaFormat.COLOR_RANGE_FULL,
+    )
+}
+
 /**
  * Codecs call back on one thread and are put away by another. Their buffers are not the app's own
  * memory: touching one after its codec has stopped takes the whole app down. So whoever works with a
@@ -277,37 +247,63 @@ internal class VideoEncoder(
 }
 
 /**
- * Creates a video in Movies/Dropframe, lets [write] fill it, and shows it in the gallery once it is whole.
- * If that breaks off, it starts over with the next, more careful attempt.
+ * Has [write] fill a video in Movies/Dropframe, and shows it in the gallery once it is whole. A video
+ * that was begun earlier is continued. If nothing works at all, it is tried again in a more careful way.
  */
-internal fun saveVideo(context: Context, job: Job, name: String, before: Long, attempts: Int, write: (MediaMuxer, Int) -> Unit): ExportResult {
+internal fun record(context: Context, job: Job, name: String, before: Long, attempts: Int, write: (Film, Int) -> Unit): ExportResult {
+    val item = job.item
     val resolver = context.contentResolver
-    val values = ContentValues().apply {
-        put(MediaStore.Video.Media.DISPLAY_NAME, name)
-        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-        put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Dropframe")
-        put(MediaStore.Video.Media.IS_PENDING, 1)
-    }
-    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("The gallery did not accept a new video")
-    fun attempt(n: Int) = resolver.openFileDescriptor(uri, "rwt")!!.use { fd: ParcelFileDescriptor ->
-        val muxer = MediaMuxer(fd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        try { write(muxer, n) } finally { runCatching { muxer.release() } }
-    }
-    try {
-        for (n in 0 until attempts) try {
-            attempt(n)
-            break
-        } catch (e: IllegalStateException) {
-            // CancellationException is one of these too
-            if (job.cancelled || e is CancellationException || n == attempts - 1) throw e
-            Log.w("Dropframe", "Attempt ${n + 1} broke off, starting over", e)
+    val notes = Shelf.notes(item)
+    var fd = item.out?.let { runCatching { resolver.openFileDescriptor(it, "rw") }.onFailure { x -> Log.w("Dropframe", "The unfinished file is gone", x) }.getOrNull() }
+    if (fd == null) {
+        notes.delete()
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Dropframe")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
         }
-        if (job.cancelled) throw CancellationException()
-        resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
-        val bytes = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
-        return ExportResult(uri, name, bytes, before)
-    } catch (e: Throwable) {
-        runCatching { resolver.delete(uri, null, null) }
-        throw e
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("The gallery did not accept a new video")
+        item.out = uri
+        Shelf.save()
+        fd = resolver.openFileDescriptor(uri, "rw") ?: error("The gallery did not open the new video")
     }
+    fd.use { f ->
+        Film(FileOutputStream(f.fileDescriptor).channel, notes).use { film ->
+            if (film.parts > 0) Log.i("Dropframe", "Going on after part ${film.parts}, with ${film.bytes / 1000} kB")
+            while (true) try {
+                write(film, item.attempt)
+                break
+            } catch (e: IllegalStateException) {
+                // CancellationException is one of these too
+                if (job.cancelled || e is CancellationException || item.attempt >= attempts - 1 || film.parts > 0) throw e
+                Log.w("Dropframe", "Attempt ${item.attempt + 1} broke off, starting over", e)
+                item.attempt++
+                film.reset()
+            }
+            if (job.cancelled) throw CancellationException()
+        }
+    }
+    return publish(context, item, name, before)
+}
+
+/** Makes a finished video visible to everybody. */
+internal fun publish(context: Context, item: Shelf.Item, name: String, before: Long): ExportResult {
+    val uri = item.out!!
+    context.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+    val bytes = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
+    return ExportResult(uri, name, bytes, before)
+}
+
+/** Closes an unfinished video where it is, so that the part that is there can be watched. */
+internal fun cutShort(context: Context, item: Shelf.Item): ExportResult {
+    val uri = item.out ?: error("Nothing there yet")
+    context.contentResolver.openFileDescriptor(uri, "rw")!!.use { f ->
+        Film(FileOutputStream(f.fileDescriptor).channel, Shelf.notes(item)).use { film ->
+            check(film.parts > 0) { "Nothing there yet" }
+            film.rotation = item.spec.optInt("rotation")
+            film.finish()
+        }
+    }
+    return publish(context, item, item.title, 0)
 }

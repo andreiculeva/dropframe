@@ -37,17 +37,19 @@ class WorkService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == PAUSE) (Exports.state as? Exports.State.Running)?.let { Exports.pause(!it.paused) }
-        if (intent?.action == CANCEL) { Exports.cancel(this); if (Session.state is Session.State.Loading) Session.close() }
+        val now = Exports.running
+        if (intent?.action == PAUSE && now != null) Exports.pause(!now.paused)
+        if (intent?.action == CANCEL) { if (now != null) Exports.stop(this, now.item); if (Session.state is Session.State.Loading) Session.close() }
         main.removeCallbacks(tick)
         main.post(tick)
-        return START_NOT_STICKY
+        // If the app goes down, Android starts this again, and what was interrupted goes on (see Past)
+        return if (now != null || Past.waking) START_STICKY else START_NOT_STICKY
     }
 
     private val tick = object : Runnable {
         override fun run() {
             if (!busy()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return }
-            hold((Exports.state as? Exports.State.Running)?.paused != true)
+            hold(Exports.running?.paused != true)
             getSystemService(NotificationManager::class.java).notify(NOTE, progress())
             main.postDelayed(this, 700)
         }
@@ -71,17 +73,20 @@ class WorkService : Service() {
         Exports.pause(true)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-        if (Exports.state is Exports.State.Running) tell(this, getString(R.string.paused), getString(R.string.six_hours))
+        if (Exports.running != null) tell(this, getString(R.string.paused), getString(R.string.six_hours))
     }
 
     private fun progress(): Notification {
-        val e = Exports.state
+        val e = Exports.running
         val l = Session.state
         val title: Int
         val p: Float
         var text = ""
-        if (e is Exports.State.Running) {
-            title = if (e.paused) R.string.paused else if (Exports.compressing) R.string.compressing else R.string.exporting
+        if (e == null && Past.waking) {
+            title = R.string.carrying_on
+            p = 0f
+        } else if (e != null) {
+            title = if (e.paused) R.string.paused else if (e.item.compress) R.string.compressing else R.string.exporting
             p = e.progress
             text = getString(R.string.percent, (p * 100).toInt())
             val left = left(this, e.secondsLeft)
@@ -102,11 +107,11 @@ class WorkService : Service() {
             .setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setContentIntent(openApp(this))
-        if (e is Exports.State.Running) {
+        if (e != null) {
             val pause = PendingIntent.getService(this, 3, Intent(this, WorkService::class.java).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             b.addAction(Notification.Action.Builder(null as Icon?, getString(if (e.paused) R.string.resume else R.string.pause), pause).build())
         }
-        b.addAction(Notification.Action.Builder(null as Icon?, getString(R.string.cancel), stop).build())
+        b.addAction(Notification.Action.Builder(null as Icon?, getString(if (e != null) R.string.stop else R.string.cancel), stop).build())
         // Otherwise Android 12 and later hold the notification back for ten seconds
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()
@@ -123,7 +128,7 @@ class WorkService : Service() {
         /** Whether the app is on screen; there is no need to notify someone who is looking at it. */
         var visible = false
 
-        private fun busy() = Exports.state is Exports.State.Running || Session.state is Session.State.Loading
+        private fun busy() = Exports.running != null || Past.waking || Session.state is Session.State.Loading
 
         fun start(context: Context) {
             val intent = Intent(context, WorkService::class.java)
@@ -166,17 +171,14 @@ class WorkService : Service() {
         }
 
         /** Tells the user that a video is ready, or that it failed, if the app is not on screen. */
-        fun finished(c: Context, s: Exports.State) {
-            if (visible || s is Exports.State.Idle) return
+        fun finished(c: Context, i: Shelf.Item, made: Exports.Done?, why: Why) {
+            if (visible) return
+            if (made == null) { tell(c, c.getString(R.string.export_failed), c.getString(why.text)); return }
             channels(c)
+            val watch = Intent(Intent.ACTION_VIEW).setDataAndType(made.result.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             val b = Notification.Builder(c, READY).setSmallIcon(R.drawable.ic_notification).setAutoCancel(true).setContentIntent(openApp(c))
-            if (s is Exports.State.Done) {
-                b.setContentTitle(c.getString(R.string.export_done)).setContentText(s.result.name)
-                val watch = Intent(Intent.ACTION_VIEW).setDataAndType(s.result.uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                b.addAction(Notification.Action.Builder(null as Icon?, c.getString(R.string.watch), PendingIntent.getActivity(c, 2, watch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
-            } else if (s is Exports.State.Failed) {
-                b.setContentTitle(c.getString(R.string.export_failed)).setContentText(c.getString(s.message)).setStyle(Notification.BigTextStyle().bigText(c.getString(s.message)))
-            }
+                .setContentTitle(c.getString(R.string.export_done)).setContentText(made.result.name)
+                .addAction(Notification.Action.Builder(null as Icon?, c.getString(R.string.watch), PendingIntent.getActivity(c, 2, watch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build())
             c.getSystemService(NotificationManager::class.java).notify(NOTE_READY, b.build())
         }
 

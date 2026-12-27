@@ -5,65 +5,64 @@ import android.app.ApplicationExitInfo
 import android.app.NotificationManager
 import android.content.ContentUris
 import android.content.Context
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.provider.MediaStore
 import android.util.Log
-import io.github.andreiculeva.dropframe.R
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
 /**
  * What became of the app the last time. If it goes down in the middle of a job, nothing of it is
- * left to say so. This keeps a note of the job on disk, and asks Android afterwards why the app ended.
+ * left to say so. This asks Android afterwards why the app ended, and has the work taken up again.
  */
 object Past {
-    /** [source] is the video that was being made smaller, or null if a new one was being made. */
-    class Broken(val title: String, val percent: Int, val source: Uri?)
-
-    /** [reason] says why the app was closed, [details] is for whoever fixes it. */
-    class Ending(val job: Broken?, val reason: Int, val details: String)
+    /** [why] the app was closed; [details] is for whoever fixes it. */
+    class Ending(val why: Why, val details: String)
 
     /** What there is to tell, until somebody has been told. */
     @Volatile var ending: Ending? = null
         private set
     var onKnown: (() -> Unit)? = null
+    /** True until it is decided what happens with the work that was interrupted. */
+    var waking = false
+        private set
 
     private fun prefs(c: Context) = c.getSharedPreferences("job", Context.MODE_PRIVATE)
     private fun report(c: Context) = File(c.filesDir, "crash.txt")
 
-    /** When the app starts: nothing can be running yet, so whatever the notes say about a job is about one that broke off. */
+    /** When the app starts. Nothing can be running yet, so whatever is written down as being worked on was interrupted. */
     fun begin(app: Context) {
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching { report(app).writeText("${stamp(System.currentTimeMillis())} in ${t.name}\n" + Log.getStackTraceString(e).take(9000)) }
             before?.uncaughtException(t, e)
         }
-        runCatching { app.getSystemService(NotificationManager::class.java).cancel(WorkService.NOTE) }
+        Shelf.open(app)
+        val broken = Shelf.items.firstOrNull { it.state == Shelf.State.WORKING }
+        waking = broken != null
+        // What a crash leaves behind in the notifications does not move any more
+        if (broken == null) runCatching { app.getSystemService(NotificationManager::class.java).cancel(WorkService.NOTE) }
         val p = prefs(app)
-        val job = p.getString("title", null)?.let { Broken(it, p.getInt("percent", 0), p.getString("source", null)?.let(Uri::parse)) }
         val seen = p.getLong("seen", 0)
         p.edit().clear().putLong("seen", System.currentTimeMillis()).apply()
         Thread({
-            runCatching { sweep(app) }.onFailure { Log.w("Dropframe", "Could not look for unfinished files", it) }
-            val found = runCatching { look(app, job, seen) }.onFailure { Log.w("Dropframe", "Could not find out how the app ended", it) }.getOrNull()
-                ?: job?.let { Ending(it, R.string.ended_other, "") }
-            if (found != null) {
-                Log.i("Dropframe", "The app ended early: ${app.getString(found.reason)}\n${found.details}")
-                ending = found
-                android.os.Handler(android.os.Looper.getMainLooper()).post { onKnown?.invoke() }
+            val found = runCatching { look(app, broken, seen) }.onFailure { Log.w("Dropframe", "Could not find out how the app ended", it) }.getOrNull()
+                ?: broken?.let { Ending(Why.SYSTEM, "") }
+            if (found != null) Log.i("Dropframe", "The app ended early: ${found.why}\n${found.details}")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                ending = found.takeIf { it?.why != Why.UPDATED }
+                waking = false
+                if (broken != null) Exports.wake(app, found!!.why)
+                onKnown?.invoke()
             }
+            runCatching { sweep(app) }.onFailure { Log.w("Dropframe", "Could not look for unfinished files", it) }
         }, "past").start()
     }
 
     fun told() { ending = null }
-
-    fun started(c: Context, title: String, source: Uri?) = prefs(c).edit().putString("title", title).putString("source", source?.toString()).putInt("percent", 0).apply()
-    fun progress(c: Context, percent: Int) = prefs(c).edit().putInt("percent", percent).apply()
-    fun ended(c: Context) = prefs(c).edit().remove("title").remove("source").remove("percent").apply()
 
     /** Deletes what is left of videos that were never finished. Nobody can see those files, but they can be huge. */
     private fun sweep(c: Context) {
@@ -75,11 +74,13 @@ object Past {
             putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(c.packageName))
             putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
         }, null) else @Suppress("DEPRECATION") c.contentResolver.query(MediaStore.setIncludePending(m), columns, which, arrayOf(c.packageName), null)
+        // Decoded tracks that nobody needs any more, and those of earlier versions
+        File(c.cacheDir, "pcm").deleteRecursively()
         rows?.use {
             while (it.moveToNext()) {
-                // A job that was started in the meantime has a file like this too
-                if (Exports.state is Exports.State.Running) return
-                val gone = c.contentResolver.delete(ContentUris.withAppendedId(m, it.getLong(0)), null, null)
+                val uri = ContentUris.withAppendedId(m, it.getLong(0))
+                if (Shelf.owns(uri)) continue
+                val gone = c.contentResolver.delete(uri, null, null)
                 Log.i("Dropframe", "Unfinished file ${it.getString(1)} deleted: ${gone > 0}")
             }
         }
@@ -87,16 +88,17 @@ object Past {
 
     private fun stamp(t: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(t))
 
-    private fun look(c: Context, job: Broken?, seen: Long): Ending? {
+    private fun look(c: Context, job: Shelf.Item?, seen: Long): Ending? {
         val text = StringBuilder("Dropframe ${c.packageManager.getPackageInfo(c.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
-        if (job != null) text.append("Job: ${if (job.source != null) "compressing" else "exporting"}, at ${job.percent}%\n")
-        var reason: Int? = null
+        if (job != null) text.append("Job: ${if (job.compress) "compressing" else "exporting"} to ${Orders.size(job)}, at ${job.percent}%, ${job.parts} parts done, way ${job.attempt}, went down ${job.crashes} times before\n")
+        var reason: Why? = null
         val own = report(c).takeIf { it.exists() }?.readText()
-        if (own != null) { text.append(own).append('\n'); reason = R.string.ended_crash; report(c).delete() }
+        if (own != null) { text.append(own).append('\n'); reason = Why.CRASH; report(c).delete() }
         if (Build.VERSION.SDK_INT >= 30) {
             val all = c.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8).filter { it.timestamp > seen && it.pid != Process.myPid() }
             for (e in all) {
-                val r = word(e.reason)
+                val updated = Build.VERSION.SDK_INT >= 34 && e.reason == ApplicationExitInfo.REASON_PACKAGE_UPDATED || e.description.orEmpty().let { "PackageUpdate" in it || "installPackage" in it }
+                val r = if (updated) Why.UPDATED to false else word(e.reason)
                 // The newest that says something. Being updated or put away only matters if a job was running.
                 if (reason == null && (r.second || job != null)) reason = r.first
                 text.append("\n${stamp(e.timestamp)}: reason ${e.reason}, status ${e.status}, importance ${e.importance}, ${e.pss / 1024} MB, ${e.description ?: ""}\n")
@@ -105,16 +107,16 @@ object Past {
                 }
             }
         }
-        return Ending(job, reason ?: if (job != null) R.string.ended_other else return null, text.toString().take(30_000))
+        return Ending(reason ?: if (job != null) Why.SYSTEM else return null, text.toString().take(30_000))
     }
 
     /** What a reason is called, and whether it is worth telling when no job was running. */
-    private fun word(reason: Int): Pair<Int, Boolean> = when (reason) {
-        ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> R.string.ended_crash to true
-        ApplicationExitInfo.REASON_ANR -> R.string.ended_frozen to true
-        ApplicationExitInfo.REASON_LOW_MEMORY -> R.string.ended_memory to false
-        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> R.string.ended_user to false
-        else -> R.string.ended_other to false
+    private fun word(reason: Int): Pair<Why, Boolean> = when (reason) {
+        ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE -> Why.CRASH to true
+        ApplicationExitInfo.REASON_ANR -> Why.FROZEN to true
+        ApplicationExitInfo.REASON_LOW_MEMORY -> Why.MEMORY to false
+        ApplicationExitInfo.REASON_USER_REQUESTED, ApplicationExitInfo.REASON_USER_STOPPED -> Why.CLOSED to false
+        else -> Why.SYSTEM to false
     }
 
     /** The threads that matter from a list of all of them. */

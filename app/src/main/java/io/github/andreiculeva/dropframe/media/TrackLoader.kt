@@ -44,8 +44,9 @@ class TrackLoader(private val context: Context, private val uri: Uri) {
     }
 
     private fun read(): Track {
-        val dir = File(context.cacheDir, "pcm").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
+        // Kept for as long as an unfinished video needs it, even if the app is closed in between
+        val dir = Shelf.sounds(context)
+        dir.listFiles()?.forEach { if (!Shelf.needs(it)) it.delete() }
         val file = File(dir, "track-${System.nanoTime()}.pcm")
         val began = System.nanoTime()
         var analyzer: Analyzer? = null

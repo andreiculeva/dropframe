@@ -13,107 +13,136 @@ import io.github.andreiculeva.dropframe.R
 import java.util.concurrent.CancellationException
 
 /**
- * The current export, if any. The work runs on its own thread and belongs to the app, not to the
- * screen: [WorkService] keeps the app alive while it runs. Main thread only.
+ * Works through the videos on the [Shelf], one after another. The work runs on its own thread and
+ * belongs to the app, not to the screen: [WorkService] keeps the app alive while it runs. Main thread only.
  */
 object Exports {
-    sealed class State {
-        object Idle : State()
-        /**
-         * [speed] is how many seconds of video are done per second right now, [average] since the start,
-         * [dark] while the screen was off; 0 while that is not clear yet. [rescues] counts how often
-         * something got stuck and was started again; [troubled] is set if that did not help.
-         */
-        class Running(
-            val progress: Float, val secondsLeft: Int, val speed: Float, val average: Float, val dark: Float,
-            val paused: Boolean, val troubled: Boolean, val rescues: Int,
-        ) : State()
-        class Done(val result: ExportResult, val took: Int) : State()
-        class Failed(val message: Int) : State()
-    }
+    /**
+     * [speed] is how many seconds of video are done per second right now, [average] since the start,
+     * [dark] while the screen was off; 0 while that is not clear yet. [rescues] counts how often
+     * something got stuck and was started again; [troubled] is set if that did not help.
+     */
+    class Running(
+        val item: Shelf.Item, val progress: Float, val secondsLeft: Int, val speed: Float, val average: Float, val dark: Float,
+        val paused: Boolean, val troubled: Boolean, val rescues: Int,
+    )
+
+    /** A video that has just been finished. */
+    class Done(val item: Shelf.Item, val result: ExportResult, val took: Int)
 
     private val main = Handler(Looper.getMainLooper())
     private var job: Job? = null
     private var worker: Thread? = null
+    private val leaving = HashMap<String, Thread>()
     @Volatile private var pulse = 0L
 
-    /** Whether this is a finished video being made smaller, rather than a new one. */
-    val compressing get() = job is Compressor
+    /** What is being worked on right now, or null. */
+    var running: Running? = null
+        private set
+    /** The last finished video, until somebody has seen it. */
+    var done: Done? = null
+    /** Called whenever any of this, or the list of unfinished videos, changes. */
+    var onChange: (() -> Unit)? = null
 
     /** What the time goes to, in percent. */
     val shares get() = job?.meter?.shares() ?: emptyList()
 
-    var state: State = State.Idle
-        private set
-    var onChange: (() -> Unit)? = null
+    /** Puts a new video at the end of the line. */
+    fun add(context: Context, i: Shelf.Item) {
+        Shelf.add(i)
+        next(context)
+        changed()
+    }
 
-    fun start(context: Context, e: Job) {
-        if (state is State.Running) return
+    /** Lets a video that was interrupted go on, before the ones that wait. */
+    fun go(context: Context, i: Shelf.Item, asked: Boolean = true) {
+        if (asked) { i.crashes = 0; i.carriedOn = Why.NONE }
+        i.state = Shelf.State.WAITING
+        i.paused = false
+        i.why = Why.NONE
+        Shelf.remove(i)
+        Shelf.add(i, first = true)
+        next(context)
+        changed()
+    }
+
+    /** Begins with the next one if nothing is being worked on. */
+    private fun next(context: Context) {
+        if (job != null || running != null) return
         val app = context.applicationContext
-        val before = worker
-        job = e
-        Past.started(app, e.title, e.source)
-        noted = 0
-        set(State.Running(0f, -1, 0f, 0f, 0f, false, false, 0))
+        val i = Shelf.next() ?: return
+        i.state = Shelf.State.WORKING
+        Shelf.save()
+        running = Running(i, i.percent / 100f, -1, 0f, 0f, 0f, false, false, 0)
         WorkService.start(app)
         pulse = SystemClock.uptimeMillis()
+        val before = worker
         worker = Thread({
             // Without this, Android may move the work to the slowest cores once the app is hidden
             Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
             // A cancelled job may still be putting its tools away
             runCatching { before?.join(8000) }
-            val gauge = Gauge(app, e)
-            val end: State = try {
-                val made = e.run { p ->
+            var made: Done? = null
+            var why = Why.NONE
+            try {
+                val e = Orders.job(app, i, app.getString(R.string.small_suffix))
+                main.post { if (running?.item === i) { job = e; e.paused = i.paused } else { e.cancelled = true } }
+                val gauge = Gauge(app, e)
+                val r = e.run { p ->
+                    if (!Shelf.items.contains(i)) e.cancelled = true
                     pulse = SystemClock.uptimeMillis()
-                    gauge.read(p)?.let { s -> main.post { if (job === e) { note(app, p); set(s) } } }
+                    gauge.read(p)?.let { s -> main.post { if (running?.item === i) { note(i, p); running = s; changed() } } }
                 }
-                Log.i("Dropframe", "Finished ${made.name}, ${made.bytes / 1000} kB, in ${gauge.worked().toInt()} s")
-                State.Done(made, gauge.worked().toInt())
+                Log.i("Dropframe", "Finished ${r.name}, ${r.bytes / 1000} kB, in ${gauge.worked().toInt()} s")
+                made = Done(i, r, gauge.worked().toInt())
             } catch (_: CancellationException) {
-                State.Idle
+                // Nobody is waiting for this any more
             } catch (x: Throwable) {
-                if (!e.cancelled) Log.e("Dropframe", "Export failed", x)
-                if (e.cancelled) State.Idle else State.Failed(when {
-                    isFull(x) -> R.string.error_disk_full
-                    x is SoundNotSupported -> R.string.error_sound
-                    e is Compressor -> R.string.error_compress
-                    else -> R.string.error_export
-                })
+                Log.e("Dropframe", "Export failed", x)
+                why = when {
+                    isFull(x) -> Why.FULL
+                    x is SoundNotSupported -> Why.SOUND
+                    x is SourceGone || x is SecurityException || x is java.io.FileNotFoundException -> Why.GONE
+                    i.compress -> Why.COMPRESS
+                    else -> Why.EXPORT
+                }
             }
-            main.post { if (job === e) leave(app, end) }
+            main.post { if (running?.item === i) leave(app, i, made, why) }
         }, "export").also { it.start() }
-        watch(app, e, SystemClock.uptimeMillis())
+        watch(app, i, SystemClock.uptimeMillis())
     }
 
-    private var noted = 0
+    private fun changed() { onChange?.invoke() }
 
     /** Should the app go down, this is how far it had got. */
-    private fun note(app: Context, p: Float) {
+    private fun note(i: Shelf.Item, p: Float) {
         val percent = (p * 100).toInt()
-        if (percent != noted) { noted = percent; Past.progress(app, percent) }
+        if (percent != i.percent) { i.percent = percent; Shelf.save() }
     }
 
-    private fun leave(app: Context, end: State) {
-        Past.ended(app)
-        set(end)
-        WorkService.finished(app, end)
+    private fun leave(app: Context, i: Shelf.Item, made: Done?, why: Why) {
+        running = null
         job = null
+        if (made != null) { done = made; Shelf.remove(app, i, published = true) }
+        else if (why != Why.NONE) { i.state = Shelf.State.STOPPED; i.why = why; Shelf.save() }
+        if (made != null || why != Why.NONE) WorkService.finished(app, i, made, why)
+        next(app)
+        changed()
     }
 
     /** The last resort: if even the thread that watches the others goes silent, the app does not stay locked. */
-    private fun watch(app: Context, e: Job, last: Long) {
+    private fun watch(app: Context, i: Shelf.Item, last: Long) {
         main.postDelayed({
-            if (job === e) {
+            if (running?.item === i) {
                 val now = SystemClock.uptimeMillis()
                 // This one was late too, so the phone had stopped the whole app for a while
                 if (now - last > 20_000) pulse = now
                 if (now - pulse > 150_000) {
                     Log.e("Dropframe", "The job itself has stopped answering")
-                    e.cancelled = true
+                    job?.cancelled = true
                     worker?.interrupt()
-                    leave(app, State.Failed(R.string.error_stuck))
-                } else watch(app, e, now)
+                    leave(app, i, null, Why.STUCK)
+                } else watch(app, i, now)
             }
         }, 5000)
     }
@@ -124,6 +153,7 @@ object Exports {
         private val began = SystemClock.elapsedRealtime()
         private val marks = ArrayDeque<Pair<Float, Float>>()     // time and progress over the last twenty seconds
         private var shown = 0L
+        private var first = -1f
         private var rest = 0f
         private var pausedAt = -1f
         private var darkTime = 0f
@@ -134,18 +164,19 @@ object Exports {
         private fun spent() = (SystemClock.elapsedRealtime() - began) / 1000f
         fun worked() = spent() - rest
 
-        fun read(p: Float): State? {
+        fun read(p: Float): Running? {
             // A few times a second is enough, however fast the frames go by
             val now = SystemClock.elapsedRealtime()
             if (now - shown < 200 && p < 1f) return null
             shown = now
+            if (first < 0) first = p
             if (e.paused) {
                 if (pausedAt < 0) pausedAt = spent()
-                return State.Running(p, -1, 0f, 0f, 0f, true, e.troubled, e.rescues)
+                return Running(e.item, p, -1, 0f, 0f, 0f, true, e.troubled, e.rescues)
             }
             if (pausedAt >= 0) { rest += spent() - pausedAt; pausedAt = -1f; marks.clear(); before = worked() to p; wasDark = false }
             val at = worked()
-            val clear = at > 4f && p * e.seconds > 2f
+            val clear = at > 4f && (p - first) * e.seconds > 2f
             // After a pause, unfinished parts are made again, so the progress can step back
             if (marks.isNotEmpty() && p < marks.last().second) marks.clear()
             marks.addLast(at to p)
@@ -158,33 +189,85 @@ object Exports {
             val (since, from) = marks.first()
             val speed = if (at - since > 1f) (p - from) * e.seconds / (at - since) else 0f
             val left = if (clear && speed > 0f) ((1 - p) * e.seconds / speed).toInt() else -1
-            return State.Running(
-                p, left, if (clear) speed else 0f, if (clear) p * e.seconds / at else 0f, if (darkTime > 5f) darkDone * e.seconds / darkTime else 0f,
+            return Running(
+                e.item, p, left, if (clear) speed else 0f, if (clear) (p - first) * e.seconds / at else 0f, if (darkTime > 5f) darkDone * e.seconds / darkTime else 0f,
                 false, false, e.rescues,
             )
         }
     }
 
     /** Takes effect at once, whatever state the work is in. It puts its tools away by itself. */
-    fun cancel(context: Context) {
-        val e = job ?: return
-        e.cancelled = true
-        worker?.interrupt()
-        leave(context.applicationContext, State.Idle)
+    fun cancel(context: Context, i: Shelf.Item) {
+        val app = context.applicationContext
+        if (running?.item === i) {
+            job?.cancelled = true
+            worker?.interrupt()
+            running = null
+            job = null
+        }
+        Shelf.remove(app, i, published = false)
+        next(app)
+        changed()
+    }
+
+    /** Puts the running one aside. What is done stays, and it can go on later. */
+    fun stop(context: Context, i: Shelf.Item) {
+        if (running?.item === i) {
+            job?.cancelled = true
+            worker?.let { it.interrupt(); leaving[i.id] = it }
+            running = null
+            job = null
+        }
+        i.state = Shelf.State.STOPPED
+        i.why = Why.NONE
+        Shelf.save()
+        next(context.applicationContext)
+        changed()
     }
 
     /** Pausing frees the phone's video chips; going on starts them afresh. */
     fun pause(on: Boolean) {
-        val e = job ?: return
-        val s = state as? State.Running ?: return
-        e.troubled = false
-        e.paused = on
-        set(State.Running(s.progress, -1, 0f, 0f, 0f, on, false, s.rescues))
+        val s = running ?: return
+        s.item.paused = on
+        Shelf.save()
+        job?.let { it.troubled = false; it.paused = on }
+        running = Running(s.item, s.progress, -1, 0f, 0f, 0f, on, false, s.rescues)
+        changed()
     }
 
-    fun clear() { if (state !is State.Running) set(State.Idle) }
+    /** Ends an interrupted video where it is, so that what is there can be watched. */
+    fun keep(context: Context, i: Shelf.Item, then: (Boolean) -> Unit) {
+        val app = context.applicationContext
+        val before = leaving.remove(i.id)
+        Thread {
+            // It may have been stopped just now, and its thread is still putting things away
+            runCatching { before?.join(10_000) }
+            val r = runCatching { cutShort(app, i) }.onFailure { Log.w("Dropframe", "Could not keep the finished part", it) }.getOrNull()
+            main.post { if (r != null) { done = Done(i, r, 0); Shelf.remove(app, i, published = true) }; changed(); then(r != null) }
+        }.start()
+    }
 
-    private fun set(s: State) { state = s; onChange?.invoke() }
+    /**
+     * After the app has started again: what was being worked on when it ended goes on by itself, unless
+     * it was closed on purpose, paused, or keeps going down at the same place.
+     */
+    fun wake(context: Context, ending: Why) {
+        val app = context.applicationContext
+        for (i in Shelf.items.toList()) if (i.state == Shelf.State.WORKING && running?.item !== i) {
+            val crashed = ending == Why.CRASH || ending == Why.FROZEN || ending == Why.MEMORY
+            if (i.parts > i.partsAtCrash) i.crashes = 0
+            i.partsAtCrash = i.parts
+            if (crashed) i.crashes++
+            // The faster ways come first; a phone that cannot take them gets the careful one
+            if (i.crashes >= 2 && i.attempt == 0) i.attempt = 1
+            i.state = Shelf.State.STOPPED
+            i.why = ending
+            if (ending != Why.CLOSED && !i.paused && i.crashes < 4) { i.carriedOn = ending; go(app, i, asked = false) }
+            else Shelf.save()
+        }
+        next(app)
+        changed()
+    }
 
     private fun isFull(e: Throwable): Boolean {
         var c: Throwable? = e

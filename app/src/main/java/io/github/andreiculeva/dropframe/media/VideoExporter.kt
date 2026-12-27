@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.media.MediaMuxer
 import android.os.SystemClock
 import android.util.Log
 import io.github.andreiculeva.dropframe.engine.Analysis
@@ -39,42 +38,40 @@ class ExportSpec(
  * Renders every frame, encodes picture and sound, and saves an MP4 to Movies/Dropframe. The picture is
  * made in parts of some seconds each, so that a part can be made again without losing the others.
  */
-class VideoExporter(private val context: Context, private val spec: ExportSpec) : Job() {
+class VideoExporter(private val context: Context, item: Shelf.Item, private val spec: ExportSpec) : Job(item) {
     override val seconds get() = spec.length
-    override val title get() = spec.title
     private val total = (spec.length * spec.fps).toInt().coerceAtLeast(1)
 
     override fun run(progress: (Float) -> Unit): ExportResult =
-        saveVideo(context, this, fileName(spec.title), 0, 2) { muxer, attempt -> encode(muxer, attempt > 0, progress) }
+        record(context, this, fileName(spec.title), 0, 2) { film, attempt -> encode(film, attempt > 0, progress) }
 
     private fun time(frame: Int) = frame * 1_000_000L / spec.fps
 
-    private fun encode(muxer: MediaMuxer, plain: Boolean, progress: (Float) -> Unit) {
+    private fun encode(film: Film, plain: Boolean, progress: (Float) -> Unit) {
         // About twenty megabytes each, which wait in memory until it is their turn
         val part = (20e6 * 8 / spec.bitrate).coerceIn(8.0, 40.0).coerceAtMost(maxOf(1.0, spec.length / 6.0))
         val each = (part * spec.fps).toInt().coerceAtLeast(1)
         val count = (total + each - 1) / each
-        val sink = Sink(muxer)
-        val sound = Sound(sink)
+        val sound = Sound(film)
         val budget = Budget(spec.bitrate, 1)
-        var known: MediaFormat? = null
-        val relay = Relay(this, count, 1, { time(minOf(total, (it + 1) * each)) - time(it * each) }) { Painter(each, plain, budget) }
+        if (film.parts > 0) budget.resume(film.weight(0), time(minOf(total, film.parts * each)))
+        val relay = Relay(this, count, film.parts, 1, { time(minOf(total, (it + 1) * each)) - time(it * each) }) { Painter(each, plain, budget) }
         val length = time(total).toFloat()
         val idle = { progress((relay.done / length).coerceIn(0f, 0.999f)) }
         Log.i("Dropframe", "Exporting $total frames at ${spec.width} x ${spec.height} in $count parts")
         try {
             relay.run({ i, p ->
-                val k = known ?: p.format!!.also { known = it; sink.format(0, it) }
-                check(p.fits(k)) { "Part $i does not fit the others" }
+                film.setup(0, p.format!!.setup(spec.width, spec.height))
                 for (n in 0 until p.count) {
                     sound.upTo(p.time(n) + 500_000, idle)
-                    p.packet(n) { data, info -> sink.write(0, data, info) }
+                    p.packet(n) { data, info -> film.write(0, data, info) }
                 }
+                film.commit(i + 1)
+                item.parts = i + 1
                 Log.i("Dropframe", "Exported ${minOf(total, (i + 1) * each)} of $total frames")
             }, idle)
             sound.upTo(Long.MAX_VALUE, idle)
-            check(sink.started) { "The encoder produced no video" }
-            muxer.stop()
+            film.finish()
             progress(1f)
         } finally {
             sound.close()
@@ -152,14 +149,14 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
      * The sound, encoded ahead of the picture on a thread of its own. Should its encoder stop
      * answering, a new one goes on where the last finished packet ended.
      */
-    private inner class Sound(private val sink: Sink) {
+    private inner class Sound(private val film: Film) {
         private val chunks = LinkedBlockingQueue<Pair<Parcel, Boolean>>(6)
         private var feeder: Feeder? = null
         private var now: Parcel? = null
         private var at = 0
         private var over = false
         private var known = false
-        private var last = -1L
+        private var last = film.last(1)
         private var tries = 0
 
         /** Writes all packets that begin at or before [us]. */
@@ -168,8 +165,8 @@ class VideoExporter(private val context: Context, private val spec: ExportSpec) 
                 val p = now
                 if (p != null && at < p.count) {
                     if (p.time(at) > us) return
-                    if (!known) { sink.format(1, p.format!!); known = true }
-                    p.packet(at++) { data, info -> sink.write(1, data, info) }
+                    if (!known) { film.setup(1, p.format!!.setup()); known = true }
+                    p.packet(at++) { data, info -> film.write(1, data, info) }
                     last = p.time(at - 1)
                     continue
                 }

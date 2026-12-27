@@ -161,27 +161,8 @@ object Session {
 
     private fun prefs() = app.getSharedPreferences("look", Context.MODE_PRIVATE)
 
-    private fun Palette.json() = JSONArray(listOf(bg, main, second, light))
-    private fun JSONArray.palette() = Palette(Palette.CUSTOM, getInt(0), getInt(1), getInt(2), getInt(3))
-
     private fun save() {
-        val l = look
-        val j = JSONObject()
-            .put("scenes", JSONArray(l.scenes.map { it.id }))
-            .put("palette", l.palette.id)
-            .put("custom", custom.json())
-            .put("colorMode", l.colorMode.name)
-            .put("cutRate", l.cutRate.name)
-            .put("blend", l.blend.name)
-            .put("variety", l.variety.toDouble())
-            .put("chaos", l.chaos.toDouble())
-            .put("lights", l.lights.toDouble())
-            .put("contrast", l.contrast.toDouble())
-            .put("fx", JSONArray(listOf(l.glitch, l.smear, l.glow, l.punch, l.flash, l.grain).map { it.toDouble() }))
-            .put("timecode", l.timecode)
-            .put("text", l.text)
-            .put("textPlace", l.textPlace.name)
-            .put("seed", l.seed)
+        val j = look.toJson().put("custom", custom.json())
             .put("shape", output.shape.name)
             .put("quality", output.quality)
             .put("fps", output.fps)
@@ -202,26 +183,54 @@ object Session {
             val fresh = Look()
             // Settings from before these existed: keep what was picked by hand, take the new effects
             val old = !j.has("chaos")
-            fun g(name: String) = j.getDouble(name).toFloat().coerceIn(0f, 1f)
             look = if (old) fresh.copy(
                 scenes = scenes.ifEmpty { Scene.entries.toSet() },
                 palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
                 timecode = j.getBoolean("timecode"), text = j.getString("text"), textPlace = TextPlace.valueOf(j.getString("textPlace")), seed = j.getLong("seed"),
-            ) else Look(
-                scenes = scenes.ifEmpty { Scene.entries.toSet() },
-                palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
-                colorMode = ColorMode.valueOf(j.getString("colorMode")),
-                cutRate = CutRate.valueOf(j.getString("cutRate")),
-                blend = Blend.valueOf(j.getString("blend")),
-                variety = g("variety"), chaos = g("chaos"), lights = g("lights"), contrast = g("contrast"),
-                glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),
-                timecode = j.getBoolean("timecode"),
-                text = j.getString("text"),
-                textPlace = TextPlace.valueOf(j.getString("textPlace")),
-                seed = j.getLong("seed"),
-            )
+            ) else lookFrom(j)
             output = Output(Shape.valueOf(j.getString("shape")), j.getInt("quality"), j.getInt("fps"), Part.valueOf(j.getString("part")),
                 j.optDouble("size", Rates.usual.toDouble()).toFloat().coerceIn(0f, 1f), if (j.optString("codec") == Codec.H264.name) Codec.H264 else Codec.H265)
         }.onFailure { Log.w("Dropframe", "Saved settings were unreadable", it) }
     }
+}
+
+private fun Palette.json() = JSONArray(listOf(bg, main, second, light))
+private fun JSONArray.palette() = Palette(Palette.CUSTOM, getInt(0), getInt(1), getInt(2), getInt(3))
+
+/** Everything about a look. The colours of a custom palette are stored with it. */
+internal fun Look.toJson(): JSONObject = JSONObject()
+    .put("scenes", JSONArray(scenes.map { it.id }))
+    .put("palette", palette.id)
+    .put("custom", palette.json())
+    .put("colorMode", colorMode.name)
+    .put("cutRate", cutRate.name)
+    .put("blend", blend.name)
+    .put("variety", variety.toDouble())
+    .put("chaos", chaos.toDouble())
+    .put("lights", lights.toDouble())
+    .put("contrast", contrast.toDouble())
+    .put("fx", JSONArray(listOf(glitch, smear, glow, punch, flash, grain).map { it.toDouble() }))
+    .put("timecode", timecode)
+    .put("text", text)
+    .put("textPlace", textPlace.name)
+    .put("seed", seed)
+
+internal fun lookFrom(j: JSONObject): Look {
+    val fx = j.getJSONArray("fx")
+    fun f(i: Int) = fx.getDouble(i).toFloat().coerceIn(0f, 1f)
+    fun g(name: String) = j.getDouble(name).toFloat().coerceIn(0f, 1f)
+    val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
+    return Look(
+        scenes = scenes.ifEmpty { Scene.entries.toSet() },
+        palette = if (j.getString("palette") == Palette.CUSTOM) j.getJSONArray("custom").palette() else Palette.byId(j.getString("palette")) ?: Palette.mix,
+        colorMode = ColorMode.valueOf(j.getString("colorMode")),
+        cutRate = CutRate.valueOf(j.getString("cutRate")),
+        blend = Blend.valueOf(j.getString("blend")),
+        variety = g("variety"), chaos = g("chaos"), lights = g("lights"), contrast = g("contrast"),
+        glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),
+        timecode = j.getBoolean("timecode"),
+        text = j.getString("text"),
+        textPlace = TextPlace.valueOf(j.getString("textPlace")),
+        seed = j.getLong("seed"),
+    )
 }

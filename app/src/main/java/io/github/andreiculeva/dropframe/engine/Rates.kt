@@ -100,6 +100,9 @@ class Budget(private val target: Int, private val hands: Int) {
     private var debt = 0.0
     private var gain = 1.0
 
+    /** Goes on with a video of which [bytes] for [us] microseconds are already there. */
+    fun resume(bytes: Long, us: Long) { debt = bytes * 8.0 - target * (us / 1e6) }
+
     @Synchronized fun keeper(start: Long) = RateKeeper(target, start, debt / hands, gain)
 
     @Synchronized fun settle(k: RateKeeper, us: Long) {
