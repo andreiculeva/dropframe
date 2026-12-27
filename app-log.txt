@@ -1,0 +1,373 @@
+--------- beginning of main
+12-27 16:08:52.859 I/Dropframe( 3660): speakers ready in 641 ms
+12-27 16:08:57.077 I/Dropframe( 3660): doodles ready in 665 ms
+12-27 16:09:04.910 I/Dropframe( 3660): lasers ready in 4088 ms
+12-27 16:09:09.325 I/Dropframe( 3660): aurora ready in 4285 ms
+12-27 16:09:17.145 I/Dropframe( 3660): vinyl ready in 4369 ms
+12-27 16:09:33.507 I/Dropframe( 3660): skull ready in 4211 ms
+12-27 16:09:41.798 I/Dropframe( 3660): crawler ready in 4970 ms
+12-27 16:09:47.136 I/Dropframe( 3660): jelly ready in 5121 ms
+12-27 16:09:52.505 I/Dropframe( 3660): swarm ready in 4531 ms
+12-27 16:09:58.577 I/Dropframe( 3660): smoke ready in 5752 ms
+12-27 16:10:07.392 I/Dropframe( 3660): arc ready in 5225 ms
+12-27 16:10:13.826 I/Dropframe( 3660): coral ready in 6271 ms
+12-27 16:10:22.129 I/Dropframe( 3660): shatter ready in 4284 ms
+12-27 16:10:29.254 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:10:29.337 I/Dropframe( 3660): Speed hints are on
+12-27 16:10:29.348 I/Dropframe( 3660): Speed hints are on
+12-27 16:10:29.364 I/Dropframe( 3660): Speed hints are on
+12-27 16:10:29.634 I/Dropframe( 3660): circuit ready in 6700 ms
+12-27 16:10:36.018 I/Dropframe( 3660): Encoding with c2.android.avc.encoder at 969 kbps, asking for 969
+12-27 16:10:36.022 I/Dropframe( 3660): Encoding with c2.android.avc.encoder at 969 kbps, asking for 969
+12-27 16:10:36.033 I/Dropframe( 3660): Encoding with c2.android.avc.encoder at 969 kbps, asking for 969
+12-27 16:10:36.440 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:10:36.440 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:10:36.441 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:10:36.457 W/Dropframe( 3660): Part 2 gets stuck on purpose
+12-27 16:10:36.459 W/Dropframe( 3660): Part 1 gets stuck on purpose
+12-27 16:10:36.460 W/Dropframe( 3660): Part 0 gets stuck on purpose
+12-27 16:10:57.622 I/Dropframe( 3660): speakers ready in 329 ms
+12-27 16:11:05.943 I/Dropframe( 3660): doodles ready in 4083 ms
+12-27 16:11:09.612 I/Dropframe( 3660): lasers ready in 3604 ms
+12-27 16:11:13.273 I/Dropframe( 3660): aurora ready in 3396 ms
+12-27 16:11:16.776 I/Dropframe( 3660): vinyl ready in 166 ms
+12-27 16:11:22.566 I/Dropframe( 3660): skull ready in 419 ms
+12-27 16:11:33.050 I/Dropframe( 3660): crawler ready in 5415 ms
+12-27 16:11:37.656 I/Dropframe( 3660): jelly ready in 3956 ms
+12-27 16:11:41.188 I/Dropframe( 3660): swarm ready in 3353 ms
+12-27 16:11:45.039 I/Dropframe( 3660): smoke ready in 3664 ms
+12-27 16:11:49.342 I/Dropframe( 3660): arc ready in 3930 ms
+12-27 16:11:54.262 I/Dropframe( 3660): coral ready in 3535 ms
+12-27 16:11:59.351 I/Dropframe( 3660): shatter ready in 276 ms
+12-27 16:12:03.322 I/Dropframe( 3660): circuit ready in 3780 ms
+12-27 16:12:07.772 I/Dropframe( 3660): helix ready in 4095 ms
+12-27 16:12:14.719 I/Dropframe( 3660): planet ready in 4067 ms
+12-27 16:12:18.832 I/Dropframe( 3660): warp ready in 3945 ms
+12-27 16:12:26.354 I/Dropframe( 3660): stairs ready in 4007 ms
+12-27 16:12:31.317 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:12:31.323 I/Dropframe( 3660): Speed hints are on
+12-27 16:12:31.500 I/Dropframe( 3660): Speed hints are on
+12-27 16:12:31.507 I/Dropframe( 3660): Speed hints are on
+12-27 16:12:36.172 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:12:36.185 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:12:36.204 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:12:36.263 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:12:36.267 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:12:36.311 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:12:36.333 W/Dropframe( 3660): Part 2 gets stuck on purpose
+12-27 16:12:46.455 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 964
+12-27 16:12:46.510 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:12:47.264 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 959
+12-27 16:12:47.324 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:12:51.210 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:12:51.268 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:13:21.416 W/Dropframe( 3660): Part 2 stopped answering, starting it again
+12-27 16:13:21.421 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   hand-0 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:13:21.422 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.422 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:13:21.473 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 948
+12-27 16:13:21.494 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:13:23.738 I/Dropframe( 3660): Finished Clip (small).mp4, 1915 kB, in 57 s
+12-27 16:13:43.060 I/Dropframe( 3660): speakers ready in 69 ms
+12-27 16:13:48.386 I/Dropframe( 3660): doodles ready in 240 ms
+12-27 16:13:54.346 I/Dropframe( 3660): lasers ready in 233 ms
+12-27 16:14:01.793 I/Dropframe( 3660): aurora ready in 3918 ms
+12-27 16:14:09.361 I/Dropframe( 3660): vinyl ready in 3635 ms
+12-27 16:14:13.857 I/Dropframe( 3660): skull ready in 4302 ms
+12-27 16:14:25.720 I/Dropframe( 3660): crawler ready in 423 ms
+12-27 16:14:31.561 I/Dropframe( 3660): jelly ready in 159 ms
+12-27 16:14:35.436 I/Dropframe( 3660): swarm ready in 3625 ms
+12-27 16:14:42.313 I/Dropframe( 3660): smoke ready in 3665 ms
+12-27 16:14:48.649 I/Dropframe( 3660): arc ready in 5180 ms
+12-27 16:14:54.251 I/Dropframe( 3660): coral ready in 5405 ms
+12-27 16:14:58.107 I/Dropframe( 3660): shatter ready in 3651 ms
+12-27 16:15:03.953 I/Dropframe( 3660): circuit ready in 4922 ms
+12-27 16:15:10.825 I/Dropframe( 3660): helix ready in 5360 ms
+12-27 16:15:18.546 I/Dropframe( 3660): planet ready in 3737 ms
+12-27 16:15:21.985 I/Dropframe( 3660): warp ready in 3256 ms
+12-27 16:15:24.111 I/Dropframe( 3660): stairs ready in 1936 ms
+12-27 16:15:28.362 I/Dropframe( 3660): gears ready in 573 ms
+12-27 16:15:39.709 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:15:39.747 I/Dropframe( 3660): Speed hints are on
+12-27 16:15:39.838 I/Dropframe( 3660): Speed hints are on
+12-27 16:15:39.855 I/Dropframe( 3660): Speed hints are on
+12-27 16:15:40.114 I/Dropframe( 3660): digits ready in 6592 ms
+12-27 16:15:40.520 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:15:40.529 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:15:40.902 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:15:44.869 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:15:45.060 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:15:45.318 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:16:02.840 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 967
+12-27 16:16:02.887 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:16:02.907 W/Dropframe( 3660): Part 3 gets stuck on purpose
+12-27 16:16:03.927 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:16:03.956 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:16:04.167 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:16:04.286 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:16:14.901 W/Dropframe( 3660): Part 3 stopped answering, starting it again
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-2 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:16:14.902 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.902 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:16:14.942 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 948
+12-27 16:16:14.961 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:16:24.558 I/Dropframe( 3660): Finished Clip (small).mp4, 1914 kB, in 45 s
+12-27 16:16:46.333 I/Dropframe( 3660): speakers ready in 342 ms
+12-27 16:16:51.114 I/Dropframe( 3660): doodles ready in 282 ms
+12-27 16:16:55.028 I/Dropframe( 3660): lasers ready in 3569 ms
+12-27 16:16:59.645 I/Dropframe( 3660): aurora ready in 4347 ms
+12-27 16:17:05.649 I/Dropframe( 3660): vinyl ready in 4977 ms
+12-27 16:17:11.175 I/Dropframe( 3660): skull ready in 4885 ms
+12-27 16:17:14.937 I/Dropframe( 3660): crawler ready in 412 ms
+12-27 16:17:20.269 I/Dropframe( 3660): jelly ready in 297 ms
+12-27 16:17:23.897 I/Dropframe( 3660): swarm ready in 3457 ms
+12-27 16:17:27.948 I/Dropframe( 3660): smoke ready in 3891 ms
+12-27 16:17:35.717 I/Dropframe( 3660): arc ready in 424 ms
+12-27 16:17:39.013 I/Dropframe( 3660): coral ready in 3083 ms
+12-27 16:17:42.776 I/Dropframe( 3660): shatter ready in 3607 ms
+12-27 16:17:46.538 I/Dropframe( 3660): circuit ready in 3575 ms
+12-27 16:17:49.657 I/Dropframe( 3660): helix ready in 275 ms
+12-27 16:17:55.901 I/Dropframe( 3660): planet ready in 2782 ms
+12-27 16:18:03.850 I/Dropframe( 3660): warp ready in 3573 ms
+12-27 16:18:07.841 I/Dropframe( 3660): stairs ready in 3419 ms
+12-27 16:18:13.035 I/Dropframe( 3660): gears ready in 4998 ms
+12-27 16:18:16.698 I/Dropframe( 3660): digits ready in 3336 ms
+12-27 16:18:24.975 I/Dropframe( 3660): scope ready in 4383 ms
+12-27 16:18:28.937 I/Dropframe( 3660): ribbons ready in 3785 ms
+12-27 16:18:32.862 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:18:32.879 I/Dropframe( 3660): Speed hints are on
+12-27 16:18:32.958 I/Dropframe( 3660): Speed hints are on
+12-27 16:18:32.959 I/Dropframe( 3660): Speed hints are on
+12-27 16:18:33.444 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:18:33.832 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:18:33.837 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:18:34.072 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:18:34.075 I/Dropframe( 3660): blobs ready in 4962 ms
+12-27 16:18:35.976 W/Dropframe( 3660): Part 1 gets stuck on purpose
+12-27 16:18:36.525 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:18:36.537 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:18:47.643 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 967
+12-27 16:18:47.838 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:18:48.907 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 962
+12-27 16:18:48.988 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:19:19.169 W/Dropframe( 3660): Part 1 stopped answering, starting it again
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-2 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.170 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:19:19.201 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 954
+12-27 16:19:19.222 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:19:21.625 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 950
+12-27 16:19:21.652 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:19:23.963 I/Dropframe( 3660): Finished Clip (small).mp4, 1920 kB, in 51 s
+12-27 16:19:44.626 I/Dropframe( 3660): speakers ready in 166 ms
+12-27 16:19:53.064 I/Dropframe( 3660): doodles ready in 81 ms
+12-27 16:19:57.130 I/Dropframe( 3660): lasers ready in 3878 ms
+12-27 16:20:05.740 I/Dropframe( 3660): aurora ready in 4558 ms
+12-27 16:20:10.030 I/Dropframe( 3660): vinyl ready in 4048 ms
+12-27 16:20:16.677 I/Dropframe( 3660): skull ready in 6511 ms
+12-27 16:20:22.969 I/Dropframe( 3660): crawler ready in 524 ms
+12-27 16:20:26.755 I/Dropframe( 3660): jelly ready in 158 ms
+12-27 16:20:30.763 I/Dropframe( 3660): swarm ready in 3723 ms
+12-27 16:20:34.766 I/Dropframe( 3660): smoke ready in 3742 ms
+12-27 16:20:43.435 I/Dropframe( 3660): arc ready in 4297 ms
+12-27 16:20:47.459 I/Dropframe( 3660): coral ready in 3768 ms
+12-27 16:20:54.194 I/Dropframe( 3660): shatter ready in 5101 ms
+12-27 16:21:00.053 I/Dropframe( 3660): circuit ready in 4782 ms
+12-27 16:21:04.251 I/Dropframe( 3660): helix ready in 3854 ms
+12-27 16:21:13.107 I/Dropframe( 3660): planet ready in 3822 ms
+12-27 16:21:16.467 I/Dropframe( 3660): warp ready in 3033 ms
+12-27 16:21:20.273 I/Dropframe( 3660): stairs ready in 3628 ms
+12-27 16:21:23.544 I/Dropframe( 3660): gears ready in 3099 ms
+12-27 16:21:27.084 I/Dropframe( 3660): digits ready in 3258 ms
+12-27 16:21:30.987 I/Dropframe( 3660): scope ready in 3726 ms
+12-27 16:21:34.828 I/Dropframe( 3660): ribbons ready in 3607 ms
+12-27 16:21:35.445 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:21:35.460 I/Dropframe( 3660): Speed hints are on
+12-27 16:21:35.472 I/Dropframe( 3660): Speed hints are on
+12-27 16:21:35.476 I/Dropframe( 3660): Speed hints are on
+12-27 16:21:39.626 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:21:40.000 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:21:40.229 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:21:40.232 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:21:40.232 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:21:40.624 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:21:58.210 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 962
+12-27 16:21:58.239 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 962
+12-27 16:21:58.297 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:21:58.364 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:21:58.407 W/Dropframe( 3660): Part 4 gets stuck on purpose
+12-27 16:21:58.655 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:21:58.761 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:22:10.479 W/Dropframe( 3660): Part 4 stopped answering, starting it again
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-1 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.479 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.479 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:22:10.480 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:22:10.480 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.480 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:22:10.514 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 950
+12-27 16:22:10.534 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:22:12.941 I/Dropframe( 3660): Finished Clip (small).mp4, 1921 kB, in 38 s
+12-27 16:22:36.835 I/Dropframe( 3660): speakers ready in 510 ms
+12-27 16:22:41.419 I/Dropframe( 3660): doodles ready in 277 ms
+12-27 16:22:48.232 I/Dropframe( 3660): lasers ready in 6623 ms
+12-27 16:22:51.997 I/Dropframe( 3660): aurora ready in 3447 ms
+12-27 16:22:55.180 I/Dropframe( 3660): vinyl ready in 229 ms
+12-27 16:23:03.468 I/Dropframe( 3660): skull ready in 4529 ms
+12-27 16:23:06.787 I/Dropframe( 3660): crawler ready in 400 ms
+12-27 16:23:10.494 I/Dropframe( 3660): jelly ready in 196 ms
+12-27 16:23:18.385 I/Dropframe( 3660): swarm ready in 4016 ms
+12-27 16:23:22.231 I/Dropframe( 3660): smoke ready in 3715 ms
+12-27 16:23:30.212 I/Dropframe( 3660): arc ready in 3859 ms
+12-27 16:23:34.383 I/Dropframe( 3660): coral ready in 3616 ms
+12-27 16:23:40.132 I/Dropframe( 3660): shatter ready in 5397 ms
+12-27 16:23:43.754 I/Dropframe( 3660): circuit ready in 3456 ms
+12-27 16:23:50.492 I/Dropframe( 3660): helix ready in 4794 ms
+12-27 16:23:56.031 I/Dropframe( 3660): planet ready in 4510 ms
+12-27 16:23:59.474 I/Dropframe( 3660): warp ready in 3269 ms
+12-27 16:24:06.996 I/Dropframe( 3660): stairs ready in 3778 ms
+12-27 16:24:11.212 I/Dropframe( 3660): gears ready in 4046 ms
+12-27 16:24:18.185 I/Dropframe( 3660): digits ready in 3724 ms
+12-27 16:24:22.637 I/Dropframe( 3660): scope ready in 4054 ms
+12-27 16:24:23.026 I/Dropframe( 3660): Compressing 6 parts, 3 at a time, reading directly
+12-27 16:24:23.045 I/Dropframe( 3660): Speed hints are on
+12-27 16:24:24.866 I/Dropframe( 3660): Speed hints are on
+12-27 16:24:24.879 I/Dropframe( 3660): Speed hints are on
+12-27 16:24:29.240 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:29.249 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:29.461 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:29.658 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:29.667 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:29.699 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:45.692 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 967
+12-27 16:24:45.738 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:48.324 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:24:48.541 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:24:48.824 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:48.834 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:48.844 W/Dropframe( 3660): Part 5 gets stuck on purpose
+12-27 16:25:00.939 W/Dropframe( 3660): Part 5 stopped answering, starting it again
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-0 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   hand-2 TIMED_WAITING: Object.wait < Object.wait < W.h < G.run
+12-27 16:25:00.940 W/Dropframe( 3660):   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.940 W/Dropframe( 3660):   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:00.976 I/Dropframe( 3660): Encoding with c2.android.hevc.encoder at 969 kbps, asking for 950
+12-27 16:25:00.993 I/Dropframe( 3660): Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:25:03.294 I/Dropframe( 3660): Finished Clip (small).mp4, 1920 kB, in 40 s
+12-27 16:25:22.193 I/Dropframe( 3660): speakers ready in 275 ms
+12-27 16:25:28.731 I/Dropframe( 3660): doodles ready in 427 ms
+12-27 16:25:34.156 I/Dropframe( 3660): lasers ready in 277 ms
+12-27 16:25:41.675 I/Dropframe( 3660): aurora ready in 3446 ms
+12-27 16:25:45.757 I/Dropframe( 3660): vinyl ready in 3604 ms
+12-27 16:25:50.615 I/Dropframe( 3660): skull ready in 4530 ms
