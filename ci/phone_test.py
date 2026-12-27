@@ -132,6 +132,11 @@ def export_first():
         if n is not None: sh("input tap %d %d" % centre(n))
         time.sleep(5)
     shot("exporting")
+    go("Black screen", "Touch to go back"); shot("black")
+    for _ in range(6):
+        sh("input tap 270 500"); time.sleep(3)
+        if find("Black screen") is not None: break
+    else: raise RuntimeError("the black screen does not go away")
     # Leave the app and do not come back: the export has to finish by itself
     sh("input keyevent HOME"); time.sleep(4)
     t0 = time.time()
@@ -149,8 +154,10 @@ def export_first():
         time.sleep(4)
     print("exported in the background in %.0f s" % (time.time() - t0))
     sh("cmd statusbar expand-notifications"); time.sleep(3); shot("ready"); sh("cmd statusbar collapse"); time.sleep(1)
-    sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
-    if find("Video saved") is None: raise RuntimeError("the app does not show the finished video")
+    for _ in range(6):
+        sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
+        if find("Video saved") is not None: break
+    else: raise RuntimeError("the app does not show the finished video")
     shot("saved")
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
@@ -202,8 +209,7 @@ def compress(label, codec, asleep):
         n = find("Compress")
         if n is not None: sh("input tap %d %d" % centre(n))
         time.sleep(2)
-    if asleep: tap("Black screen", wait=8); shot("black"); sh("input keyevent 223")
-    else: shot("compressing"); sh("input keyevent HOME")
+    shot("compressing"); sh("input keyevent 223" if asleep else "input keyevent HOME")
     t0 = time.time()
     while True:
         alive()
