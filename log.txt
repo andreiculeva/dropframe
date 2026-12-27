@@ -1,0 +1,139 @@
+12-27 16:22:48.545   552  1174 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.andreiculeva.dropframe/.MainActivity} with LAUNCH_SINGLE_TOP from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-27 16:22:48.551   909   958 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity}
+12-27 16:22:54.675  3590  3611 I Dropframe: coral ready in 5398 ms
+12-27 16:22:58.935  3590  3611 I Dropframe: shatter ready in 207 ms
+12-27 16:23:05.539  3590  3611 I Dropframe: circuit ready in 107 ms
+12-27 16:23:12.628  3590  3611 I Dropframe: helix ready in 6447 ms
+12-27 16:23:25.697  3590  3611 I Dropframe: planet ready in 6096 ms
+12-27 16:23:29.698  3590  3611 I Dropframe: warp ready in 3803 ms
+12-27 16:23:33.748  3590  3611 I Dropframe: stairs ready in 3847 ms
+12-27 16:23:42.271  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:23:42.420  3590  3611 I Dropframe: gears ready in 4402 ms
+12-27 16:23:42.632  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:23:54.306  3590  3611 I Dropframe: digits ready in 5514 ms
+12-27 16:23:58.102  3590  3611 I Dropframe: scope ready in 553 ms
+12-27 16:24:05.445  3590  3611 I Dropframe: ribbons ready in 6053 ms
+12-27 16:24:09.503  3590  3611 I Dropframe: blobs ready in 3861 ms
+12-27 16:24:18.275  3590  3611 I Dropframe: fractal ready in 4626 ms
+12-27 16:24:22.959  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/.pending-1798993462-Clip (small).mp4. Uid: 10209
+12-27 16:24:22.965  3590  6403 D MPEG4Writer: PreAllocation enabled
+12-27 16:24:22.975  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:24:23.107  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:24:23.184  3590  3611 I Dropframe: julia ready in 4743 ms
+12-27 16:24:23.254  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:24:23.270  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip.mp4. Uid: 10209
+12-27 16:24:23.281  3590  6403 I Dropframe: Compressing 6 parts, 3 at a time, reading directly
+12-27 16:24:23.287  3590  6406 I Dropframe: Speed hints are on
+12-27 16:24:25.332  3590  6405 I Dropframe: Speed hints are on
+12-27 16:24:25.361  3590  6404 I Dropframe: Speed hints are on
+12-27 16:24:25.366   552  1754 I ActivityManager: Background started FGS: Allowed [callingPackage: io.github.andreiculeva.dropframe; callingUid: 10209; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=io.github.andreiculeva.dropframe/.media.WorkService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:35; callerTargetSdkVersion:35; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 16:24:25.645  3590  3594 I uleva.dropframe: Background concurrent mark compact GC freed 1803KB AllocSpace bytes, 76(10072KB) LOS objects, 49% free, 7613KB/14MB, paused 108us,51.396ms total 261.144ms
+12-27 16:24:26.040  3590  6406 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:26.290  3590  6405 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:26.299  3590  6404 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 969
+12-27 16:24:26.702  3590  6406 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:27.546  3590  6404 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:27.559  3590  6405 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:52.715  3590  6404 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 967
+12-27 16:24:52.799  3590  6403 D MPEG4Writer: fpathconf _PC_FILESIZEBITS:64
+12-27 16:24:52.799  3590  6403 D MPEG4Writer: File size limit set to 4503599627370495 bytes implicitly
+12-27 16:24:52.799  3590  6403 D MPEG4Writer: MP4WtrCtrlHlpLooper Started
+12-27 16:24:52.799  3590  6403 I MPEG4Writer: limits: 4503599627370495/0 bytes/us, bit rate: -1 bps and the estimated moov size 3192 bytes
+12-27 16:24:52.799  3590  6528 I MPEG4Writer: setStartTimestampUs: 0
+12-27 16:24:52.799  3590  6528 I MPEG4Writer: Earliest track starting time: 0
+12-27 16:24:52.800  3590  6529 I MPEG4Writer: setStartTimestampUs: 0
+12-27 16:24:53.119  3590  6404 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:53.693  3590  6405 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 962
+12-27 16:24:54.111  3590  6405 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:55.270  3590  6406 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:24:55.970  3590  6406 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:24:56.105  3590  6406 W Dropframe: Part 5 gets stuck on purpose
+12-27 16:25:07.971  3590  6403 W Dropframe: Part 5 stopped answering, starting it again
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-0 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-0 TIMED_WAITING: Unsafe.park < LockSupport.parkNanos < AbstractQueuedSynchronizer.acquire < AbstractQueuedSynchronizer.tryAcquireSharedNanos < CountDownLatch.await < e0.c < j.b
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-2 (stuck) TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-1 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   frames RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   encoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-1 RUNNABLE: EGL14.eglSwapBuffers < a.d < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   hand-2 TIMED_WAITING: Thread.sleep < Thread.sleep < Thread.sleep < d0.a < j.b < G.run
+12-27 16:25:07.972  3590  6403 W Dropframe:   decoder RUNNABLE: MessageQueue.nativePollOnce < MessageQueue.next < Looper.loopOnce < Looper.loop < HandlerThread.run
+12-27 16:25:08.128  3590  6589 I Dropframe: Speed hints are on
+12-27 16:25:08.660  3590  6589 I Dropframe: Encoding with c2.android.hevc.encoder at 969 kbps, asking for 957
+12-27 16:25:08.740  3590  6589 I Dropframe: Decoding with c2.goldfish.h264.decoder at up to 480 frames a second
+12-27 16:25:18.128  3590  6403 D MPEG4Writer: reset()
+12-27 16:25:18.128  3590  6528 I MPEG4Writer: Received total/0-length (517/0) buffers and encoded 517 frames. - Audio
+12-27 16:25:18.128  3590  6403 D MPEG4Writer: Audio track stopping. Stop source
+12-27 16:25:18.128  3590  6403 D MPEG4Writer: Audio track source stopping
+12-27 16:25:18.131  3590  6403 D MPEG4Writer: Audio track source stopped
+12-27 16:25:18.131  3590  6529 I MPEG4Writer: Received total/0-length (360/0) buffers and encoded 360 frames. - Video
+12-27 16:25:18.131  3590  6528 I MPEG4Writer: Audio track drift time: 0 us
+12-27 16:25:18.131  3590  6403 D MPEG4Writer: Audio track stopped. Status:0. Stop source
+12-27 16:25:18.131  3590  6403 D MPEG4Writer: Video track stopping. Stop source
+12-27 16:25:18.131  3590  6403 D MPEG4Writer: Video track source stopping
+12-27 16:25:18.131  3590  6403 D MPEG4Writer: Video track source stopped
+12-27 16:25:18.132  3590  6403 D MPEG4Writer: Video track stopped. Status:0. Stop source
+12-27 16:25:18.132  3590  6403 D MPEG4Writer: Duration from tracks range is [12000000, 12004717] us
+12-27 16:25:18.134  3590  6526 D MPEG4Writer: 2 chunks are written in the last batch
+12-27 16:25:18.134  3590  6403 D MPEG4Writer: WriterThread stopped. Status:0
+12-27 16:25:18.134  3590  6403 I MPEG4Writer: Adjust the moov start time from 0 us -> 0 us
+12-27 16:25:18.135  3590  6403 I MPEG4Writer: The mp4 file will not be streamable.
+12-27 16:25:18.135  3590  6403 I MPEG4Writer: MOOV atom was written to the file
+12-27 16:25:18.135  3590  6403 D MPEG4Writer: release()
+12-27 16:25:18.135  3590  6403 D MPEG4Writer: ftruncate mPreAllocateFileEndOffset:1928293 mOffset:1925280 mMdatEndOffset:1920245 diff:3013
+12-27 16:25:18.148  3590  6403 D MPEG4Writer: final fsync() takes 13 ms, file size 1925280
+12-27 16:25:18.149  3590  6403 D MPEG4Writer: MP4WtrCtrlHlpLooper stopped
+12-27 16:25:18.149  3590  6403 D MPEG4Writer: Top 5 write durations(microseconds): #1:84 #2:120 #3:122 #4:123 #5:2989
+12-27 16:25:18.149  3590  6403 D MPEG4Writer: reset()
+12-27 16:25:18.149  3590  6403 D MPEG4Writer: Audio track stopping. Stop source
+12-27 16:25:18.149  3590  6403 E MPEG4Writer: Stop() called but track is not started or stopped
+12-27 16:25:18.149  3590  6403 D MPEG4Writer: Video track stopping. Stop source
+12-27 16:25:18.149  3590  6403 E MPEG4Writer: Stop() called but track is not started or stopped
+12-27 16:25:18.155  1459  1475 D MediaProvider: Moving /storage/emulated/0/Movies/Dropframe/.pending-1798993462-Clip (small).mp4 to /storage/emulated/0/Movies/Dropframe/Clip (small) (4).mp4
+12-27 16:25:18.428  1459  1475 I MediaProvider: Open with lower FS for /storage/emulated/0/Movies/Dropframe/Clip (small) (4).mp4. Uid: 10209
+12-27 16:25:18.430  3590  6403 I Dropframe: Finished Clip (small).mp4, 1925 kB, in 55 s
+12-27 16:25:22.619   552   815 D ActivityManager: Stop FGS timeout: ServiceRecord{3a38ee2 u0 io.github.andreiculeva.dropframe/.media.WorkService c:io.github.andreiculeva.dropframe}
+12-27 16:25:25.963  6635  6635 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@3e624; boundsInParent: Rect(0, 0 - 488, 0); boundsInScreen: Rect(26, 1063 - 514, 1063); boundsInWindow: Rect(26, 1063 - 514, 1063); packageName: io.github.andreiculeva.dropframe; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-27 16:25:27.269  3590  3611 I Dropframe: speakers ready in 4118 ms
+12-27 16:25:29.304  6654  6654 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@3e636; boundsInParent: Rect(0, 0 - 488, 0); boundsInScreen: Rect(26, 1063 - 514, 1063); boundsInWindow: Rect(26, 1063 - 514, 1063); packageName: io.github.andreiculeva.dropframe; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-27 16:25:32.091  3590  3611 I Dropframe: doodles ready in 4199 ms
+12-27 16:25:36.273  3590  3611 I Dropframe: lasers ready in 3980 ms
+12-27 16:25:43.073  3590  3611 I Dropframe: aurora ready in 4325 ms
+12-27 16:25:51.311  3590  3611 I Dropframe: vinyl ready in 3975 ms
+12-27 16:25:51.359   552   576 V WindowManager:         {WCT{RemoteToken{c618674 Task{f5dac03 #8 type=standard A=10209:io.github.andreiculeva.dropframe}}} m=TO_BACK f=NONE leash=Surface(name=Task=8)/@0x70e1586 sb=Rect(0, 0 - 540, 1200) eb=Rect(0, 0 - 540, 1200) d=0 taskParent=-1},
+12-27 16:25:51.374   552   673 I InputDispatcher: 14cec36 io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity (server) spent 4251ms processing FocusEvent(hasFocus=false)
+12-27 16:25:52.819   552  1745 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.github.andreiculeva.dropframe/.MainActivity} with LAUNCH_SINGLE_TOP from uid 2000 (BAL_ALLOW_PERMISSION) result code=2
+12-27 16:25:52.827   909   958 V WindowManagerShell: Transition requested (#30): android.os.BinderProxy@ca45e02 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.andreiculeva.dropframe/.MainActivity } baseActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} topActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} numActivities=1 lastActiveTime=1199687 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@e2cd313} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{517d950 io.github.andreiculeva.dropframe.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=540 topActivityLetterboxHeight=1200 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 30 }
+12-27 16:25:52.831   909   958 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity}
+12-27 16:25:53.077  1165  1165 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=8, baseIntent=Intent { flg=0x10000000 cmp=io.github.andreiculeva.dropframe/.MainActivity }
+12-27 16:25:53.712   552   576 V WindowManager: Sent Transition (#30) createdAt=12-27 16:25:52.809 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=io.github.andreiculeva.dropframe/.MainActivity } baseActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} topActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} origActivity=null realActivity=ComponentInfo{io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity} numActivities=1 lastActiveTime=1199687 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{c618674 Task{f5dac03 #8 type=standard A=10209:io.github.andreiculeva.dropframe}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=null topActivityInfo=ActivityInfo{e35c79d io.github.andreiculeva.dropframe.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=540 topActivityLetterboxHeight=1200 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 30 }
+12-27 16:25:53.713   552   576 V WindowManager:         {WCT{RemoteToken{c618674 Task{f5dac03 #8 type=standard A=10209:io.github.andreiculeva.dropframe}}} m=TO_FRONT f=MOVE_TO_TOP leash=Surface(name=Task=8)/@0x70e1586 sb=Rect(0, 0 - 540, 1200) eb=Rect(0, 0 - 540, 1200) d=0 taskParent=-1},
+12-27 16:26:10.201  3590  3612 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(SurfaceView[io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity]#12) as ready
+12-27 16:26:14.330   552   673 I InputDispatcher: 14cec36 io.github.andreiculeva.dropframe/io.github.andreiculeva.dropframe.MainActivity (server) spent 4016ms processing FocusEvent(hasFocus=true)
+12-27 16:26:14.375   552   681 I ImeTracker: io.github.andreiculeva.dropframe:3c7dfefd: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-27 16:26:14.386   552   681 I ImeTracker: io.github.andreiculeva.dropframe:3c7dfefd: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-27 16:26:14.731  1329  1329 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=io.github.andreiculeva.dropframe, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-27 16:26:14.744   552  1174 W PackageConfigPersister: App-specific configuration not found for packageName: io.github.andreiculeva.dropframe and userId: 0
+12-27 16:26:17.596  6723  6723 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@3e63a; boundsInParent: Rect(0, 0 - 488, 0); boundsInScreen: Rect(26, 1063 - 514, 1063); boundsInWindow: Rect(26, 1063 - 514, 1063); packageName: io.github.andreiculeva.dropframe; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
+12-27 16:26:19.960  3590  3611 I Dropframe: speakers ready in 4313 ms
+12-27 16:26:24.982  3590  3611 I Dropframe: doodles ready in 4313 ms
+12-27 16:26:26.346  6742  6742 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@3e649; boundsInParent: Rect(0, 0 - 488, 0); boundsInScreen: Rect(26, 1063 - 514, 1063); boundsInWindow: Rect(26, 1063 - 514, 1063); packageName: io.github.andreiculeva.dropframe; className: android.widget.LinearLayout; text: null; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; containerTitle: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; granularScrollingSupported: false; importantForAccessibility: false; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]; isTextSelectable: false
