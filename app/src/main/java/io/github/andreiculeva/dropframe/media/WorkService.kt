@@ -40,10 +40,8 @@ class WorkService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (intent?.action == CANCEL) { Exports.cancel(); if (Session.state is Session.State.Loading) Session.close() }
-        if (lock == null) {
-            lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dropframe:work").also { it.acquire(6 * 60 * 60 * 1000L) }
-        }
+        if (intent?.action == PAUSE) (Exports.state as? Exports.State.Running)?.let { Exports.pause(!it.paused) }
+        if (intent?.action == CANCEL) { Exports.cancel(this); if (Session.state is Session.State.Loading) Session.close() }
         main.removeCallbacks(tick)
         main.post(tick)
         return START_NOT_STICKY
@@ -52,20 +50,26 @@ class WorkService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (!busy()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return }
+            hold((Exports.state as? Exports.State.Running)?.paused != true)
             getSystemService(NotificationManager::class.java).notify(NOTE, progress())
             main.postDelayed(this, 700)
         }
     }
 
+    /** Keeps the processor on while there is work, and lets the phone sleep during a pause. */
+    private fun hold(on: Boolean) {
+        val l = lock ?: getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dropframe:work").also { it.setReferenceCounted(false); lock = it }
+        if (on && !l.isHeld) l.acquire(6 * 60 * 60 * 1000L) else if (!on && l.isHeld) l.release()
+    }
+
     override fun onDestroy() {
         main.removeCallbacks(tick)
-        lock?.let { if (it.isHeld) it.release() }
-        lock = null
+        hold(false)
         super.onDestroy()
     }
 
     /** Android ends long media jobs after six hours. Stop cleanly instead of crashing. */
-    override fun onTimeout(startId: Int, fgsType: Int) { Exports.cancel(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+    override fun onTimeout(startId: Int, fgsType: Int) { Exports.cancel(this); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
 
     private fun progress(): Notification {
         val e = Exports.state
@@ -74,12 +78,13 @@ class WorkService : Service() {
         val p: Float
         var text = ""
         if (e is Exports.State.Running) {
-            title = if (Exports.compressing) R.string.compressing else R.string.exporting
+            title = if (e.paused) R.string.paused else if (Exports.compressing) R.string.compressing else R.string.exporting
             p = e.progress
             text = getString(R.string.percent, (p * 100).toInt())
             val left = left(this, e.secondsLeft)
             if (left.isNotEmpty()) text += ", $left"
             if (e.speed > 0f) text += ", " + getString(R.string.speed_short, e.speed)
+            if (e.troubled) text = getString(R.string.troubled)
         } else {
             title = R.string.listening
             p = (l as? Session.State.Loading)?.loader?.progress ?: 0f
@@ -94,7 +99,11 @@ class WorkService : Service() {
             .setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setContentIntent(openApp(this))
-            .addAction(Notification.Action.Builder(null as Icon?, getString(R.string.cancel), stop).build())
+        if (e is Exports.State.Running) {
+            val pause = PendingIntent.getService(this, 3, Intent(this, WorkService::class.java).setAction(PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            b.addAction(Notification.Action.Builder(null as Icon?, getString(if (e.paused) R.string.resume else R.string.pause), pause).build())
+        }
+        b.addAction(Notification.Action.Builder(null as Icon?, getString(R.string.cancel), stop).build())
         // Otherwise Android 12 and later hold the notification back for ten seconds
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return b.build()
@@ -106,6 +115,7 @@ class WorkService : Service() {
         private const val NOTE = 1
         private const val NOTE_READY = 2
         private const val CANCEL = "cancel"
+        private const val PAUSE = "pause"
 
         /** Whether the app is on screen; there is no need to notify someone who is looking at it. */
         var visible = false

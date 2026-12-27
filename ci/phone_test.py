@@ -137,6 +137,7 @@ def export_first():
         sh("input tap 270 500"); time.sleep(3)
         if find("Black screen") is not None: break
     else: raise RuntimeError("the black screen does not go away")
+    go("Pause", "Paused"); shot("paused"); time.sleep(5); go("Resume", "Exporting")
     # Leave the app and do not come back: the export has to finish by itself
     sh("input keyevent HOME"); time.sleep(4)
     t0 = time.time()
@@ -153,6 +154,9 @@ def export_first():
         if time.time() - t0 > 2700: shot("slow"); raise RuntimeError("the export did not finish in the background")
         time.sleep(4)
     print("exported in the background in %.0f s" % (time.time() - t0))
+    log = adb("logcat", "-d", "-s", "Dropframe:V", check=False)
+    print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Exporting [0-9]+|Exported|Part|Paused|Attempt|stuck|answering|sound", l))[:2500])
+    if "stopped answering" not in log or "Attempt" in log: raise RuntimeError("the stuck part was not handled")
     sh("cmd statusbar expand-notifications"); time.sleep(3); shot("ready"); sh("cmd statusbar collapse"); time.sleep(1)
     for _ in range(6):
         sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5)
@@ -161,6 +165,10 @@ def export_first():
     shot("saved")
     files = sh("ls -l /sdcard/Movies/Dropframe"); print(files)
     adb("pull", "/sdcard/Movies/Dropframe/Short - Dropframe.mp4", f"{OUT}/export.mp4", timeout=300)
+    damage = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{OUT}/export.mp4", "-f", "null", "-"], capture_output=True, text=True).stderr
+    n = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", f"{OUT}/export.mp4"], capture_output=True, text=True).stdout.strip()
+    print("exported frames:", n)
+    if damage or not n.isdigit() or not 88 <= int(n) <= 92: raise RuntimeError(f"the exported video has {n} frames, {damage[:200]}")
     print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
     tap("Done"); time.sleep(2); alive()
     sh(f"pm clear {PKG}"); time.sleep(2)
@@ -188,16 +196,14 @@ def put_clip():
     sh("mkdir -p /sdcard/Movies/Dropframe"); adb("push", "ci/clip.mp4", "/sdcard/Movies/Dropframe/Clip.mp4")
     print(sh("content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name", check=False), sh("ls -l /sdcard/Movies/Dropframe"))
 
-def compress(label, codec, asleep):
-    """Makes a finished video smaller with the app out of sight, or with the screen off. The clip has a
-    key frame every second, so it is cut into parts that are worked on side by side."""
-    print("---- compressing to", codec, "with the screen off" if asleep else "behind the home screen", flush=True)
-    made = lambda: {n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().endswith(".mp4")}
-    before = made()
-    sh("logcat -c", check=False)
+def stick(what):
+    """Makes the app's own watcher earn its keep: this part of the next video stops answering for good."""
+    sh(f"setprop debug.dropframe.stick '{what}'")
+
+def begin(label, codec):
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
     # Newer Androids may not believe that the app made this clip: then the phone's own picker opens
-    go("Make a video smaller", "Clip.mp4", tries=25); shot("videos")
+    go("Make a video smaller", "Clip.mp4", tries=25)
     go("Clip.mp4", "New size", tries=25)
     if find(label).get("enabled") == "false":
         # Android 10 on an emulator has no H.265 encoder. The rest can be tested all the same.
@@ -209,6 +215,41 @@ def compress(label, codec, asleep):
         n = find("Compress")
         if n is not None: sh("input tap %d %d" % centre(n))
         time.sleep(2)
+    return codec
+
+def pending(): return [n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().startswith(".pending")]
+
+def cancel():
+    """Every part is stuck for good. Cancel has to work all the same, and the app has to stay usable."""
+    print("---- cancelling while everything is stuck", flush=True)
+    stick("all"); begin("H.264, plays anywhere", "h264"); time.sleep(12)
+    if "gets stuck on purpose" not in adb("logcat", "-d", "-s", "Dropframe:V", check=False): time.sleep(15)
+    shot("stuck")
+    n = find("Cancel"); t0 = time.time(); sh("input tap %d %d" % centre(n))
+    while find("Compressing", exact=False) is not None:
+        if time.time() - t0 > 40: shot("locked"); raise RuntimeError("Cancel does not work")
+        n = find("Cancel")
+        if n is not None and time.time() - t0 > 12: sh("input tap %d %d" % centre(n))
+    print("cancelled within %.0f s" % (time.time() - t0)); alive(); shot("cancelled")
+    for _ in range(12):
+        if not pending(): break
+        time.sleep(4)
+    else: raise RuntimeError("the unfinished file is still there")
+    stick("")
+
+def compress(label, codec, asleep, stuck, pause):
+    """Makes a finished video smaller with the app out of sight, or with the screen off. The clip has a
+    key frame every second, so it is cut into parts that are worked on side by side. One of them gets
+    stuck on the way."""
+    print("---- compressing to", codec, "with the screen off" if asleep else "behind the home screen", "with a pause" if pause else "", flush=True)
+    made = lambda: {n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().endswith(".mp4")}
+    before = made()
+    sh("logcat -c", check=False); stick(stuck)
+    codec = begin(label, codec)
+    if pause:
+        go("Pause", "Paused"); shot("paused"); time.sleep(8)
+        if find("Paused") is None: raise RuntimeError("the pause did not last")
+        go("Resume", "Compressing")
     shot("compressing"); sh("input keyevent 223" if asleep else "input keyevent HOME")
     t0 = time.time()
     while True:
@@ -220,17 +261,20 @@ def compress(label, codec, asleep):
         if time.time() - t0 > 900: shot("slow"); raise RuntimeError("compressing did not finish in the background")
         time.sleep(3)
     print("compressed in %.0f s" % (time.time() - t0))
-    print("\n".join(l for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Packet|Attempt|Encoding with|Decoding|hints", l))[:3500])
+    print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Paused|Packet|Attempt|Encoding with|stuck|answering", l))[:3500])
     if "reading directly" not in log: raise RuntimeError("the file was not read directly")
     if "Attempt" in log: raise RuntimeError("it did not work the first time")
+    if "gets stuck on purpose" not in log: raise RuntimeError("nothing got stuck, so this tested nothing")
+    if not pause and "stopped answering" not in log: raise RuntimeError("the stuck part was not noticed")
+    if pause and "Paused at part" not in log: raise RuntimeError("the pause did not stop the work")
     time.sleep(2); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); shot("smaller")
     print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
-    file = f"{OUT}/smaller-{codec}.mp4"
+    file = f"{OUT}/smaller-{codec}{'-paused' if pause else ''}.mp4"
     adb("pull", "/sdcard/Movies/Dropframe/" + new.pop(), file, timeout=300)
     kind = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name", "-of", "csv=p=0", file], capture_output=True, text=True).stdout.strip()
     if kind != codec: raise RuntimeError(f"the video is {kind}, not {codec}")
     whole(file, "ci/clip.mp4")
-    sh(f"am force-stop {PKG}"); time.sleep(2)
+    tap("Done"); time.sleep(2)
 
 def main():
     sh("settings put global window_animation_scale 0")
@@ -247,9 +291,12 @@ def main():
     # Streamed, so that the last lines survive even if the emulator itself dies
     background(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
     put_clip()
-    compress("H.265, smaller", "hevc", asleep=True)
-    compress("H.264, plays anywhere", "h264", asleep=False)
+    cancel()
+    compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
+    compress("H.264, plays anywhere", "h264", asleep=False, stuck=1, pause=True)
+    sh(f"am force-stop {PKG}"); stick(1)
     export_first()
+    stick("")
     # The rest looks at every screen. Emulators here draw a frame in seconds and lose taps, so an
     # unfinished tour is reported but does not fail the run; a crash of the app always does.
     try:

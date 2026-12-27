@@ -1,0 +1,220 @@
+package io.github.andreiculeva.dropframe.media
+
+import android.os.Process
+import android.os.SystemClock
+import android.util.Log
+import java.util.TreeSet
+import java.util.concurrent.CancellationException
+import kotlin.concurrent.thread
+
+/** Thrown inside a [Hand] that has been told to stop. */
+internal class Dismissed : Exception()
+
+/** Makes parts of a video on the thread of one [Hand]. */
+internal interface Maker {
+    /** Calls [Hand.beat] at least once per frame. */
+    fun make(i: Int, me: Hand): Parcel
+
+    /** On its own thread, when there is nothing more to do. */
+    fun close()
+
+    /** From another thread, when this one no longer answers: takes its tools away, which usually wakes it. */
+    fun snatch()
+}
+
+/** A thread that makes one part after another, and lets others see that it is alive. */
+internal class Hand(private val relay: Relay, n: Int) : Thread("hand-$n") {
+    @Volatile var quit = false
+    /** The part in the works, or -1. */
+    @Volatile var part = -1
+    /** Microseconds of that part that are done. */
+    @Volatile var gone = 0L
+        private set
+    @Volatile private var seen = SystemClock.uptimeMillis()
+    @Volatile private var longest = 0L
+    @Volatile private var frames = 0
+    @Volatile private var maker: Maker? = null
+
+    /** Says that the work goes on, and that [done] microseconds of the part are finished. */
+    fun beat(done: Long) {
+        if (quit) throw Dismissed()
+        val now = SystemClock.uptimeMillis()
+        if (done > gone) { frames++; longest = maxOf(longest, now - seen) }
+        seen = now
+        gone = done
+    }
+
+    fun excuse() { seen = SystemClock.uptimeMillis() }
+    fun begin(i: Int) { part = i; gone = 0; excuse() }
+
+    /** Slow phones get more time, judged by the slowest frame so far, and so does everybody at the start. */
+    fun stuck(now: Long): Boolean = part >= 0 && now - seen > if (frames < 10) 45_000L else (longest * 6).coerceIn(12_000L, 90_000L)
+
+    fun snatch() { val m = maker ?: return; thread(isDaemon = true, name = "snatch") { runCatching { m.snatch() } } }
+
+    override fun run() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
+        try {
+            while (true) {
+                val i = relay.take(this)
+                if (i < 0) return
+                try {
+                    val m = maker ?: relay.maker().also { maker = it }
+                    relay.give(this, i, m.make(i, this))
+                } catch (e: Throwable) {
+                    // Nothing of it is trusted after a failure
+                    maker?.let { runCatching { it.close() } }
+                    maker = null
+                    if (quit || e is Dismissed) return
+                    Log.w("Dropframe", "Part $i failed", e)
+                    val wait = relay.fail(this, i, e)
+                    sleep(wait)
+                }
+            }
+        } catch (_: InterruptedException) {
+            // Told to stop
+        } finally {
+            maker?.let { runCatching { it.close() } }
+        }
+    }
+}
+
+/**
+ * Has the parts of a video made by several [Hand]s and passes them on in order. This thread never
+ * touches a codec or the graphics chip, because those can stop answering for good. It watches the
+ * hands instead: one that has gone silent is left behind, and a fresh one makes its part again.
+ */
+internal class Relay(private val job: Job, private val count: Int, private var hands: Int, private val length: (Int) -> Long, val maker: () -> Maker) {
+    private val lock = Object()
+    private val ready = HashMap<Int, Parcel>()
+    private val again = TreeSet<Int>()
+    private val tries = IntArray(count)
+    private val crew = ArrayList<Hand>()
+    private var hired = 0
+    private var next = 0
+    private var poured = 0
+    private var made = 0L
+    private var trouble: Throwable? = null
+
+    /** Microseconds of video that are done. */
+    val done: Long get() = synchronized(lock) { made + crew.sumOf { if (it.part >= 0) it.gone else 0L } }
+
+    /** The next part for [h], or -1 when it should go home. Finished parts wait in memory, so nobody runs far ahead. */
+    fun take(h: Hand): Int = synchronized(lock) {
+        while (!h.quit) {
+            val i = again.firstOrNull() ?: next
+            if (i < count && i <= poured + hands) {
+                if (!again.remove(i)) next++
+                h.begin(i)
+                return i
+            }
+            lock.wait(500)
+        }
+        -1
+    }
+
+    fun give(h: Hand, i: Int, p: Parcel) = synchronized(lock) {
+        if (h.quit) return
+        h.part = -1
+        ready[i] = p
+        made += length(i)
+        lock.notifyAll()
+    }
+
+    /** Returns how long to wait before trying again. */
+    fun fail(h: Hand, i: Int, e: Throwable): Long = synchronized(lock) {
+        if (h.quit) return 0
+        h.part = -1
+        back(i, e)
+        500L * tries[i]
+    }
+
+    private fun back(i: Int, e: Throwable) {
+        again.add(i)
+        if (++tries[i] >= 4) trouble = e
+        lock.notifyAll()
+    }
+
+    /** [pour] gets every part in order; [idle] is called several times a second in between. */
+    fun run(pour: (Int, Parcel) -> Unit, idle: () -> Unit) {
+        var tick = SystemClock.uptimeMillis()
+        try {
+            while (poured < count) {
+                if (job.cancelled || Thread.interrupted()) throw CancellationException()
+                val now = SystemClock.uptimeMillis()
+                // If this thread was held up as well, the phone had put the whole app to sleep
+                if (now - tick > 4000) crew.forEach { it.excuse() }
+                tick = now
+                if (job.paused) {
+                    if (crew.isNotEmpty()) { dismiss(); Log.i("Dropframe", "Paused at part $poured of $count") }
+                    idle()
+                    Thread.sleep(150)
+                    continue
+                }
+                while (crew.size < minOf(hands, count - poured)) crew.add(Hand(this, hired++).also { it.start() })
+                for (h in crew.toList()) if (h.stuck(now)) replace(h)
+                val t = synchronized(lock) { trouble.also { trouble = null } }
+                if (t != null) {
+                    // With nothing made yet, another way of doing it may work. Later on, what is there is worth keeping.
+                    if (poured == 0 && ready.isEmpty()) throw IllegalStateException("It does not work this way", t)
+                    Log.w("Dropframe", "Part after part fails, pausing", t)
+                    tries.fill(0)
+                    job.troubled = true
+                    job.paused = true
+                    continue
+                }
+                val p = synchronized(lock) { ready.remove(poured) ?: run { lock.wait(150); ready.remove(poured) } }
+                idle()
+                if (p != null) {
+                    pour(poured, p)
+                    synchronized(lock) { poured++; lock.notifyAll() }
+                    tick = SystemClock.uptimeMillis()
+                }
+            }
+        } finally {
+            dismiss()
+        }
+    }
+
+    private fun replace(h: Hand) {
+        Log.w("Dropframe", "Part ${h.part} stopped answering, starting it again")
+        synchronized(lock) {
+            h.quit = true
+            crew.remove(h)
+            if (h.part >= 0) back(h.part, IllegalStateException("Part ${h.part} stopped answering"))
+            // Perhaps the phone cannot take this many at once
+            if (++job.rescues >= 2 && hands > 1) hands--
+        }
+        h.interrupt()
+        h.snatch()
+    }
+
+    /** Sends everybody home. Their unfinished parts are made again later. */
+    private fun dismiss() {
+        synchronized(lock) {
+            for (h in crew) { h.quit = true; if (h.part >= 0) again.add(h.part) }
+            lock.notifyAll()
+        }
+        crew.forEach { it.interrupt() }
+        val end = SystemClock.uptimeMillis() + 2500
+        for (h in crew) h.join(maxOf(1, end - SystemClock.uptimeMillis()))
+        val left = crew.filter { it.isAlive }
+        left.forEach { it.snatch() }
+        left.forEach { it.join(1000) }
+        synchronized(lock) { crew.clear() }
+    }
+}
+
+/** Lets the phone test, which runs on an emulator, have parts get stuck on purpose. */
+internal object Trial {
+    private val stuck = HashSet<Int>()
+
+    /** Never returns if this part is to get stuck, whatever happens to its thread. */
+    fun maybe(part: Int) {
+        if (!Encoders.emulator) return
+        val wish = runCatching { Runtime.getRuntime().exec(arrayOf("getprop", "debug.dropframe.stick")).inputStream.bufferedReader().readText().trim() }.getOrDefault("")
+        if (wish != "all" && (wish.toIntOrNull() != part || !synchronized(stuck) { stuck.add(part) })) return
+        Log.w("Dropframe", "Part $part gets stuck on purpose")
+        while (true) try { Thread.sleep(1000) } catch (_: InterruptedException) { }
+    }
+}

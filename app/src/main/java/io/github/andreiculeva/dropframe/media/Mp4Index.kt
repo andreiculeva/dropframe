@@ -5,13 +5,13 @@ import java.nio.ByteOrder
 import java.nio.channels.FileChannel
 
 /**
- * Where each packet of the picture sits in an MP4 file. Android's own reader fetches packets one by
+ * Where each packet of the picture, or of the sound, sits in an MP4 file. Android's own reader fetches packets one by
  * one from another process, which took more than a third of the time when making videos smaller.
  *
  * Packets are in the order in which they are decoded. [times] are when they are shown, in
  * microseconds, and [keys] are the packets a decoder can begin with.
  */
-class Mp4Index private constructor(private val offsets: LongArray, private val sizes: IntArray, val times: LongArray, val keys: IntArray) {
+class Mp4Index private constructor(private val offsets: LongArray, private val sizes: IntArray, val times: LongArray, val keys: IntArray, private val sound: Boolean) {
     val count get() = sizes.size
     val largest = sizes.max()
 
@@ -28,6 +28,8 @@ class Mp4Index private constructor(private val offsets: LongArray, private val s
             check(r > 0) { "The file ends within packet $i" }
             at += r
         }
+        to.position(0)
+        if (sound) return n
         // Files store the length of each piece in front of it; decoders look for a start code instead
         var p = 0
         while (p < n) {
@@ -53,9 +55,9 @@ class Mp4Index private constructor(private val offsets: LongArray, private val s
 
     companion object {
         /** Null for any file that is built in a way this does not know. */
-        fun read(file: FileChannel): Mp4Index? = try { parse(file) } catch (_: Exception) { null }
+        fun read(file: FileChannel, sound: Boolean = false): Mp4Index? = try { parse(file, sound) } catch (_: Exception) { null }
 
-        private fun parse(file: FileChannel): Mp4Index? {
+        private fun parse(file: FileChannel, sound: Boolean): Mp4Index? {
             val end = file.size()
             var at = 0L
             var moov: ByteBuffer? = null
@@ -78,12 +80,12 @@ class Mp4Index private constructor(private val offsets: LongArray, private val s
                 val mdia = boxes(b, trak).first { it.type == "mdia" }
                 val inside = boxes(b, mdia)
                 val hdlr = inside.first { it.type == "hdlr" }
-                if (type(b, hdlr.from + 8) == "vide") return track(b, inside, end)
+                if (type(b, hdlr.from + 8) == if (sound) "soun" else "vide") return track(b, inside, end, sound)
             }
             return null
         }
 
-        private fun track(b: ByteBuffer, mdia: List<Box>, end: Long): Mp4Index? {
+        private fun track(b: ByteBuffer, mdia: List<Box>, end: Long, sound: Boolean): Mp4Index? {
             val mdhd = mdia.first { it.type == "mdhd" }
             val scale = (b.getInt(mdhd.from + if (b.get(mdhd.from).toInt() == 1) 20 else 12).toLong() and 0xFFFFFFFFL)
             val stbl = boxes(b, boxes(b, mdia.first { it.type == "minf" }).first { it.type == "stbl" })
@@ -93,9 +95,12 @@ class Mp4Index private constructor(private val offsets: LongArray, private val s
             val stsd = box("stsd")!!
             if (b.getInt(stsd.from + 4) != 1) return null
             val entry = boxes(b, stsd.from + 8, stsd.to).first()
-            if (entry.type !in listOf("avc1", "avc3", "hvc1", "hev1")) return null
-            val setup = boxes(b, entry.from + 78, entry.to).first { it.type == "avcC" || it.type == "hvcC" }
-            if (b.get(setup.from + if (setup.type == "avcC") 4 else 21).toInt() and 3 != 3) return null
+            if (sound) { if (entry.type != "mp4a") return null }
+            else {
+                if (entry.type !in listOf("avc1", "avc3", "hvc1", "hev1")) return null
+                val setup = boxes(b, entry.from + 78, entry.to).first { it.type == "avcC" || it.type == "hvcC" }
+                if (b.get(setup.from + if (setup.type == "avcC") 4 else 21).toInt() and 3 != 3) return null
+            }
 
             val stsz = box("stsz") ?: return null
             val same = b.getInt(stsz.from + 4)
@@ -150,7 +155,7 @@ class Mp4Index private constructor(private val offsets: LongArray, private val s
             val stss = box("stss")
             val keys = if (stss == null) IntArray(n) { it } else IntArray(b.getInt(stss.from + 4)) { b.getInt(stss.from + 8 + it * 4) - 1 }
             if (keys.isEmpty() || keys[0] != 0) return null
-            return Mp4Index(offsets, sizes, times, keys)
+            return Mp4Index(offsets, sizes, times, keys, sound)
         }
 
         private fun bytes(file: FileChannel, at: Long, n: Int): ByteBuffer {

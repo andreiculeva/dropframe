@@ -214,10 +214,7 @@
     <string name="slow_warm">The phone is warm and may slow down a little.</string>
     <string name="slow_saver">Battery saver is on, which slows this down.</string>
     <string name="time_goes">Time goes to: %1$s</string>
-    <string name="part_reading">reading the original</string>
     <string name="part_drawing">sending frames to the graphics chip</string>
-    <string name="part_collecting">collecting the result</string>
-    <string name="part_sound">sound</string>
     <string name="part_starting">starting new parts</string>
     <string name="part_rest">other</string>
     <string name="part_decoder">waiting for the decoder</string>
@@ -227,6 +224,15 @@
     <string name="black_screen">Black screen</string>
     <string name="black_hint">The screen stays on so that the phone does not slow down. Touch to go back.</string>
     <string name="speed_dark">%1$.1f× with the screen off</string>
+    <string name="resume">Resume</string>
+    <string name="paused">Paused</string>
+    <string name="paused_hint">The phone’s video chips are free while this is paused. What is done so far is kept as long as the app stays open.</string>
+    <string name="troubled">The same place went wrong again and again. Resume tries it once more; nothing done so far is lost.</string>
+    <string name="error_stuck">The phone stopped answering, so this had to end. Close the app completely before you try again.</string>
+    <plurals name="rescued">
+        <item quantity="one">Got stuck once and carried on by itself.</item>
+        <item quantity="other">Got stuck %1$d times and carried on by itself.</item>
+    </plurals>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drops</item>

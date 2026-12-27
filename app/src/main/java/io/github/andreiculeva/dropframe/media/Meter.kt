@@ -9,8 +9,7 @@ class Meter {
     /** The first three are chips being waited for; the others are the processor's own work. */
     enum class Part(val label: Int) {
         DECODER(R.string.part_decoder), GRAPHICS(R.string.part_graphics), ENCODER(R.string.part_encoder),
-        READING(R.string.part_reading), DRAWING(R.string.part_drawing), COLLECTING(R.string.part_collecting),
-        SOUND(R.string.part_sound), STARTING(R.string.part_starting),
+        DRAWING(R.string.part_drawing), STARTING(R.string.part_starting),
         REST(R.string.part_rest),
     }
 

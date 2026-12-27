@@ -16,24 +16,19 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
-import android.os.Process
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Surface
 import io.github.andreiculeva.dropframe.engine.Budget
+import io.github.andreiculeva.dropframe.gl.EncoderGl
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
-import java.util.concurrent.CancellationException
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 /** A finished video on the phone. */
@@ -110,10 +105,8 @@ class SoundNotSupported(mime: String) : Exception("Cannot copy $mime sound")
  * One stream of frames leaves a phone's video chips idle most of the time, so the video is cut at
  * key frames into parts, several parts are worked on at once, and the results are joined in order.
  */
-class Compressor(private val context: Context, private val file: VideoFile, private val codec: Codec, private val bitrate: Int, private val suffix: String) : Job {
-    @Volatile override var cancelled = false
+class Compressor(private val context: Context, private val file: VideoFile, private val codec: Codec, private val bitrate: Int, private val suffix: String) : Job() {
     override val seconds get() = file.seconds
-    override val meter = Meter()
 
     override fun run(progress: (Float) -> Unit): ExportResult {
         val base = file.name.substringBeforeLast('.').ifEmpty { "Video" }.take(90)
@@ -136,29 +129,89 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         return null
     }
 
+    /** A decoded frame that waits in the decoder. */
+    private class Shot(val index: Int, val time: Long, val there: Boolean, val end: Boolean)
+
     /**
-     * As fast as the phone goes if it lets us ask for that, or else at its usual speed. Unlike the
-     * encoder, the decoder must not be given a low priority: many phones then run it slowly.
+     * Decodes from [from] on, fed on a thread of its own, so that reading never holds up the drawing.
+     * It counts the packets that are shown before [to].
      */
-    private fun decoder(format: MediaFormat, to: Surface, hands: Int): MediaCodec {
-        for (share in listOf(1f, 0.5f, 0f)) {
-            val c = MediaCodec.createDecoderByType(format.mime())
-            try {
-                val most = runCatching { c.codecInfo.getCapabilitiesForType(format.mime()).videoCapabilities!!.getSupportedFrameRatesFor(file.width, file.height).upper }.getOrDefault(240.0)
-                // What a chip made for 8K can do in all, shared between the parts
-                val rate = minOf(most, 1.4e9 / (file.width * file.height) / hands) * share
-                format.setFloat(MediaFormat.KEY_OPERATING_RATE, maxOf(rate.toFloat(), file.fps.toFloat()))
-                c.configure(format, to, null, 0)
-                c.start()
-                Log.i("Dropframe", "Decoding with ${c.name} at up to ${rate.toInt()} frames a second")
-                return c
-            } catch (e: Exception) {
-                c.release()
-                if (share == 0f) throw e
-                Log.w("Dropframe", "The decoder will not hurry", e)
+    private inner class Decoder(private val source: Source, private val from: Long, private val to: Long, screen: Surface, hands: Int) : MediaCodec.Callback() {
+        private val thread = HandlerThread("decoder").apply { start() }
+        private val codec: MediaCodec
+        private val shots = LinkedBlockingQueue<Shot>()
+        private var fed = false
+        @Volatile private var problem: Exception? = null
+        @Volatile private var closed = false
+        @Volatile var expected = 0
+            private set
+
+        init {
+            source.seek(from)
+            val format = MediaFormat(source.format)
+            if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
+            format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
+            if (Build.VERSION.SDK_INT >= 31) format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+            // As fast as the phone goes if it lets us ask for that, or else at its usual speed. Unlike the
+            // encoder, the decoder must not be given a low priority: many phones then run it slowly.
+            var ready: MediaCodec? = null
+            for (share in listOf(1f, 0.5f, 0f)) {
+                val c = MediaCodec.createDecoderByType(format.mime())
+                try {
+                    val most = runCatching { c.codecInfo.getCapabilitiesForType(format.mime()).videoCapabilities!!.getSupportedFrameRatesFor(file.width, file.height).upper }.getOrDefault(240.0)
+                    // What a chip made for 8K can do in all, shared between the parts
+                    val rate = minOf(most, 1.4e9 / (file.width * file.height) / hands) * share
+                    format.setFloat(MediaFormat.KEY_OPERATING_RATE, maxOf(rate.toFloat(), file.fps.toFloat()))
+                    c.setCallback(this, Handler(thread.looper))
+                    c.configure(format, screen, null, 0)
+                    ready = c
+                    c.start()
+                    Log.i("Dropframe", "Decoding with ${c.name} at up to ${rate.toInt()} frames a second")
+                    break
+                } catch (e: Exception) {
+                    ready = null
+                    c.release()
+                    if (share == 0f) { thread.quitSafely(); throw e }
+                    Log.w("Dropframe", "The decoder will not hurry", e)
+                }
             }
+            codec = ready!!
         }
-        error("No decoder")
+
+        override fun onInputBufferAvailable(c: MediaCodec, i: Int) {
+            if (closed || fed) return
+            try {
+                val time = source.time
+                val n = source.read(c.getInputBuffer(i)!!)
+                if (n < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
+                else { if (time in from until to) expected++; c.queueInputBuffer(i, 0, n, time, 0) }
+            } catch (e: Exception) { if (!closed) problem = e }
+        }
+
+        override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
+            shots.add(Shot(i, info.presentationTimeUs, info.size > 0, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0))
+        }
+
+        override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) = Unit
+        override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!closed) problem = e }
+
+        /** The next frame, or null if there is none within [wait] milliseconds. */
+        fun next(wait: Long): Shot? {
+            problem?.let { throw IllegalStateException("The video decoder failed", it) }
+            return if (wait > 0) shots.poll(wait, TimeUnit.MILLISECONDS) else shots.poll()
+        }
+
+        fun letGo(s: Shot, show: Boolean) = codec.releaseOutputBuffer(s.index, show)
+
+        fun snatch() { closed = true; runCatching { codec.release() } }
+
+        fun release() {
+            closed = true
+            runCatching { codec.stop() }
+            runCatching { codec.release() }
+            thread.quitSafely()
+            thread.join(2000)      // the source is about to be used again
+        }
     }
 
     /** How many parts to work on at once: as many as the codecs and the memory allow, up to three. */
@@ -173,8 +226,9 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     /** Where the hands get the packets of the picture from. */
     private interface Source {
         val format: MediaFormat
-        /** When the packet that comes next is shown. */
+        /** When the packet that comes next is shown. Can be negative: many programs begin with a packet that is not meant to be heard. */
         val time: Long
+        val over: Boolean
         fun seek(us: Long)
         /** Puts the next packet into [to] and moves on. Returns its size, or -1 at the end. */
         fun read(to: ByteBuffer): Int
@@ -184,6 +238,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     /** Android's own reader, which understands every kind of file. */
     private class Ordinary(private val x: MediaExtractor, override val format: MediaFormat) : Source {
         override val time get() = x.sampleTime
+        override val over get() = x.sampleTrackIndex < 0
         override fun seek(us: Long) = x.seekTo(us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         override fun read(to: ByteBuffer): Int { val n = x.readSampleData(to, 0); if (n >= 0) x.advance(); return n }
         override fun close() = x.release()
@@ -193,6 +248,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     private class Direct(private val table: Table, override val format: MediaFormat) : Source {
         private var i = 0
         override val time get() = if (i < table.index.count) table.index.times[i] + table.shift else -1L
+        override val over get() = i >= table.index.count
         override fun seek(us: Long) { i = table.index.keyAt(us - table.shift) }
         override fun read(to: ByteBuffer): Int = if (i < table.index.count) table.index.read(table.channel, i++, to) else -1
         override fun close() = Unit
@@ -205,12 +261,12 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     }
 
     /** Opens the file for direct reading, but only if that gives exactly what Android's own reader gives. */
-    private fun table(x: MediaExtractor): Table? {
+    private fun table(x: MediaExtractor, sound: Boolean): Table? {
         var fd: ParcelFileDescriptor? = null
         try {
             fd = context.contentResolver.openFileDescriptor(file.uri, "r") ?: return null
             val channel = FileInputStream(fd.fileDescriptor).channel
-            val index = Mp4Index.read(channel) ?: return null.also { fd.close() }
+            val index = Mp4Index.read(channel, sound) ?: return null.also { fd.close() }
             val mine = ByteBuffer.allocateDirect(index.largest)
             val theirs = ByteBuffer.allocateDirect(index.largest + 1024)
             x.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
@@ -265,215 +321,159 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         return out
     }
 
+    /** The fastest way to read one track of the file that gives the right result. The caller closes it. */
+    private fun source(x: MediaExtractor, format: MediaFormat, table: Table?): Source = if (table != null) { x.release(); Direct(table, format) } else Ordinary(x, format)
+
     private fun convert(muxer: MediaMuxer, hands: Int, fast: Boolean, plain: Boolean, progress: (Float) -> Unit) {
-        val sound = open("audio/")
-        var table: Table? = null
-        val crew = ArrayList<Hand>()
+        val tables = ArrayList<Table>()
+        var sound: Source? = null
         try {
-            val sink = Sink(muxer, if (sound != null) 2 else 1)
-            if (sound != null) {
-                if (sound.second.mime() != MediaFormat.MIMETYPE_AUDIO_AAC) throw SoundNotSupported(sound.second.mime())
-                sink.format(1, sound.second)
+            val sink: Sink
+            val heard = open("audio/")
+            if (heard != null) {
+                val table = if (fast) table(heard.first, true)?.also { tables.add(it) } else null
+                if (table == null) heard.first.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                sound = source(heard.first, heard.second, table)
+                if (heard.second.mime() != MediaFormat.MIMETYPE_AUDIO_AAC) throw SoundNotSupported(heard.second.mime())
             }
+            sink = Sink(muxer, if (sound != null) 2 else 1)
+            if (sound != null) sink.format(1, sound.format)
             val (x, format) = open("video/") ?: error("No picture in this file")
-            val cuts = try { if (fast) table = table(x); cuts(x, table) } finally { x.release() }
+            val table: Table?
+            val cuts: List<Long>
+            try {
+                table = if (fast) table(x, false)?.also { tables.add(it) } else null
+                cuts = cuts(x, table)
+            } finally { x.release() }
             // Keep a turn as a note in the file instead of turning every frame
             if (format.containsKey(MediaFormat.KEY_ROTATION)) muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
 
-            val work = Work(cuts, minOf(hands, cuts.size), plain, table, format)
-            Log.i("Dropframe", "Compressing ${cuts.size} parts, ${work.hands} at a time, reading ${if (table != null) "directly" else "through Android"}")
-            repeat(work.hands) { crew.add(Hand(work, it).apply { start() }) }
+            val length = (file.seconds * 1e6).toLong().coerceAtLeast(cuts.last() + 1)
+            val crew = minOf(hands, cuts.size)
+            val budget = Budget(bitrate, crew)
+            val relay = Relay(this, cuts.size, crew, { cuts.getOrElse(it + 1) { length } - cuts[it] }) { Converter(cuts, crew, plain, table, format, budget) }
+            Log.i("Dropframe", "Compressing ${cuts.size} parts, $crew at a time, reading ${if (table != null) "directly" else "through Android"}")
             val copy = Copier(sound, sink)
-            val length = (file.seconds * 1e6f).coerceAtLeast(1f)
             var known: MediaFormat? = null
-            for (i in cuts.indices) {
-                var p: Parcel? = null
-                while (p == null) {
-                    if (cancelled || Thread.interrupted()) throw CancellationException()
-                    progress((work.done.get() / length).coerceIn(0f, 0.999f))
-                    p = try { work.parts[i].get(150, TimeUnit.MILLISECONDS) } catch (_: TimeoutException) { null } catch (e: ExecutionException) { throw IllegalStateException("Part $i failed", e.cause) }
-                }
+            relay.run({ i, p ->
                 val k = known ?: p.format!!.also { known = it; sink.format(0, it) }
                 check(p.fits(k)) { "Part $i does not fit the others" }
-                p.pour { data, info ->
-                    copy.upTo(info.presentationTimeUs + 500_000)
-                    sink.write(0, data, info)
+                for (n in 0 until p.count) {
+                    copy.upTo(p.time(n) + 500_000)
+                    p.packet(n) { data, info -> sink.write(0, data, info) }
                 }
-                work.parts[i] = CompletableFuture()      // lets go of the memory
-                work.room.release()
-            }
+            }, { progress((relay.done / length.toFloat()).coerceIn(0f, 0.999f)) })
             copy.finish()
             muxer.stop()
             progress(1f)
         } finally {
-            crew.forEach { it.quit = true; it.interrupt() }
-            crew.forEach { it.join(8000) }
-            table?.close()
-            sound?.first?.release()
+            sound?.close()
+            tables.forEach { it.close() }
         }
     }
 
-    /** What the hands share: the list of parts, who is next, and what is ready. */
-    private inner class Work(val cuts: List<Long>, val hands: Int, val plain: Boolean, val table: Table?, val format: MediaFormat) {
-        fun source(): Source = if (table != null) Direct(table, format) else open("video/")?.let { Ordinary(it.first, it.second) } ?: error("No picture in this file")
+    /** Decodes and encodes one part after another. */
+    private inner class Converter(
+        private val cuts: List<Long>, private val hands: Int, private val plain: Boolean,
+        private val table: Table?, private val format: MediaFormat, private val budget: Budget,
+    ) : Maker {
+        private var source: Source? = null
+        private var gl: EncoderGl? = null
+        @Volatile private var encoder: VideoEncoder? = null
+        @Volatile private var decoder: Decoder? = null
+        private val boost = Boost(context)
 
-        val next = AtomicInteger()
-        val parts = Array(cuts.size) { CompletableFuture<Parcel>() }
-        val done = AtomicLong()
-        val room = Semaphore(hands + 1)
-        val budget = Budget(bitrate, hands)
-    }
-
-    /** Takes one part after another. A part that fails is tried again: codecs are shared with other apps. */
-    private inner class Hand(private val work: Work, n: Int) : Thread("compress-$n") {
-        @Volatile var quit = false
-
-        override fun run() {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
-            val boost = Boost(context)
-            var source: Source? = null
-            try {
-                while (!quit) {
-                    work.room.acquire()
-                    val i = work.next.getAndIncrement()
-                    if (i >= work.cuts.size) return
-                    var tries = 0
-                    while (true) {
-                        val counted = AtomicLong()
-                        try {
-                            val s = source ?: work.source().also { source = it }
-                            work.parts[i].complete(part(s, work.cuts[i], work.cuts.getOrElse(i + 1) { Long.MAX_VALUE }, counted, boost))
-                            break
-                        } catch (e: Throwable) {
-                            work.done.addAndGet(-counted.get())
-                            source?.close()
-                            source = null
-                            if (quit || cancelled || e is InterruptedException || e is CancellationException || ++tries == 3) { work.parts[i].completeExceptionally(e); return }
-                            Log.w("Dropframe", "Part $i failed, try $tries", e)
-                            sleep(500L * tries)
-                        }
-                    }
-                }
-            } catch (_: InterruptedException) {
-                // Told to stop
-            } finally {
-                boost.close()
-                source?.close()
-            }
-        }
-
-        /** Decodes and encodes the frames from [from] up to, but not including, [to]. */
-        private fun part(source: Source, from: Long, to: Long, counted: AtomicLong, boost: Boost): Parcel {
-            val format = MediaFormat(source.format)
+        override fun make(i: Int, me: Hand): Parcel {
+            val from = cuts[i]
+            val to = cuts.getOrElse(i + 1) { Long.MAX_VALUE }
             val out = Parcel()
-            val keeper = work.budget.keeper(from)
-            var encoder: VideoEncoder? = null
-            var decoder: MediaCodec? = null
-            var screen: Screen? = null
+            val keeper = budget.keeper(from)
             val clock = meter.Clock()
+            val s = source ?: (if (table != null) Direct(table, format) else open("video/")?.let { Ordinary(it.first, it.second) } ?: error("No picture in this file")).also { source = it }
+            val g = gl ?: EncoderGl().also { gl = it }
+            var screen: Screen? = null
             try {
-                source.seek(from)
-                encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, work.plain, out, keeper, work.hands)
+                val c = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, plain, out, g, keeper, hands).also { encoder = it }
+                me.beat(0)
                 screen = Screen()
-                if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
-                format.setInteger(MediaFormat.KEY_ALLOW_FRAME_DROP, 0)
-                if (Build.VERSION.SDK_INT >= 31) format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
-                decoder = decoder(format, screen.surface, work.hands)
+                val d = Decoder(s, from, to, screen.surface, hands).also { decoder = it }
+                me.beat(0)
+                clock.to(Meter.Part.STARTING)
+                Trial.maybe(i)
 
-                val info = MediaCodec.BufferInfo()
-                var fed = false
                 var ended = false
                 var last = from - 1
-                var expected = 0
                 var shown = 0
                 // Frames the decoder has let go of and that are not drawn yet. Several at once keep every
                 // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
-                val room = if (Build.VERSION.SDK_INT >= 31 && work.hands > 1) 4 else 1
+                val room = if (Build.VERSION.SDK_INT >= 31 && hands > 1) 4 else 1
                 val under = ArrayDeque<Long>()
-                var alive = System.nanoTime()
-                clock.to(Meter.Part.STARTING)
+                var drew = g.waitedToDraw
+                var encoded = g.waitedToEncode
                 while (!ended || under.isNotEmpty()) {
-                    if (quit || cancelled) throw CancellationException()
-                    // Asking the codecs costs time too, so not more often than needed
-                    while (!fed && (under.size < 2 || shown % 2 == 0)) {
-                        val i = decoder.dequeueInputBuffer(0)
-                        if (i < 0) break
-                        val time = source.time
-                        val n = source.read(decoder.getInputBuffer(i)!!)
-                        if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
-                        else { decoder.queueInputBuffer(i, 0, n, time, 0); if (time in from until to) expected++ }
-                    }
-                    clock.to(Meter.Part.READING)
                     while (!ended && under.size < room) {
-                        val o = decoder.dequeueOutputBuffer(info, if (under.isEmpty()) 10_000 else 0)
-                        if (o < 0) break
-                        alive = System.nanoTime()
-                        val time = info.presentationTimeUs
+                        // Waiting here for long counts as being stuck, so there is no beat in between
+                        val shot = d.next(if (under.isEmpty()) 250 else 0) ?: if (under.isEmpty()) { if (me.quit) throw Dismissed(); c.check(); continue } else break
                         // Frames come out in the order they are shown, so the first one past the end is the end
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || info.size > 0 && time >= to) ended = true
-                        val show = info.size > 0 && time > last && time < to
-                        if (show) { last = time; shown++; under.addLast(time) }
-                        decoder.releaseOutputBuffer(o, show)
+                        if (shot.end || shot.there && shot.time >= to) ended = true
+                        val show = shot.there && shot.time > last && shot.time < to
+                        if (show) { last = shot.time; shown++; under.addLast(last) }
+                        d.letGo(shot, show)
                     }
                     clock.to(Meter.Part.DECODER)
-                    if (under.isEmpty()) {
-                        encoder.drain(false)
-                        check(ended || System.nanoTime() - alive < 60_000_000_000L) { "The video decoder stopped responding" }
-                        continue
-                    }
+                    if (under.isEmpty()) continue
                     val time = under.removeFirst()
-                    val before = encoder.surface.let { it.waitedToDraw to it.waitedToEncode }
                     screen.await()
                     clock.to(Meter.Part.DECODER)
                     screen.draw(file.width, file.height)
-                    encoder.surface.submit(time * 1000)
-                    clock.split(encoder.surface.waitedToDraw - before.first, encoder.surface.waitedToEncode - before.second, Meter.Part.DRAWING)
-                    if (shown % 2 == 0) encoder.drain(false)
-                    clock.to(Meter.Part.COLLECTING)
+                    g.submit(time * 1000)
+                    clock.split(g.waitedToDraw - drew, g.waitedToEncode - encoded, Meter.Part.DRAWING)
+                    drew = g.waitedToDraw
+                    encoded = g.waitedToEncode
+                    c.check()
                     boost.frame()
-                    val gone = time - from
-                    work.done.addAndGet(gone - counted.getAndSet(gone))
+                    me.beat(maxOf(1L, time - from))
                 }
                 check(last >= from) { "The video could not be decoded" }
-                check(shown >= expected - maxOf(2, expected / 100)) { "Only $shown of $expected frames were decoded" }
-                encoder.drain(true)
+                check(shown >= d.expected - maxOf(2, d.expected / 100)) { "Only $shown of ${d.expected} frames were decoded" }
+                c.finish()
                 clock.to(Meter.Part.ENCODER)
                 checkNotNull(out.format) { "The encoder produced no video" }
-                work.budget.settle(keeper, last - from + 1_000_000L / file.fps)
+                check(out.count >= shown - 1) { "Only ${out.count} of $shown frames were encoded" }
+                budget.settle(keeper, last - from + 1_000_000L / file.fps)
                 return out
             } finally {
-                runCatching { decoder?.stop() }
                 decoder?.release()
+                decoder = null
                 runCatching { screen?.release() }
                 encoder?.release()
+                encoder = null
                 clock.to(Meter.Part.STARTING)
             }
         }
+
+        override fun close() { boost.close(); source?.close(); runCatching { gl?.release() } }
+        override fun snatch() { decoder?.snatch(); encoder?.snatch() }
     }
 
     /** Copies the sound packet by packet, in step with the picture. */
-    private class Copier(sound: Pair<MediaExtractor, MediaFormat>?, private val sink: Sink) {
-        private val x = sound?.first
-        private val length = sound?.second?.let { if (it.containsKey(MediaFormat.KEY_DURATION)) it.getLong(MediaFormat.KEY_DURATION) else 0L } ?: 0L
+    private class Copier(private val x: Source?, private val sink: Sink) {
+        private val length = x?.format?.let { if (it.containsKey(MediaFormat.KEY_DURATION)) it.getLong(MediaFormat.KEY_DURATION) else 0L } ?: 0L
         private val info = MediaCodec.BufferInfo()
-        private val buffer: ByteBuffer = ByteBuffer.allocateDirect(maxOf(64 * 1024, sound?.second?.number(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0))
+        private val buffer: ByteBuffer = ByteBuffer.allocateDirect(maxOf(64 * 1024, x?.format?.number(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0))
         private var last = 0L
 
         fun upTo(us: Long) {
             val x = x ?: return
-            // Times can be negative: many programs begin with a packet that is not meant to be heard
-            while (x.sampleTrackIndex >= 0) {
-                val t = x.sampleTime
+            while (!x.over) {
+                val t = x.time
                 if (t > us) return
-                if (t >= 0) {
-                    buffer.clear()
-                    val n = x.readSampleData(buffer, 0)
-                    if (n < 0) return
-                    info.set(0, n, t, MediaCodec.BUFFER_FLAG_KEY_FRAME)
-                    sink.write(1, buffer, info)
-                    last = t
-                }
-                x.advance()
+                val n = x.read(buffer)
+                if (n < 0) return
+                if (t < 0) continue
+                info.set(0, n, t, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                sink.write(1, buffer, info)
+                last = t
             }
         }
 

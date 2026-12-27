@@ -6,11 +6,13 @@ import android.opengl.EGLExt
 import android.opengl.GLES30
 import android.view.Surface
 
-/** An OpenGL ES 3.0 context that draws into a video encoder's input surface. */
-class EncoderSurface(private val surface: Surface) {
+/** An OpenGL ES 3.0 context that draws into the input surface of one video encoder after another. */
+class EncoderGl {
     private val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+    private val config: EGLConfig
     private val context: android.opengl.EGLContext
-    private val window: android.opengl.EGLSurface
+    private var window: android.opengl.EGLSurface = EGL14.EGL_NO_SURFACE
+    private var surface: Surface? = null
 
     init {
         check(display != EGL14.EGL_NO_DISPLAY) { "No EGL display" }
@@ -26,14 +28,32 @@ class EncoderSurface(private val surface: Surface) {
         val configs = arrayOfNulls<EGLConfig>(1)
         val n = IntArray(1)
         check(EGL14.eglChooseConfig(display, attrs, 0, configs, 0, 1, n, 0) && n[0] > 0) { "No recordable EGL config" }
+        config = configs[0]!!
         context = EGL14.eglCreateContext(
-            display, configs[0], EGL14.EGL_NO_CONTEXT,
+            display, config, EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0,
         )
         check(context != EGL14.EGL_NO_CONTEXT) { "No OpenGL ES 3 context" }
-        window = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
+    }
+
+    /** Draws into [s] from now on. Everything drawn with so far, such as textures, stays. */
+    fun attach(s: Surface) {
+        detach()
+        surface = s
+        window = EGL14.eglCreateWindowSurface(display, config, s, intArrayOf(EGL14.EGL_NONE), 0)
         check(window != EGL14.EGL_NO_SURFACE) { "No encoder window surface" }
         check(EGL14.eglMakeCurrent(display, window, window, context)) { "Could not make the context current" }
+    }
+
+    fun detach() {
+        if (surface == null) return
+        forget(0)
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (window != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, window)
+        window = EGL14.EGL_NO_SURFACE
+        surface?.release()
+        surface = null
+        last = 0L
     }
 
     private val drawing = ArrayDeque<Long>()
@@ -68,16 +88,16 @@ class EncoderSurface(private val surface: Surface) {
         waitedToEncode += System.nanoTime() - drawn
     }
 
+    /** For frames that are drawn but not kept. */
+    fun rest() { GLES30.glFinish() }
+
     /** Drops the oldest fences until [keep] are left. */
     private fun forget(keep: Int) { while (drawing.size > keep) GLES30.glDeleteSync(drawing.removeFirst()) }
 
     fun release() {
-        forget(0)
-        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-        EGL14.eglDestroySurface(display, window)
+        detach()
         EGL14.eglDestroyContext(display, context)
         EGL14.eglReleaseThread()
-        surface.release()
     }
 
     private companion object {

@@ -10,22 +10,33 @@ import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.Log
 import android.view.Surface
 import io.github.andreiculeva.dropframe.engine.RateKeeper
-import io.github.andreiculeva.dropframe.gl.EncoderSurface
+import io.github.andreiculeva.dropframe.gl.EncoderGl
 import java.nio.ByteBuffer
 import java.util.concurrent.CancellationException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Something that takes a while and ends in a video. */
-interface Job {
-    var cancelled: Boolean
+abstract class Job {
+    @Volatile var cancelled = false
+    /** While this is set, nothing is worked on and the phone's video chips are free. */
+    @Volatile var paused = false
+    /** Set when one place went wrong again and again, and the job paused itself instead of giving up. */
+    @Volatile var troubled = false
+    /** How often something stopped answering and was replaced. */
+    @Volatile var rescues = 0
+    val meter = Meter()
+
     /** Length of the video. */
-    val seconds: Float
-    val meter: Meter
-    fun run(progress: (Float) -> Unit): ExportResult
+    abstract val seconds: Float
+    abstract fun run(progress: (Float) -> Unit): ExportResult
 }
 
 /** [before] is the size of the video this one was made from, or 0. */
@@ -41,7 +52,7 @@ object Encoders {
         runCatching { getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(w, h, fps.toDouble()) == true }.getOrDefault(false)
 
     /** Emulators have no video chips. There, H.265 is made by a program, so that it can be tested at all. */
-    private val emulator = android.os.Build.HARDWARE == "ranchu"
+    val emulator = android.os.Build.HARDWARE == "ranchu"
 
     /** H.265 without a chip for it would take many hours, so only the phone's own encoder counts. */
     fun find(codec: Codec, w: Int, h: Int, fps: Int): MediaCodecInfo? =
@@ -78,10 +89,9 @@ internal class Parcel : Out {
         used += info.size
     }
 
-    fun pour(to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) {
-        val b = ByteBuffer.wrap(store, 0, used)
-        for (p in packets) { b.clear(); to(b, p) }
-    }
+    val count get() = packets.size
+    fun time(i: Int) = packets[i].presentationTimeUs
+    fun packet(i: Int, to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) = to(ByteBuffer.wrap(store, 0, used), packets[i])
 
     /** Whether both can be played as one stream. */
     fun fits(other: MediaFormat): Boolean {
@@ -121,26 +131,32 @@ internal class Sink(private val muxer: MediaMuxer, private val tracks: Int = 2) 
 }
 
 /**
- * A video encoder with a surface to draw on. [plain] picks Android's own encoder, for when the phone's
+ * A video encoder that [gl] draws into. [plain] picks Android's own encoder, for when the phone's
  * fails. [hands] is how many of these work at the same time.
+ *
+ * A thread of its own takes the finished packets away. If the drawing thread did that, both could end
+ * up waiting for each other for good: the encoder for room to put a packet, the drawing for the encoder.
  */
 internal class VideoEncoder(
     private val w: Int, private val h: Int, private val fps: Int, private val bitrate: Int, codec: Codec, plain: Boolean, private val sink: Out,
-    private val keeper: RateKeeper = RateKeeper(bitrate), private val hands: Int = 1,
-) {
+    private val gl: EncoderGl, private val keeper: RateKeeper, private val hands: Int,
+) : MediaCodec.Callback() {
+    private val thread = HandlerThread("encoder").apply { start() }
     private val encoder: MediaCodec
-    val surface: EncoderSurface
-    private val info = MediaCodec.BufferInfo()
+    private val end = CountDownLatch(1)
+    @Volatile private var problem: Exception? = null
+    @Volatile private var closed = false
 
     init {
         val mime = if (plain) Codec.H264.mime else codec.mime
         val with = if (plain) Encoders.plain() else Encoders.find(codec, w, h, fps)
         var ready: Pair<MediaCodec, Surface>? = null
-        var problem: Exception? = null
+        var refusal: Exception? = null
         // First with everything that helps, then with the bare minimum
         for (extras in listOf(true, false)) {
             val c = if (with != null) MediaCodec.createByCodecName(with.name) else MediaCodec.createEncoderByType(mime)
             try {
+                c.setCallback(this, Handler(thread.looper))
                 c.configure(format(mime, if (extras) c.codecInfo.getCapabilitiesForType(mime) else null), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
                 val s = c.createInputSurface()
                 c.start()
@@ -148,13 +164,13 @@ internal class VideoEncoder(
                 break
             } catch (e: Exception) {
                 Log.w("Dropframe", "${c.name} refused ${w} x $h at $bitrate, extras: $extras", e)
-                problem = e
+                refusal = e
                 c.release()
             }
         }
-        val r = ready ?: throw IllegalStateException("No encoder accepts this video", problem)
-        encoder = r.first
-        surface = try { EncoderSurface(r.second) } catch (e: Exception) { encoder.release(); throw e }
+        if (ready == null) { thread.quitSafely(); throw IllegalStateException("No encoder accepts this video", refusal) }
+        encoder = ready.first
+        try { gl.attach(ready.second) } catch (e: Exception) { release(); throw e }
         // Asked for afterwards, so that every part of a video is set up the same way and they fit together
         if (keeper.opening != bitrate) ask(keeper.opening)
         Log.i("Dropframe", "Encoding with ${encoder.name} at ${bitrate / 1000} kbps, asking for ${keeper.opening / 1000}")
@@ -181,37 +197,44 @@ internal class VideoEncoder(
 
     private fun ask(rate: Int) { runCatching { encoder.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, rate) }) } }
 
-    /** Moves finished packets on; with [toEnd], waits for the last one. */
-    fun drain(toEnd: Boolean) {
-        if (toEnd) encoder.signalEndOfInputStream()
-        var idle = 0
-        while (true) {
-            val o = encoder.dequeueOutputBuffer(info, if (toEnd) 20_000 else 0)
-            when {
-                o >= 0 -> {
-                    idle = 0
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
-                    if (info.size > 0) {
-                        sink.write(0, encoder.getOutputBuffer(o)!!, info)
-                        val rate = keeper.wrote(info.size, info.presentationTimeUs)
-                        if (rate > 0) ask(rate)
-                    }
-                    encoder.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return
-                }
-                o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> sink.format(0, encoder.outputFormat)
-                else -> {
-                    if (!toEnd) return
-                    if (++idle > 1500) error("The video encoder stopped responding")
-                }
+    override fun onInputBufferAvailable(c: MediaCodec, i: Int) = Unit
+
+    override fun onOutputFormatChanged(c: MediaCodec, f: MediaFormat) { if (!closed) sink.format(0, f) }
+
+    override fun onOutputBufferAvailable(c: MediaCodec, i: Int, info: MediaCodec.BufferInfo) {
+        if (closed) return
+        try {
+            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                sink.write(0, c.getOutputBuffer(i)!!, info)
+                val rate = keeper.wrote(info.size, info.presentationTimeUs)
+                if (rate > 0) ask(rate)
             }
-        }
+            c.releaseOutputBuffer(i, false)
+            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) end.countDown()
+        } catch (e: Exception) { if (!closed) problem = e }
     }
 
+    override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { if (!closed) problem = e }
+
+    /** Throws if the encoder has run into a problem. */
+    fun check() { problem?.let { throw IllegalStateException("The video encoder failed", it) } }
+
+    /** Waits for the last packet. */
+    fun finish() {
+        encoder.signalEndOfInputStream()
+        for (n in 0 until 150) { if (end.await(200, TimeUnit.MILLISECONDS)) return check(); check() }
+        error("The video encoder stopped responding")
+    }
+
+    /** From another thread: ends all waiting for this encoder. */
+    fun snatch() { closed = true; runCatching { encoder.release() } }
+
     fun release() {
-        runCatching { surface.release() }
+        closed = true
+        runCatching { gl.detach() }
         runCatching { encoder.stop() }
-        encoder.release()
+        runCatching { encoder.release() }
+        thread.quitSafely()
     }
 }
 
@@ -241,6 +264,7 @@ internal fun saveVideo(context: Context, job: Job, name: String, before: Long, a
             if (job.cancelled || e is CancellationException || n == attempts - 1) throw e
             Log.w("Dropframe", "Attempt ${n + 1} broke off, starting over", e)
         }
+        if (job.cancelled) throw CancellationException()
         resolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
         val bytes = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L
         return ExportResult(uri, name, bytes, before)

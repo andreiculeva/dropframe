@@ -1167,7 +1167,7 @@ class MainActivity : Activity() {
         showExport(s)
     }
 
-    private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val extra: LinearLayout, val buttons: LinearLayout) { var kind: Class<*>? = null }
+    private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val extra: LinearLayout, val buttons: LinearLayout) { var kind: String? = null }
 
     /** What a long job spends its time on, the slowest first. */
     private fun whereTimeGoes(): String {
@@ -1190,7 +1190,7 @@ class MainActivity : Activity() {
             }
             val extra = column()
             val buttons = row()
-            val box = column(title, detail.apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) }, bar.apply { layoutParams = lp(MATCH, dp(6), t = dp(20)) }, extra, buttons.apply { layoutParams = lp(MATCH, WRAP, t = dp(22)) })
+            val box = column(title, detail.apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) }, bar.apply { layoutParams = lp(MATCH, dp(6), t = dp(20)) }, extra, buttons.apply { layoutParams = lp(MATCH, WRAP, t = dp(12)) })
             sheet(scrim = true, box) { exportUi = null; if (Exports.state !is Exports.State.Running) Exports.clear() }
             ExportUi(box, title, detail, bar, extra, buttons).also { exportUi = it }
         }
@@ -1199,24 +1199,31 @@ class MainActivity : Activity() {
             val left = WorkService.left(this, s.secondsLeft)
             val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) + (if (s.dark > 0f) ", " + getString(R.string.speed_dark, s.dark) else "") else ""
             blackText?.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n")
-            e.detail.text = listOf(
+            val rescued = if (s.rescues > 0) resources.getQuantityString(R.plurals.rescued, s.rescues, s.rescues) else ""
+            if (s.paused) e.detail.text = listOf(
+                getString(R.string.percent, (s.progress * 100).toInt()), if (s.troubled) getString(R.string.troubled) else "", rescued, getString(R.string.paused_hint),
+            ).filter { it.isNotEmpty() }.joinToString("\n")
+            else            e.detail.text = listOf(
                 listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", "),
-                speed, whereTimeGoes(), WorkService.slowed(this), getString(R.string.export_hint),
+                speed, whereTimeGoes(), rescued, WorkService.slowed(this), getString(R.string.export_hint),
             ).filter { it.isNotEmpty() }.joinToString("\n")
         }
-        if (e.kind == s.javaClass) return
-        e.kind = s.javaClass
+        val kind = s.javaClass.name + (s as? Exports.State.Running)?.paused
+        if (e.kind == kind) return
+        e.kind = kind
+        stayAwake()
         e.buttons.removeAllViews()
         e.extra.removeAllViews()
         if (s !is Exports.State.Running) blackText?.text = getString(if (s is Exports.State.Done) R.string.export_done else R.string.export_failed)
         when (s) {
             is Exports.State.Running -> {
-                e.title.text = getString(if (Exports.compressing) R.string.compressing else R.string.exporting)
+                e.title.text = getString(if (s.paused) R.string.paused else if (Exports.compressing) R.string.compressing else R.string.exporting)
                 e.bar.visibility = View.VISIBLE
                 if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
                     e.extra.addView(secondary(R.string.allow_background) { askForBackground() }, lp(MATCH, WRAP, t = dp(16)))
-                e.buttons.addView(secondary(R.string.black_screen) { blacken(true) }, lp(0, WRAP, 1f, r = dp(10)))
-                e.buttons.addView(secondary(R.string.cancel) { Exports.cancel() }, lp(0, WRAP, 1f))
+                if (!s.paused) e.extra.addView(secondary(R.string.black_screen) { blacken(true) }, lp(MATCH, WRAP, t = dp(10)))
+                e.buttons.addView(if (s.paused) primary(R.string.resume) { Exports.pause(false) } else secondary(R.string.pause) { Exports.pause(true) }, lp(0, WRAP, 1f, r = dp(10)))
+                e.buttons.addView(secondary(R.string.cancel) { Exports.cancel(this) }, lp(0, WRAP, 1f))
             }
             is Exports.State.Done -> {
                 e.title.text = getString(R.string.export_done)
@@ -1266,9 +1273,10 @@ class MainActivity : Activity() {
      */
     private fun stayAwake() {
         handler.removeCallbacks(goBlack)
-        if (resumed && (working || Session.state is Session.State.Loading)) {
+        val busy = working && (Exports.state as? Exports.State.Running)?.paused != true
+        if (resumed && (busy || Session.state is Session.State.Loading)) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            if (working && blackView == null) handler.postDelayed(goBlack, 30_000)
+            if (busy && blackView == null) handler.postDelayed(goBlack, 30_000)
         } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 

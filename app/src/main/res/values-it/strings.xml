@@ -209,10 +209,7 @@
     <string name="slow_warm">Il telefono è tiepido e può rallentare un po’.</string>
     <string name="slow_saver">Il risparmio energetico è attivo e rallenta il lavoro.</string>
     <string name="time_goes">Il tempo va a: %1$s</string>
-    <string name="part_reading">lettura dell’originale</string>
     <string name="part_drawing">invio dei fotogrammi al chip grafico</string>
-    <string name="part_collecting">raccolta del risultato</string>
-    <string name="part_sound">audio</string>
     <string name="part_starting">avvio delle parti</string>
     <string name="part_rest">altro</string>
     <string name="part_decoder">attesa della decodifica</string>
@@ -222,6 +219,15 @@
     <string name="black_screen">Schermo nero</string>
     <string name="black_hint">Lo schermo resta acceso così il telefono non rallenta. Tocca per tornare.</string>
     <string name="speed_dark">%1$.1f× a schermo spento</string>
+    <string name="resume">Riprendi</string>
+    <string name="paused">In pausa</string>
+    <string name="paused_hint">Durante la pausa i chip video del telefono sono liberi. Quello che è già fatto resta, finché l’app rimane aperta.</string>
+    <string name="troubled">Lo stesso punto ha dato errore più volte. Con Riprendi si riprova; quello che è già fatto non va perso.</string>
+    <string name="error_stuck">Il telefono non rispondeva più, quindi il lavoro è stato chiuso. Chiudi del tutto l’app prima di riprovare.</string>
+    <plurals name="rescued">
+        <item quantity="one">Si è bloccato una volta e ha ripreso da solo.</item>
+        <item quantity="other">Si è bloccato %1$d volte e ha ripreso da solo.</item>
+    </plurals>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drop</item>
