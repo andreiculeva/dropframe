@@ -203,7 +203,8 @@ def calm():
     print("calm after %.0f s, load" % (time.time() - t0), sh("cat /proc/loadavg").strip(), flush=True)
 
 def stick(what):
-    """Makes the app's own watcher earn its keep: this part of the next video stops answering for good."""
+    """Makes the app's own watcher earn its keep: this part of the next video stops answering, once, or
+    every time with a plus behind the number."""
     sh(f"setprop debug.dropframe.stick '{what}'")
 
 def resume():
@@ -306,7 +307,7 @@ def crashed():
     """The app goes down in the middle of a job, with the screen off. Nobody helps it: it has to come
     back by itself and go on from the last finished part."""
     print("---- crashing in the middle of a job", flush=True)
-    before = videos(); sh("logcat -c", check=False); stick(3); begin("H.264, plays anywhere", "h264"); begun(3)
+    before = videos(); sh("logcat -c", check=False); stick("3+"); begin("H.264, plays anywhere", "h264"); begun(3)
     sh("input keyevent 223"); time.sleep(2); stick("")
     sh("logcat -c", check=False); adb("root", check=False); time.sleep(4); adb("wait-for-device")
     print("killed:", sh(f"kill -SEGV $(pidof {PKG})", check=False)); adb("unroot", check=False); time.sleep(4); adb("wait-for-device")
@@ -325,12 +326,12 @@ def crashed():
 def stopped():
     """Stop, continue later, and save only what is there."""
     print("---- stopping, continuing, and keeping a part", flush=True)
-    before = videos(); sh("logcat -c", check=False); stick(2); begin("H.264, plays anywhere", "h264"); begun(2)
+    before = videos(); sh("logcat -c", check=False); stick("2+"); begin("H.264, plays anywhere", "h264"); begun(2)
     go("Cancel", "Stop this video?"); shot("stop"); go("Stop and continue later", "Interrupted at"); shot("interrupted"); stick("")
     sh("logcat -c", check=False); go("Continue", "Compressing|Video saved"); finished(); tell()
     whole(fetch(before, "continued.mp4"), "ci/clip.mp4"); time.sleep(3); tap("Done"); time.sleep(2)
-    before = videos(); sh("logcat -c", check=False); stick(3); begin("H.264, plays anywhere", "h264"); begun(3); stick("")
-    go("Cancel", "Stop this video?"); go("Save the finished part", "Video saved", tries=25); shot("kept"); time.sleep(3)
+    before = videos(); sh("logcat -c", check=False); stick("3+"); begin("H.264, plays anywhere", "h264"); begun(3)
+    go("Cancel", "Stop this video?"); go("Save the finished part", "Video saved", tries=25); stick(""); shot("kept"); time.sleep(3)
     f = fetch(before, "kept.mp4")
     damage = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "null", "-"], capture_output=True, text=True).stderr
     n = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v", "-show_entries", "stream=nb_read_packets,duration", "-of", "csv=p=0", f], capture_output=True, text=True).stdout.strip()
@@ -379,7 +380,7 @@ def compress(label, codec, asleep, stuck, pause):
 def main():
     sh("settings put global window_animation_scale 0")
     # Android restarts itself when a part of it waits too long, which this machine makes it do
-    sh("settings put global system_server_watchdog_timeout_ms 900000; settings put secure anr_show_background 1", check=False)
+    sh("settings put global system_server_watchdog_timeout_ms 900000; settings put secure anr_show_background 1; settings put secure immersive_mode_confirmations confirmed", check=False)
     # A quarter of the pixels, laid out the same: this machine draws them all without a graphics chip
     sh("wm size 540x1200; wm density 210", check=False)
     adb("install", "-r", APK, timeout=300)

@@ -15,5 +15,8 @@ First version.
 - Exports 720p, 1080p or 1440p video at 30 or 60 frames per second, in four shapes
 - A file size slider that says what each size does to the picture, in H.265 or H.264
 - Makes finished videos smaller without rendering them again, and keeps the original
+- A page with all videos: in the works, interrupted and finished, with pause, continue, share and delete
+- Goes on by itself after a crash, a restart or an update, from the last finished part
+- Several videos in a row, a slower pace that keeps the phone cool, and smaller resolutions
 - Keeps loading and exporting in the background, with a notification
 - Works offline: the app does not have internet permission

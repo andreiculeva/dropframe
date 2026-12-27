@@ -238,7 +238,7 @@ internal object Trial {
     fun maybe(part: Int) {
         if (!Encoders.emulator) return
         val wish = runCatching { Runtime.getRuntime().exec(arrayOf("getprop", "debug.dropframe.stick")).inputStream.bufferedReader().readText().trim() }.getOrDefault("")
-        if (wish != "all" && (wish.toIntOrNull() != part || !synchronized(stuck) { stuck.add(part) })) return
+        if (wish != "all" && wish != "$part+" && (wish.toIntOrNull() != part || !synchronized(stuck) { stuck.add(part) })) return
         Log.w("Dropframe", "Part $part gets stuck on purpose")
         while (true) try { Thread.sleep(1000) } catch (_: InterruptedException) { }
     }
