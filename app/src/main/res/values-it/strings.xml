@@ -87,7 +87,7 @@
     <string name="fps">Fotogrammi al secondo</string>
     <string name="summary">%1$d × %2$d, %3$d fotogrammi al secondo, %4$s, circa %5$s</string>
     <string name="exporting">Esportazione del video</string>
-    <string name="export_hint">Puoi uscire dall\'app. L\'esportazione continua.</string>
+    <string name="export_hint">Lascia aperta l’app per la massima velocità: lo schermo diventa nero da solo. A schermo spento il lavoro continua, ma molti telefoni lo rallentano.</string>
     <string name="export_done">Video salvato</string>
     <string name="export_failed">Il video non è stato salvato</string>
     <string name="saved_to">Nella galleria, in Movies/Dropframe.</string>
@@ -218,6 +218,10 @@
     <string name="part_decoder">attesa della decodifica</string>
     <string name="part_graphics">attesa del chip grafico</string>
     <string name="part_encoder">attesa della codifica video</string>
+    <string name="allow_background">Consenti il lavoro in background</string>
+    <string name="black_screen">Schermo nero</string>
+    <string name="black_hint">Lo schermo resta acceso così il telefono non rallenta. Tocca per tornare.</string>
+    <string name="speed_dark">%1$.1f× a schermo spento</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drop</item>

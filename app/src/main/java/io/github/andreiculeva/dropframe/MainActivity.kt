@@ -1,6 +1,7 @@
 package io.github.andreiculeva.dropframe
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -17,7 +18,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
 import android.text.TextUtils
@@ -28,6 +31,8 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -158,7 +163,7 @@ class MainActivity : Activity() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalLayoutListener { alignStage() }
 
-        Session.onState = { build() }
+        Session.onState = { build(); stayAwake() }
         Session.onLook = { look() }
         Exports.onChange = { exportChanged() }
         build()
@@ -263,12 +268,16 @@ class MainActivity : Activity() {
         preview.onResume()
         refreshClock()
         if (picturesFor != Session.look.palette) askForPictures()
+        stayAwake()
+        exportUi?.let { it.kind = null; showExport(Exports.state) }   // a permission may have been given
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
     override fun onPause() {
         resumed = false
         WorkService.visible = false
+        blacken(false)
+        stayAwake()
         pause()
         preview.run(false)
         preview.onPause()
@@ -296,6 +305,7 @@ class MainActivity : Activity() {
     @Deprecated("Platform callback")
     override fun onBackPressed() {
         val close = sheetClose
+        if (blackView != null) { blacken(false); return }
         if (Exports.state is Exports.State.Running) { moveTaskToBack(true); return }
         if (close != null) { close(); return }
         @Suppress("DEPRECATION")
@@ -1152,11 +1162,12 @@ class MainActivity : Activity() {
     private fun exportChanged() {
         val s = Exports.state
         val now = s is Exports.State.Running
-        if (now != working) { working = now; refreshClock(); if (!now) askForPictures() }
+        if (now != working) { working = now; refreshClock(); stayAwake(); if (!now) askForPictures() }
+        if (s is Exports.State.Idle) blacken(false)
         showExport(s)
     }
 
-    private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val buttons: LinearLayout) { var kind: Class<*>? = null }
+    private class ExportUi(val box: LinearLayout, val title: TextView, val detail: TextView, val bar: ProgressBar, val extra: LinearLayout, val buttons: LinearLayout) { var kind: Class<*>? = null }
 
     /** What a long job spends its time on, the slowest first. */
     private fun whereTimeGoes(): String {
@@ -1177,15 +1188,17 @@ class MainActivity : Activity() {
                     android.graphics.drawable.ClipDrawable(rounded(Kit.accent, dpf(3f)), Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
                 )).apply { setId(0, android.R.id.background); setId(1, android.R.id.progress) }
             }
+            val extra = column()
             val buttons = row()
-            val box = column(title, detail.apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) }, bar.apply { layoutParams = lp(MATCH, dp(6), t = dp(20)) }, buttons.apply { layoutParams = lp(MATCH, WRAP, t = dp(22)) })
+            val box = column(title, detail.apply { layoutParams = lp(MATCH, WRAP, t = dp(8)) }, bar.apply { layoutParams = lp(MATCH, dp(6), t = dp(20)) }, extra, buttons.apply { layoutParams = lp(MATCH, WRAP, t = dp(22)) })
             sheet(scrim = true, box) { exportUi = null; if (Exports.state !is Exports.State.Running) Exports.clear() }
-            ExportUi(box, title, detail, bar, buttons).also { exportUi = it }
+            ExportUi(box, title, detail, bar, extra, buttons).also { exportUi = it }
         }
         if (s is Exports.State.Running) {
             e.bar.progress = (s.progress * 1000).toInt()
             val left = WorkService.left(this, s.secondsLeft)
-            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) else ""
+            val speed = if (s.speed > 0f) getString(R.string.speed, s.speed, s.average) + (if (s.dark > 0f) ", " + getString(R.string.speed_dark, s.dark) else "") else ""
+            blackText?.text = listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString("\n")
             e.detail.text = listOf(
                 listOf(getString(R.string.percent, (s.progress * 100).toInt()), left).filter { it.isNotEmpty() }.joinToString(", "),
                 speed, whereTimeGoes(), WorkService.slowed(this), getString(R.string.export_hint),
@@ -1194,10 +1207,15 @@ class MainActivity : Activity() {
         if (e.kind == s.javaClass) return
         e.kind = s.javaClass
         e.buttons.removeAllViews()
+        e.extra.removeAllViews()
+        if (s !is Exports.State.Running) blackText?.text = getString(if (s is Exports.State.Done) R.string.export_done else R.string.export_failed)
         when (s) {
             is Exports.State.Running -> {
                 e.title.text = getString(if (Exports.compressing) R.string.compressing else R.string.exporting)
                 e.bar.visibility = View.VISIBLE
+                if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+                    e.extra.addView(secondary(R.string.allow_background) { askForBackground() }, lp(MATCH, WRAP, t = dp(16)))
+                e.buttons.addView(secondary(R.string.black_screen) { blacken(true) }, lp(0, WRAP, 1f, r = dp(10)))
                 e.buttons.addView(secondary(R.string.cancel) { Exports.cancel() }, lp(0, WRAP, 1f))
             }
             is Exports.State.Done -> {
@@ -1218,6 +1236,71 @@ class MainActivity : Activity() {
             }
             else -> Unit
         }
+    }
+
+    /** Without this, Samsung phones among others may put the app to sleep once the screen is off. */
+    @SuppressLint("BatteryLife")
+    private fun askForBackground() {
+        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+        runCatching { startActivity(direct) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }
+    }
+
+    // ---- a black screen that stays on --------------------------------------------------------
+
+    private var blackView: View? = null
+    private var blackText: TextView? = null
+    private val goBlack = Runnable { blacken(true) }
+    private val wander = object : Runnable {
+        override fun run() {
+            // Moves now and then, so that nothing burns into the screen
+            val t = blackText ?: return
+            t.translationX = (Math.random().toFloat() - 0.5f) * root.width * 0.4f
+            t.translationY = (Math.random().toFloat() - 0.5f) * root.height * 0.6f
+            handler.postDelayed(this, 30_000)
+        }
+    }
+
+    /**
+     * Phones slow down work a lot while the screen is off. So during a long job the screen stays on
+     * as long as the app is open, and turns black by itself when nobody touches it.
+     */
+    private fun stayAwake() {
+        handler.removeCallbacks(goBlack)
+        if (resumed && (working || Session.state is Session.State.Loading)) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (working && blackView == null) handler.postDelayed(goBlack, 30_000)
+        } else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun onUserInteraction() { super.onUserInteraction(); if (working) stayAwake() }
+
+    private fun blacken(on: Boolean) {
+        if (on == (blackView != null) || on && !working) return
+        window.attributes = window.attributes.apply { screenBrightness = if (on) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        if (Build.VERSION.SDK_INT >= 30) window.insetsController?.let {
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) it.hide(WindowInsets.Type.systemBars()) else it.show(WindowInsets.Type.systemBars())
+        }
+        handler.removeCallbacks(wander)
+        if (on) {
+            val text = label("", 14f, Kit.regular, 0xFF6A6A6E.toInt()).apply { gravity = Gravity.CENTER }
+            val hint = label(getString(R.string.black_hint), 12f, Kit.regular, 0xFF55555A.toInt()).apply { gravity = Gravity.CENTER }
+            blackText = text
+            blackView = FrameLayout(this).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                addView(text, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+                addView(hint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { bottomMargin = dp(48) })
+                hint.animate().alpha(0f).setStartDelay(4000).setDuration(1500).start()
+                setOnClickListener { blacken(false) }
+            }.also { root.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
+            handler.postDelayed(wander, 30_000)
+            showExport(Exports.state)
+        } else {
+            root.removeView(blackView)
+            blackView = null
+            blackText = null
+        }
+        stayAwake()
     }
 
     private fun open(uri: Uri) {

@@ -175,43 +175,56 @@ def whole(made, original):
     print("likeness of the worst and the average frame: %.3f %.3f" % (min(v), sum(v) / len(v)))
     if min(v) < 0.4 or sum(v) / len(v) < 0.6: raise RuntimeError("the picture is not the same")
 
-def compress():
-    """Makes a finished video smaller with the app out of sight. The clip has a key frame every second,
-    so it is cut into parts that are worked on side by side."""
+def put_clip():
     owner = f"--bind owner_package_name:s:{PKG}"
     sh(f"content insert --uri content://media/external/video/media --bind _display_name:s:Clip.mp4 --bind relative_path:s:Movies/Dropframe/ --bind mime_type:s:video/mp4 {owner}")
     sh("mkdir -p /sdcard/Movies/Dropframe"); adb("push", "ci/clip.mp4", "/sdcard/Movies/Dropframe/Clip.mp4")
     print(sh("content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name", check=False), sh("ls -l /sdcard/Movies/Dropframe"))
-    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(8)
-    # Newer Androids do not believe that the app made this clip: then the phone's own picker opens
+
+def compress(label, codec, asleep):
+    """Makes a finished video smaller with the app out of sight, or with the screen off. The clip has a
+    key frame every second, so it is cut into parts that are worked on side by side."""
+    print("---- compressing to", codec, "with the screen off" if asleep else "behind the home screen", flush=True)
+    made = lambda: {n.strip() for n in sh("ls -a /sdcard/Movies/Dropframe", check=False).splitlines() if n.strip().endswith(".mp4")}
+    before = made()
+    sh("logcat -c", check=False)
+    sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
+    # Newer Androids may not believe that the app made this clip: then the phone's own picker opens
     go("Make a video smaller", "Clip.mp4", tries=25); shot("videos")
-    go("Clip.mp4", "New size", tries=25); shot("compress")
+    go("Clip.mp4", "New size", tries=25); pick(label); shot("compress")
     for _ in range(10):
         if find("Compressing", exact=False) is not None or find("Video saved") is not None: break
         n = find("Compress")
         if n is not None: sh("input tap %d %d" % centre(n))
-        time.sleep(3)
-    shot("compressing")
-    sh("input keyevent HOME")
+        time.sleep(2)
+    if asleep: tap("Black screen", wait=8); shot("black"); sh("input keyevent 223")
+    else: shot("compressing"); sh("input keyevent HOME")
     t0 = time.time()
     while True:
         alive()
         log = adb("logcat", "-d", "-s", "Dropframe:V", check=False)
         if "Export failed" in log: shot("failed"); raise RuntimeError("compressing failed")
-        names = sh("ls -a /sdcard/Movies/Dropframe", check=False)
-        if "Clip (small).mp4" in names and ".pending" not in names: break
+        new = made() - before
+        if new and not any(n.startswith(".") for n in new): break
         if time.time() - t0 > 900: shot("slow"); raise RuntimeError("compressing did not finish in the background")
         time.sleep(3)
     print("compressed in %.0f s" % (time.time() - t0))
-    print("\n".join(l for l in log.splitlines() if re.search("Compressing|Part|part|Attempt|Encoding with|hints", l))[:3000])
-    time.sleep(3); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(6); shot("smaller")
+    print("\n".join(l for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Packet|Attempt|Encoding with|Decoding|hints", l))[:3500])
+    if "reading directly" not in log: raise RuntimeError("the file was not read directly")
+    if "Attempt" in log: raise RuntimeError("it did not work the first time")
+    time.sleep(2); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(1); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(5); shot("smaller")
     print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
-    adb("pull", "/sdcard/Movies/Dropframe/Clip (small).mp4", f"{OUT}/smaller.mp4", timeout=300)
-    whole(f"{OUT}/smaller.mp4", "ci/clip.mp4")
+    file = f"{OUT}/smaller-{codec}.mp4"
+    adb("pull", "/sdcard/Movies/Dropframe/" + new.pop(), file, timeout=300)
+    kind = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name", "-of", "csv=p=0", file], capture_output=True, text=True).stdout.strip()
+    if kind != codec: raise RuntimeError(f"the video is {kind}, not {codec}")
+    whole(file, "ci/clip.mp4")
     sh(f"am force-stop {PKG}"); time.sleep(2)
 
 def main():
     sh("settings put global window_animation_scale 0")
+    # A quarter of the pixels, laid out the same: this machine draws them all without a graphics chip
+    sh("wm size 540x1200; wm density 210", check=False)
     adb("install", "-r", APK, timeout=300)
     settings()
     sh("mkdir -p /sdcard/Music")
@@ -222,7 +235,9 @@ def main():
     sh("logcat -c", check=False)
     # Streamed, so that the last lines survive even if the emulator itself dies
     background(["adb", "logcat", "-v", "time", "Dropframe:V", "AndroidRuntime:E", "DEBUG:V", "*:S"], stdout=open(f"{OUT}/app-log.txt", "w"))
-    compress()
+    put_clip()
+    compress("H.265, smaller", "hevc", asleep=True)
+    compress("H.264, plays anywhere", "h264", asleep=False)
     export_first()
     # The rest looks at every screen. Emulators here draw a frame in seconds and lose taps, so an
     # unfinished tour is reported but does not fail the run; a crash of the app always does.

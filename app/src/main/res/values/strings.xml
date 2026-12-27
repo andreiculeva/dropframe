@@ -88,7 +88,7 @@
     <string name="fps">Frames per second</string>
     <string name="summary">%1$d × %2$d, %3$d frames per second, %4$s, about %5$s</string>
     <string name="exporting">Exporting video</string>
-    <string name="export_hint">You can leave the app. The export keeps going.</string>
+    <string name="export_hint">Leave the app open for full speed: the screen turns black by itself. With the screen off, the work goes on but many phones slow it down.</string>
     <string name="export_done">Video saved</string>
     <string name="export_failed">The video was not saved</string>
     <string name="saved_to">In your gallery, in Movies/Dropframe.</string>
@@ -223,6 +223,10 @@
     <string name="part_decoder">waiting for the decoder</string>
     <string name="part_graphics">waiting for the graphics chip</string>
     <string name="part_encoder">waiting for the video encoder</string>
+    <string name="allow_background">Allow full background work</string>
+    <string name="black_screen">Black screen</string>
+    <string name="black_hint">The screen stays on so that the phone does not slow down. Touch to go back.</string>
+    <string name="speed_dark">%1$.1f× with the screen off</string>
     <plurals name="track_facts">
         <item quantity="one">%1$d BPM, %2$d drop</item>
         <item quantity="other">%1$d BPM, %2$d drops</item>

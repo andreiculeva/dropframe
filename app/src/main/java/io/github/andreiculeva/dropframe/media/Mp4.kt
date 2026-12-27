@@ -40,9 +40,12 @@ object Encoders {
     private fun MediaCodecInfo.fits(mime: String, w: Int, h: Int, fps: Int) = supportedTypes.any { it.equals(mime, true) } &&
         runCatching { getCapabilitiesForType(mime).videoCapabilities?.areSizeAndRateSupported(w, h, fps.toDouble()) == true }.getOrDefault(false)
 
+    /** Emulators have no video chips. There, H.265 is made by a program, so that it can be tested at all. */
+    private val emulator = android.os.Build.HARDWARE == "ranchu"
+
     /** H.265 without a chip for it would take many hours, so only the phone's own encoder counts. */
     fun find(codec: Codec, w: Int, h: Int, fps: Int): MediaCodecInfo? =
-        all.firstOrNull { it.isHardwareAccelerated && it.fits(codec.mime, w, h, fps) } ?: if (codec == Codec.H264) all.firstOrNull { it.fits(codec.mime, w, h, fps) } else null
+        all.firstOrNull { it.isHardwareAccelerated && it.fits(codec.mime, w, h, fps) } ?: if (codec == Codec.H264 || emulator) all.firstOrNull { it.fits(codec.mime, w, h, fps) } else null
 
     /** The encoder that comes with Android: slower than the phone maker's, but the same everywhere. */
     fun plain(): MediaCodecInfo? = all.firstOrNull { c -> c.isSoftwareOnly && c.supportedTypes.any { it.equals(Codec.H264.mime, true) } }

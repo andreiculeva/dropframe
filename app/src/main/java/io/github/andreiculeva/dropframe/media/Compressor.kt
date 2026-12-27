@@ -15,14 +15,17 @@ import android.opengl.GLES30 as GL
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Surface
 import io.github.andreiculeva.dropframe.engine.Budget
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -31,6 +34,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 /** A finished video on the phone. */
 class VideoFile(
@@ -115,7 +119,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         val base = file.name.substringBeforeLast('.').ifEmpty { "Video" }.take(90)
         return saveVideo(context, this, "$base ($suffix).mp4", file.bytes, 3) { muxer, attempt ->
             // First several parts side by side, then one at a time, and last with Android's own encoder
-            convert(muxer, if (attempt == 0) crew() else 1, attempt == 2, progress)
+            convert(muxer, if (attempt == 0) crew() else 1, attempt == 0, attempt == 2, progress)
         }
     }
 
@@ -166,14 +170,90 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         return minOf(most, encoders).coerceAtLeast(1)
     }
 
+    /** Where the hands get the packets of the picture from. */
+    private interface Source {
+        val format: MediaFormat
+        /** When the packet that comes next is shown. */
+        val time: Long
+        fun seek(us: Long)
+        /** Puts the next packet into [to] and moves on. Returns its size, or -1 at the end. */
+        fun read(to: ByteBuffer): Int
+        fun close()
+    }
+
+    /** Android's own reader, which understands every kind of file. */
+    private class Ordinary(private val x: MediaExtractor, override val format: MediaFormat) : Source {
+        override val time get() = x.sampleTime
+        override fun seek(us: Long) = x.seekTo(us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        override fun read(to: ByteBuffer): Int { val n = x.readSampleData(to, 0); if (n >= 0) x.advance(); return n }
+        override fun close() = x.release()
+    }
+
+    /** Reads an ordinary MP4 without a detour. Several of these can share one [table]. */
+    private class Direct(private val table: Table, override val format: MediaFormat) : Source {
+        private var i = 0
+        override val time get() = if (i < table.index.count) table.index.times[i] + table.shift else -1L
+        override fun seek(us: Long) { i = table.index.keyAt(us - table.shift) }
+        override fun read(to: ByteBuffer): Int = if (i < table.index.count) table.index.read(table.channel, i++, to) else -1
+        override fun close() = Unit
+    }
+
+    /** An open file and where its packets are. [shift] is what the file's edit list adds to every time. */
+    private class Table(private val fd: ParcelFileDescriptor, val index: Mp4Index, val shift: Long) {
+        val channel: FileChannel = FileInputStream(fd.fileDescriptor).channel
+        fun close() { runCatching { fd.close() } }
+    }
+
+    /** Opens the file for direct reading, but only if that gives exactly what Android's own reader gives. */
+    private fun table(x: MediaExtractor): Table? {
+        var fd: ParcelFileDescriptor? = null
+        try {
+            fd = context.contentResolver.openFileDescriptor(file.uri, "r") ?: return null
+            val channel = FileInputStream(fd.fileDescriptor).channel
+            val index = Mp4Index.read(channel) ?: return null.also { fd.close() }
+            val mine = ByteBuffer.allocateDirect(index.largest)
+            val theirs = ByteBuffer.allocateDirect(index.largest + 1024)
+            x.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val shift = x.sampleTime - index.times[0]
+            for (k in 0..7) {
+                val key = index.keys[(index.keys.size - 1) * k / 7]
+                x.seekTo(index.times[key] + shift + 2, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                for (i in key until minOf(key + 3, index.count)) {
+                    val n = index.read(channel, i, mine)
+                    theirs.clear()
+                    val m = x.readSampleData(theirs, 0)
+                    mine.position(0).limit(n)
+                    theirs.position(0).limit(maxOf(0, m))
+                    if (m != n || abs(x.sampleTime - index.times[i] - shift) > 2 || mine != theirs) {
+                        Log.w("Dropframe", "Packet $i differs: $m against $n bytes, ${x.sampleTime} against ${index.times[i] + shift}")
+                        fd.close()
+                        return null
+                    }
+                    x.advance()
+                }
+            }
+            return Table(fd, index, shift)
+        } catch (e: Exception) {
+            Log.w("Dropframe", "Cannot read the file directly", e)
+            runCatching { fd?.close() }
+            return null
+        }
+    }
+
     /** Key frames at which to cut the video, beginning with its first frame. */
-    private fun cuts(x: MediaExtractor): List<Long> {
+    private fun cuts(x: MediaExtractor, table: Table?): List<Long> {
         // About sixteen megabytes each, so that a few of them fit in memory
         val part = (16e6 * 8 / bitrate).coerceIn(10.0, 45.0).coerceAtMost(maxOf(1.0, file.seconds / 6.0))
         val span = (part * 1e6).toLong()
+        val length = (file.seconds * 1e6).toLong()
+        if (table != null) {
+            val keys = table.index.keys.map { table.index.times[it] + table.shift }
+            val out = arrayListOf(maxOf(0L, keys[0]))
+            for (k in keys) if (k >= out.last() + span && k < length - span / 2) out.add(k)
+            return out
+        }
         x.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val out = arrayListOf(maxOf(0L, x.sampleTime))
-        val length = (file.seconds * 1e6).toLong()
         var t = out[0] + span
         while (t < length - span / 2) {
             x.seekTo(t, MediaExtractor.SEEK_TO_NEXT_SYNC)
@@ -185,8 +265,9 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         return out
     }
 
-    private fun convert(muxer: MediaMuxer, hands: Int, plain: Boolean, progress: (Float) -> Unit) {
+    private fun convert(muxer: MediaMuxer, hands: Int, fast: Boolean, plain: Boolean, progress: (Float) -> Unit) {
         val sound = open("audio/")
+        var table: Table? = null
         val crew = ArrayList<Hand>()
         try {
             val sink = Sink(muxer, if (sound != null) 2 else 1)
@@ -195,12 +276,12 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 sink.format(1, sound.second)
             }
             val (x, format) = open("video/") ?: error("No picture in this file")
-            val cuts = try { cuts(x) } finally { x.release() }
+            val cuts = try { if (fast) table = table(x); cuts(x, table) } finally { x.release() }
             // Keep a turn as a note in the file instead of turning every frame
             if (format.containsKey(MediaFormat.KEY_ROTATION)) muxer.setOrientationHint(format.getInteger(MediaFormat.KEY_ROTATION))
 
-            val work = Work(cuts, minOf(hands, cuts.size), plain)
-            Log.i("Dropframe", "Compressing ${cuts.size} parts, ${work.hands} at a time")
+            val work = Work(cuts, minOf(hands, cuts.size), plain, table, format)
+            Log.i("Dropframe", "Compressing ${cuts.size} parts, ${work.hands} at a time, reading ${if (table != null) "directly" else "through Android"}")
             repeat(work.hands) { crew.add(Hand(work, it).apply { start() }) }
             val copy = Copier(sound, sink)
             val length = (file.seconds * 1e6f).coerceAtLeast(1f)
@@ -227,12 +308,15 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         } finally {
             crew.forEach { it.quit = true; it.interrupt() }
             crew.forEach { it.join(8000) }
+            table?.close()
             sound?.first?.release()
         }
     }
 
     /** What the hands share: the list of parts, who is next, and what is ready. */
-    private inner class Work(val cuts: List<Long>, val hands: Int, val plain: Boolean) {
+    private inner class Work(val cuts: List<Long>, val hands: Int, val plain: Boolean, val table: Table?, val format: MediaFormat) {
+        fun source(): Source = if (table != null) Direct(table, format) else open("video/")?.let { Ordinary(it.first, it.second) } ?: error("No picture in this file")
+
         val next = AtomicInteger()
         val parts = Array(cuts.size) { CompletableFuture<Parcel>() }
         val done = AtomicLong()
@@ -247,7 +331,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
         override fun run() {
             Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
             val boost = Boost(context)
-            var source: Pair<MediaExtractor, MediaFormat>? = null
+            var source: Source? = null
             try {
                 while (!quit) {
                     work.room.acquire()
@@ -257,12 +341,12 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                     while (true) {
                         val counted = AtomicLong()
                         try {
-                            val s = source ?: (open("video/") ?: error("No picture in this file")).also { source = it }
+                            val s = source ?: work.source().also { source = it }
                             work.parts[i].complete(part(s, work.cuts[i], work.cuts.getOrElse(i + 1) { Long.MAX_VALUE }, counted, boost))
                             break
                         } catch (e: Throwable) {
                             work.done.addAndGet(-counted.get())
-                            source?.first?.release()
+                            source?.close()
                             source = null
                             if (quit || cancelled || e is InterruptedException || e is CancellationException || ++tries == 3) { work.parts[i].completeExceptionally(e); return }
                             Log.w("Dropframe", "Part $i failed, try $tries", e)
@@ -274,14 +358,13 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 // Told to stop
             } finally {
                 boost.close()
-                source?.first?.release()
+                source?.close()
             }
         }
 
         /** Decodes and encodes the frames from [from] up to, but not including, [to]. */
-        private fun part(source: Pair<MediaExtractor, MediaFormat>, from: Long, to: Long, counted: AtomicLong, boost: Boost): Parcel {
-            val video = source.first
-            val format = MediaFormat(source.second)
+        private fun part(source: Source, from: Long, to: Long, counted: AtomicLong, boost: Boost): Parcel {
+            val format = MediaFormat(source.format)
             val out = Parcel()
             val keeper = work.budget.keeper(from)
             var encoder: VideoEncoder? = null
@@ -289,7 +372,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             var screen: Screen? = null
             val clock = meter.Clock()
             try {
-                video.seekTo(from, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                source.seek(from)
                 encoder = VideoEncoder(file.width, file.height, file.fps, bitrate, codec, work.plain, out, keeper, work.hands)
                 screen = Screen()
                 if (format.containsKey(MediaFormat.KEY_ROTATION)) format.setInteger(MediaFormat.KEY_ROTATION, 0)
@@ -311,13 +394,14 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 clock.to(Meter.Part.STARTING)
                 while (!ended || under.isNotEmpty()) {
                     if (quit || cancelled) throw CancellationException()
-                    while (!fed) {
+                    // Asking the codecs costs time too, so not more often than needed
+                    while (!fed && (under.size < 2 || shown % 2 == 0)) {
                         val i = decoder.dequeueInputBuffer(0)
                         if (i < 0) break
-                        val n = video.readSampleData(decoder.getInputBuffer(i)!!, 0)
-                        if (n >= 0 && video.sampleTime in from until to) expected++
+                        val time = source.time
+                        val n = source.read(decoder.getInputBuffer(i)!!)
                         if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
-                        else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
+                        else { decoder.queueInputBuffer(i, 0, n, time, 0); if (time in from until to) expected++ }
                     }
                     clock.to(Meter.Part.READING)
                     while (!ended && under.size < room) {
@@ -344,7 +428,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                     screen.draw(file.width, file.height)
                     encoder.surface.submit(time * 1000)
                     clock.split(encoder.surface.waitedToDraw - before.first, encoder.surface.waitedToEncode - before.second, Meter.Part.DRAWING)
-                    encoder.drain(false)
+                    if (shown % 2 == 0) encoder.drain(false)
                     clock.to(Meter.Part.COLLECTING)
                     boost.frame()
                     val gone = time - from
