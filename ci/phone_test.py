@@ -401,7 +401,7 @@ def main():
     stopped()
     compress("H.265, smaller", "hevc", asleep=True, stuck=2, pause=False)
     compress("H.264, plays anywhere", "h264", asleep=False, stuck="all", pause=True)
-    sh(f"am force-stop {PKG}"); stick(1); sh("logcat -c", check=False)
+    sh(f"am force-stop {PKG}"); stick(2); sh("logcat -c", check=False)
     export_first()
     stick("")
     # The rest looks at every screen. Emulators here draw a frame in seconds and lose taps, so an
