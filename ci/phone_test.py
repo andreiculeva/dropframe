@@ -191,7 +191,12 @@ def compress(label, codec, asleep):
     sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(6)
     # Newer Androids may not believe that the app made this clip: then the phone's own picker opens
     go("Make a video smaller", "Clip.mp4", tries=25); shot("videos")
-    go("Clip.mp4", "New size", tries=25); pick(label); shot("compress")
+    go("Clip.mp4", "New size", tries=25)
+    if find(label).get("enabled") == "false":
+        # Android 10 on an emulator has no H.265 encoder. The rest can be tested all the same.
+        print("no", codec, "on this phone, using H.264"); codec = "h264"
+    else: pick(label)
+    shot("compress")
     for _ in range(10):
         if find("Compressing", exact=False) is not None or find("Video saved") is not None: break
         n = find("Compress")
