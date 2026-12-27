@@ -165,7 +165,7 @@ def whole(made, original):
     if damage: raise RuntimeError("the video is damaged: " + damage[:300])
     def packets(f, kind): return run("ffprobe", "-v", "error", "-select_streams", kind, "-show_entries", "packet=pts_time", "-show_data_hash", "md5", "-show_entries", "packet=pts_time,data_hash", "-of", "csv=p=0", f).stdout.split()
     a, b = packets(original, "a"), packets(made, "a")
-    print("sound packets:", len(a), len(b)); hashes = lambda l: [x.split(",")[-1] for x in l]
+    print("sound packets:", len(a), len(b)); hashes = lambda l: [re.search("MD5:(\\w+)", x).group(1) for x in l]
     if len(b) < len(a) - 2 or hashes(a)[-len(b):] != hashes(b): raise RuntimeError("the sound is not the same")
     a, b = packets(original, "v"), packets(made, "v")
     print("frames:", len(a), len(b))
