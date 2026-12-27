@@ -269,19 +269,24 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
             val index = Mp4Index.read(channel, sound) ?: return null.also { fd.close() }
             val mine = ByteBuffer.allocateDirect(index.largest)
             val theirs = ByteBuffer.allocateDirect(index.largest + 1024)
+            fun same(i: Int): Boolean {
+                val n = index.read(channel, i, mine)
+                theirs.clear()
+                val m = x.readSampleData(theirs, 0)
+                mine.position(0).limit(n)
+                theirs.position(0).limit(maxOf(0, m))
+                return m == n && mine == theirs
+            }
             x.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            val shift = x.sampleTime - index.times[0]
+            // Newer Androids leave out a first packet that is not meant to be heard
+            val start = (0..minOf(3, index.count - 1)).firstOrNull { same(it) } ?: return null.also { Log.w("Dropframe", "The file does not begin as expected"); fd.close() }
+            val shift = x.sampleTime - index.times[start]
             for (k in 0..7) {
-                val key = index.keys[(index.keys.size - 1) * k / 7]
+                val key = maxOf(start, index.keys[(index.keys.size - 1) * k / 7])
                 x.seekTo(index.times[key] + shift + 2, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
                 for (i in key until minOf(key + 3, index.count)) {
-                    val n = index.read(channel, i, mine)
-                    theirs.clear()
-                    val m = x.readSampleData(theirs, 0)
-                    mine.position(0).limit(n)
-                    theirs.position(0).limit(maxOf(0, m))
-                    if (m != n || abs(x.sampleTime - index.times[i] - shift) > 2 || mine != theirs) {
-                        Log.w("Dropframe", "Packet $i differs: $m against $n bytes, ${x.sampleTime} against ${index.times[i] + shift}")
+                    if (!same(i) || abs(x.sampleTime - index.times[i] - shift) > 2) {
+                        Log.w("Dropframe", "Packet $i differs, ${x.sampleTime} against ${index.times[i] + shift}")
                         fd.close()
                         return null
                     }

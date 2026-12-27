@@ -66,6 +66,7 @@ object Exports {
                     pulse = SystemClock.uptimeMillis()
                     gauge.read(p)?.let { s -> main.post { if (job === e) set(s) } }
                 }
+                Log.i("Dropframe", "Finished ${made.name}, ${made.bytes / 1000} kB, in ${gauge.worked().toInt()} s")
                 State.Done(made, gauge.worked().toInt())
             } catch (_: CancellationException) {
                 State.Idle

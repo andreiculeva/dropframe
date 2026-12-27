@@ -149,7 +149,7 @@ def export_first():
             if re.search(r"Exporting video|Video saved|not saved|%|Dropframe", m) and m not in seen: seen.add(m); print("notification:", m, flush=True)
         if "Exporting video" in n and "shade" not in seen:
             seen.add("shade"); sh("cmd statusbar expand-notifications"); time.sleep(3); shot("notification"); sh("cmd statusbar collapse"); time.sleep(1)
-        if "Video saved" in n: break
+        if "Finished " in adb("logcat", "-d", "-s", "Dropframe:I", check=False): time.sleep(4); break
         if "not saved" in n or "Export failed" in adb("logcat", "-d", "-s", "Dropframe:E", check=False): shot("failed"); raise RuntimeError("the export failed")
         if time.time() - t0 > 2700: shot("slow"); raise RuntimeError("the export did not finish in the background")
         time.sleep(4)
@@ -257,11 +257,11 @@ def compress(label, codec, asleep, stuck, pause):
         log = adb("logcat", "-d", "-s", "Dropframe:V", check=False)
         if "Export failed" in log: shot("failed"); raise RuntimeError("compressing failed")
         # Android 10 shows the unfinished file under its final name, so go by what the app says
-        if "Video saved" in sh("dumpsys notification --noredact", check=False): break
+        if "Finished " in log: break
         if time.time() - t0 > 900: shot("slow"); raise RuntimeError("compressing did not finish in the background")
         time.sleep(3)
-    print("compressed in %.0f s" % (time.time() - t0)); new = videos() - before
-    print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Paused|Packet|Attempt|Encoding with|stuck|answering", l))[:3500])
+    time.sleep(3); print("compressed in %.0f s" % (time.time() - t0)); new = videos() - before
+    print("\n".join(l[l.find("Dropframe") + 11:] for l in log.splitlines() if re.search("Compressing [0-9]+ parts|Part|Paused|Finished|begin|Packet|Attempt|Encoding with|stuck|answering", l))[:3500])
     if "reading directly" not in log: raise RuntimeError("the file was not read directly")
     if "Attempt" in log: raise RuntimeError("it did not work the first time")
     if "gets stuck on purpose" not in log: raise RuntimeError("nothing got stuck, so this tested nothing")
