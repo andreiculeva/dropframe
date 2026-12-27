@@ -58,22 +58,27 @@ internal interface Out {
 internal class Parcel : Out {
     var format: MediaFormat? = null
         private set
-    private var data = ByteArray(1 shl 20)
-    private var size = 0
-    private val infos = ArrayList<MediaCodec.BufferInfo>()
+    private var store = ByteArray(1 shl 20)
+    private var used = 0
+    private val packets = ArrayList<MediaCodec.BufferInfo>()
 
     override fun format(track: Int, f: MediaFormat) { format = f }
 
     override fun write(track: Int, data: ByteBuffer, info: MediaCodec.BufferInfo) {
-        if (size + info.size > this.data.size) this.data = this.data.copyOf(maxOf(this.data.size * 2, size + info.size))
+        if (used + info.size > store.size) store = store.copyOf(maxOf(store.size * 2, used + info.size))
         data.position(info.offset)
         data.limit(info.offset + info.size)
-        data.get(this.data, size, info.size)
-        infos.add(MediaCodec.BufferInfo().apply { set(size, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()) })
-        size += info.size
+        data.get(store, used, info.size)
+        val packet = MediaCodec.BufferInfo()
+        packet.set(used, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv())
+        packets.add(packet)
+        used += info.size
     }
 
-    fun pour(to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) { val b = ByteBuffer.wrap(data, 0, size); for (i in infos) { b.clear(); to(b, i) } }
+    fun pour(to: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) {
+        val b = ByteBuffer.wrap(store, 0, used)
+        for (p in packets) { b.clear(); to(b, p) }
+    }
 
     /** Whether both can be played as one stream. */
     fun fits(other: MediaFormat): Boolean {

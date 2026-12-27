@@ -158,6 +158,23 @@ def export_first():
     tap("Done"); time.sleep(2); alive()
     sh(f"pm clear {PKG}"); time.sleep(2)
 
+def whole(made, original):
+    """Every frame has to be there, in its place and undamaged, and the sound has to be the same."""
+    def run(*a): return subprocess.run(a, capture_output=True, text=True)
+    damage = run("ffmpeg", "-v", "error", "-i", made, "-f", "null", "-").stderr
+    if damage: raise RuntimeError("the video is damaged: " + damage[:300])
+    def packets(f, kind): return run("ffprobe", "-v", "error", "-select_streams", kind, "-show_entries", "packet=pts_time", "-show_data_hash", "md5", "-show_entries", "packet=pts_time,data_hash", "-of", "csv=p=0", f).stdout.split()
+    a, b = packets(original, "a"), packets(made, "a")
+    print("sound packets:", len(a), len(b)); hashes = lambda l: [x.split(",")[-1] for x in l]
+    if len(b) < len(a) - 2 or hashes(a)[-len(b):] != hashes(b): raise RuntimeError("the sound is not the same")
+    a, b = packets(original, "v"), packets(made, "v")
+    print("frames:", len(a), len(b))
+    if len(a) != len(b): raise RuntimeError("frames are missing")
+    ssim = run("ffmpeg", "-v", "error", "-i", made, "-i", original, "-lavfi", "ssim=stats_file=-", "-f", "null", "-").stdout
+    v = [float(x) for x in re.findall(r"Y:([0-9.]+)", ssim)]
+    print("likeness of the worst and the average frame: %.3f %.3f" % (min(v), sum(v) / len(v)))
+    if min(v) < 0.4 or sum(v) / len(v) < 0.6: raise RuntimeError("the picture is not the same")
+
 def compress():
     """Makes a finished video smaller with the app out of sight. The clip has a key frame every second,
     so it is cut into parts that are worked on side by side."""
@@ -190,7 +207,7 @@ def compress():
     time.sleep(3); sh(f"am start -n {PKG}/.MainActivity"); time.sleep(6); shot("smaller")
     print("result:", [n.get("text") for n in nodes() if "Took" in n.get("text", "")])
     adb("pull", "/sdcard/Movies/Dropframe/Clip (small).mp4", f"{OUT}/smaller.mp4", timeout=300)
-    tap("Done"); time.sleep(1)
+    whole(f"{OUT}/smaller.mp4", "ci/clip.mp4")
     sh(f"am force-stop {PKG}"); time.sleep(2)
 
 def main():

@@ -221,7 +221,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 work.parts[i] = CompletableFuture()      // lets go of the memory
                 work.room.release()
             }
-            copy.upTo(Long.MAX_VALUE)
+            copy.finish()
             muxer.stop()
             progress(1f)
         } finally {
@@ -301,6 +301,8 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                 var fed = false
                 var ended = false
                 var last = from - 1
+                var expected = 0
+                var shown = 0
                 // Frames the decoder has let go of and that are not drawn yet. Several at once keep every
                 // chip busy; where Android might drop one, or if that went wrong before, it is one at a time.
                 val room = if (Build.VERSION.SDK_INT >= 31 && work.hands > 1) 4 else 1
@@ -313,6 +315,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                         val i = decoder.dequeueInputBuffer(0)
                         if (i < 0) break
                         val n = video.readSampleData(decoder.getInputBuffer(i)!!, 0)
+                        if (n >= 0 && video.sampleTime in from until to) expected++
                         if (n < 0) { decoder.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
                         else { decoder.queueInputBuffer(i, 0, n, video.sampleTime, 0); video.advance() }
                     }
@@ -325,7 +328,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                         // Frames come out in the order they are shown, so the first one past the end is the end
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 || info.size > 0 && time >= to) ended = true
                         val show = info.size > 0 && time > last && time < to
-                        if (show) { last = time; under.addLast(time) }
+                        if (show) { last = time; shown++; under.addLast(time) }
                         decoder.releaseOutputBuffer(o, show)
                     }
                     clock.to(Meter.Part.DECODER)
@@ -348,6 +351,7 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
                     work.done.addAndGet(gone - counted.getAndSet(gone))
                 }
                 check(last >= from) { "The video could not be decoded" }
+                check(shown >= expected - maxOf(2, expected / 100)) { "Only $shown of $expected frames were decoded" }
                 encoder.drain(true)
                 clock.to(Meter.Part.ENCODER)
                 checkNotNull(out.format) { "The encoder produced no video" }
@@ -366,21 +370,33 @@ class Compressor(private val context: Context, private val file: VideoFile, priv
     /** Copies the sound packet by packet, in step with the picture. */
     private class Copier(sound: Pair<MediaExtractor, MediaFormat>?, private val sink: Sink) {
         private val x = sound?.first
+        private val length = sound?.second?.let { if (it.containsKey(MediaFormat.KEY_DURATION)) it.getLong(MediaFormat.KEY_DURATION) else 0L } ?: 0L
         private val info = MediaCodec.BufferInfo()
         private val buffer: ByteBuffer = ByteBuffer.allocateDirect(maxOf(64 * 1024, sound?.second?.number(MediaFormat.KEY_MAX_INPUT_SIZE) ?: 0))
+        private var last = 0L
 
         fun upTo(us: Long) {
             val x = x ?: return
-            while (true) {
+            // Times can be negative: many programs begin with a packet that is not meant to be heard
+            while (x.sampleTrackIndex >= 0) {
                 val t = x.sampleTime
-                if (t < 0 || t > us) return
-                buffer.clear()
-                val n = x.readSampleData(buffer, 0)
-                if (n < 0) return
-                info.set(0, n, t, MediaCodec.BUFFER_FLAG_KEY_FRAME)
-                sink.write(1, buffer, info)
+                if (t > us) return
+                if (t >= 0) {
+                    buffer.clear()
+                    val n = x.readSampleData(buffer, 0)
+                    if (n < 0) return
+                    info.set(0, n, t, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+                    sink.write(1, buffer, info)
+                    last = t
+                }
                 x.advance()
             }
+        }
+
+        /** Copies the rest, and makes sure that none of the sound is missing. */
+        fun finish() {
+            upTo(Long.MAX_VALUE)
+            check(x == null || last >= length - 1_000_000L) { "The sound breaks off at $last of $length" }
         }
     }
 

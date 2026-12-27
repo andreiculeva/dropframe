@@ -414,7 +414,7 @@ class MainActivity : Activity() {
     }
 
     private fun nextPicture(p: Palette, i: Int) {
-        if (!resumed) { picturesFor = null; return }   // onResume starts over
+        if (!resumed || working) { picturesFor = null; return }   // onResume or the end of the job starts over
         val s = Scene.entries.getOrNull(i) ?: return
         val colors = if (p.id == Palette.MIX) Palette.loud[i * 5 % Palette.loud.size] else p
         preview.thumbnail(s, colors, 248, 140) { b ->
@@ -428,7 +428,7 @@ class MainActivity : Activity() {
 
     private fun askForPictures() {
         handler.removeCallbacks(requestPictures)
-        if (!resumed) return
+        if (!resumed || working || picturesFor == Session.look.palette) return
         handler.postDelayed(requestPictures, 250)
     }
 
@@ -1152,7 +1152,7 @@ class MainActivity : Activity() {
     private fun exportChanged() {
         val s = Exports.state
         val now = s is Exports.State.Running
-        if (now != working) { working = now; refreshClock() }
+        if (now != working) { working = now; refreshClock(); if (!now) askForPictures() }
         showExport(s)
     }
 
