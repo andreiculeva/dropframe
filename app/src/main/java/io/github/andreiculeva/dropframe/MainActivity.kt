@@ -137,6 +137,8 @@ class MainActivity : Activity() {
     private var panelHeight = 0
     private val pictures = HashMap<Scene, Bitmap>()
     private var picturesFor: Palette? = null
+    /** The colours each picture was drawn in, so that coming back to the list only draws what is missing. */
+    private val pictureOf = HashMap<Scene, Palette>()
     private val sceneCards = HashMap<Scene, SceneCard>()
     private var page: VideosPage? = null
     private var mini: LinearLayout? = null
@@ -462,14 +464,16 @@ class MainActivity : Activity() {
         nextPicture(p, 0)
     }
 
-    private fun nextPicture(p: Palette, i: Int) {
-        if (!resumed || working) { picturesFor = null; return }   // onResume or the end of the job starts over
-        val s = Scene.entries.getOrNull(i) ?: return
+    private fun nextPicture(p: Palette, from: Int) {
+        if (!resumed || working || sceneCards.isEmpty()) { picturesFor = null; return }   // onResume, the end of the job or the scene list starts over
+        val i = (from until Scene.entries.size).firstOrNull { pictureOf[Scene.entries[it]] != p } ?: return
+        val s = Scene.entries[i]
         val colors = if (p.id == Palette.MIX) if (s.mono > 0.5f) Palette.mono else Palette.stage[i * 5 % Palette.stage.size] else p
         preview.thumbnail(s, colors, 248, 140) { b ->
             if (picturesFor != p || isDestroyed) return@thumbnail
             if (b == null) { picturesFor = null; return@thumbnail }
             pictures[s] = b
+            pictureOf[s] = p
             sceneCards[s]?.picture = b
             handler.postDelayed({ if (picturesFor == p) nextPicture(p, i + 1) }, 40)
         }
@@ -477,7 +481,8 @@ class MainActivity : Activity() {
 
     private fun askForPictures() {
         handler.removeCallbacks(requestPictures)
-        if (!resumed || working || picturesFor == Session.look.palette) return
+        // Only while the list is there to be seen: every picture costs the phone a shader
+        if (!resumed || working || sceneCards.isEmpty() || picturesFor == Session.look.palette) return
         handler.postDelayed(requestPictures, 250)
     }
 
@@ -688,6 +693,7 @@ class MainActivity : Activity() {
                 picture = pictures[s]
                 on = s in Session.look.scenes
                 sceneCards[s] = this
+                askForPictures()
                 setOnClickListener {
                     val now = Session.look.scenes
                     val next = if (s in now) now - s else now + s
