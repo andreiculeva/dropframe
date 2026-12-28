@@ -24,5 +24,5 @@ vec3 scene(vec2 p) {
     float dd = length(fract(q) - 0.5 - (vec2(h, hash(o + 77.0)) - 0.5) * 0.7), R = i == 1 ? 0.035 : 0.07;
     c += mix(uA, uC, 0.6) * smoothstep(R, R * (i == 1 ? 0.3 : 0.0), dd) * step(0.62, h) * (0.3 + 1.4 * fract(h * 17.0 + uBeat * 0.25)) * (i == 1 ? 1.4 : 0.5);
   }
-  return uBg + c;
+  return uBg + c * 1.4;
 }
