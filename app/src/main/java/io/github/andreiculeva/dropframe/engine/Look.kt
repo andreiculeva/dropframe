@@ -186,6 +186,8 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
         val loud = all.filter { Tint.apart(it.main, it.second) > 75f }
         /** The palettes a mixed video goes through. Red with white belongs there too, although white has no hue. */
         val stage = clashing + all.first { it.id == "signal" }
+        /** Colours a real city can have at night. */
+        val evening = clashing.filter { it.id in setOf("overheat", "siren", "frost", "neon", "night") }
         fun byId(id: String) = if (id == MIX) mix else all.firstOrNull { it.id == id }
     }
 }

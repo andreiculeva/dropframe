@@ -339,6 +339,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
         fun colorsFor(scene: Scene): Palette {
             if (look.palette.id != Palette.MIX) return look.palette
             if (rnd.nextFloat() < scene.mono) return Palette.mono
+            if (scene == Scene.CITY) return Palette.evening.filter { it != palette }.random(rnd)
             if (colors.isEmpty()) { colors.addAll(Palette.stage.shuffled(rnd)); if (colors.last() == palette) colors.add(0, colors.removeAt(colors.size - 1)) }
             palette = colors.removeAt(colors.size - 1)
             return palette
