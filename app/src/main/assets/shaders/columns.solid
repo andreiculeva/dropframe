@@ -1,0 +1,35 @@
+#define COUNT 3072
+// A floor of columns that dances: waves, rings and steps run through it and the tops light up.
+#ifdef VERT
+float lift(vec2 c, float kind) {
+  float r = length(c);
+  if (kind < 0.30) return 0.5 + 0.5 * sin(r * 0.55 - uBeat * PI * 0.5);
+  if (kind < 0.55) return pow(0.5 + 0.5 * cos(c.x * 0.4 + uBeat * PI * 0.5) * cos(c.y * 0.4), 2.0);
+  if (kind < 0.75) return mix(hash(c + floor(uBeat) - 1.0), hash(c + floor(uBeat)), snap(fract(uBeat))) * exp(-r * 0.03);
+  return smoothstep(0.0, 1.0, 1.0 - abs(mod(max(abs(c.x), abs(c.y)) - uBeat * 4.0, 8.0) - 4.0) * 0.40);
+}
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  bool top = id >= 1536; int i = id % 1536; vec2 c = vec2(i % 48, i / 48) - vec2(23.5, 15.5); c.y *= 1.0;
+  float f, n = pose(8.0, f), h = mix(lift(c, dice(n - 1.0, 1.0)), lift(c, dice(n, 1.0)), snap(f * 0.6)), tall;
+  vec3 eye, to; float roll, lens; camera(eye, to, roll, lens);   // nothing grows into the camera
+  tall = 0.15 + 2.3 * h * (0.55 + 0.6 * uEnergy) * smoothstep(1.0, 4.6, length(c * 0.5 - eye.xz));
+  turn = mat3(1.0);
+  if (top) { at = vec3(c.x * 0.5, tall * 2.0 + 0.012, c.y * 0.5); size = vec3(0.150, 0.012, 0.150); } else { at = vec3(c.x * 0.5, tall, c.y * 0.5); size = vec3(0.205, tall, 0.205); }
+  info = vec4(top ? 1.0 : 0.0, h, hash(c + 40.0), length(c));
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  float a = uSeed.x * 6.28 + 0.04 * uTravel + (hop(8.0, 5.0) - 0.5) * 2.0, up = mix(2.6, 13.0, pow(hop(8.0, 6.0), 1.4));
+  eye = vec3(cos(a) * 7.5, up * 0.7 + 2.6, sin(a) * 5.5); to = vec3(0.0, 0.6, 0.0); roll = (hop(4.0, 7.0) - 0.5) * 0.5; lens = 1.3 + 0.2 * uKick;
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  vec3 v = normalize(eye - pos); float h = vInfo.y; vec3 t = mix(uB, uA, smoothstep(0.25, 0.75, h));
+  float fog = exp(-max(far - 7.0, 0.0) * 0.075);
+  if (vInfo.x > 0.5) return mix(t, uC, smoothstep(0.65, 1.0, h) * 0.7) * (0.12 + 2.6 * h * h) * fog;
+  float down = 2.0 * vSize.y - pos.y;
+  vec3 c = metal(n, v, t * 0.4, uC * 0.6) * 0.5 + t * exp(-down * 1.6) * (0.10 + 0.9 * h * h);
+  c += t * edges(0.007) * (0.10 + 0.8 * h * h);
+  c += uA * exp(-pos.y * 2.2) * 0.05;
+  return mix(uB * 0.02, c, fog);
+}
+#endif

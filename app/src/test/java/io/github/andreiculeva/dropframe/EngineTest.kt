@@ -3,10 +3,12 @@ package io.github.andreiculeva.dropframe
 import io.github.andreiculeva.dropframe.engine.Analysis
 import io.github.andreiculeva.dropframe.engine.Analyzer
 import io.github.andreiculeva.dropframe.engine.Blend
+import io.github.andreiculeva.dropframe.engine.Breed
 import io.github.andreiculeva.dropframe.engine.Budget
 import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Frame
+import io.github.andreiculeva.dropframe.engine.Layer
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
 import io.github.andreiculeva.dropframe.engine.RateKeeper
@@ -191,27 +193,29 @@ class EngineTest {
         val f = Frame()
         for (rateOfCuts in CutRate.entries) for (blend in Blend.entries) for (seed in 1L..4L) {
             val tl = Timeline(a, Look(cutRate = rateOfCuts, blend = blend, seed = seed))
-            var shown: Scene? = null
+            // Two views of one world share a scene, so shots are told apart by their seed as well
+            fun shot(l: Layer) = l.scene to l.seed[0]
+            var shown: Pair<Scene, Float>? = null
             var mix = 0f
-            var next: Scene? = null
+            var next: Pair<Scene, Float>? = null
             var t = 0f
             while (t < a.duration) {
                 tl.fill(t, f)
                 val s = shown
                 if (s != null) {
-                    if (f.from.scene != s) {
-                        // The new scene may only take over once it has fully replaced the old one
-                        assertEquals(next, f.from.scene)
+                    if (shot(f.from) != s) {
+                        // The new shot may only take over once it has fully replaced the old one
+                        assertEquals(next, shot(f.from))
                         assertTrue(mix > 0.80f, "scene changed at $t with mix $mix")
-                    } else if (f.mix > 0f && mix > 0f && f.to.scene == next) {
+                    } else if (f.mix > 0f && mix > 0f && shot(f.to) == next) {
                         assertTrue(f.mix >= mix - 1e-4f, "transition went backwards at $t")
                         assertTrue(f.mix - mix < 0.2f, "transition jumped by ${f.mix - mix} at $t")
                     }
                 }
                 for (v in listOf(f.kick, f.glitch, f.smear, f.glow, f.flash, f.zoom, f.travel, f.mix)) assertTrue(v.isFinite())
-                shown = f.from.scene
+                shown = shot(f.from)
                 mix = f.mix
-                next = if (f.mix > 0f) f.to.scene else f.from.scene
+                next = shot(if (f.mix > 0f) f.to else f.from)
                 t += 1f / 60f
             }
         }
@@ -222,7 +226,7 @@ class EngineTest {
         val f = Frame()
         for (seed in 1L..4L) {
             val tl = Timeline(a, Look(seed = seed, chaos = 1f))
-            assertTrue(tl.hits.size > 90, "only ${tl.hits.size} hits")
+            assertTrue(tl.hits.size > 40, "only ${tl.hits.size} hits")
             // The two slots pass a hit from one to the other, so follow each move by what it does in total
             var before = 0f
             var t = 0f
@@ -259,17 +263,32 @@ class EngineTest {
         }
     }
 
-    @Test fun scenesStayFreshForAWhile() {
-        val a = analyse(track(126f, bars = 120))
-        for (seed in 1L..6L) {
-            val cuts = Timeline(a, Look(seed = seed, cutRate = CutRate.FAST)).cuts
+    /** A world stays for a while, may be interrupted once or twice, and then stays away for long. */
+    @Test fun worldsStayAndThenStayAway() {
+        val a = analyse(track(126f, bars = 160))
+        for (seed in 1L..6L) for (pace in CutRate.entries) {
+            val cuts = Timeline(a, Look(seed = seed, cutRate = pace)).cuts
             val last = HashMap<Scene, Int>()
             for ((i, c) in cuts.withIndex()) {
-                last.put(c.scene, i)?.let { assertTrue(i - it > 18, "${c.scene} came back after ${i - it} scenes") }
+                val before = last.put(c.scene, i) ?: continue
+                val between = cuts.subList(before + 1, i).map { it.scene }.toSet().size
+                assertTrue(between <= 1 || between >= 9, "${c.scene} came back after $between others")
+                if (before == i - 1) assertTrue(!c.opens, "${c.scene} opens twice")
             }
-            assertTrue(last.size > 40, "only ${last.size} different scenes")
-            val looks = cuts.map { listOf(it.scene, it.lens, it.tone, it.fuse, it.mate) }
-            assertTrue(looks.toSet().size > looks.size * 0.85f, "too many shots look alike")
+            assertTrue(cuts.all { it.scene.usual }, "an older drawing turned up by itself")
+            assertTrue(cuts.zipWithNext().all { (x, y) -> y.beat - x.beat >= 1f }, "a shot is too short to see")
+            val looks = cuts.map { listOf(it.scene, it.seed[0]) }
+            assertEquals(looks.size, looks.toSet().size, "two shots look alike")
+            if (pace == CutRate.FAST) assertTrue(last.size > 20, "only ${last.size} different scenes")
+        }
+    }
+
+    @Test fun placesHaveTheirBlocks() {
+        val dir = listOf("src/main/assets/shaders", "app/src/main/assets/shaders").map { java.io.File(it) }.first { it.isDirectory }
+        for (s in Scene.entries) {
+            assertTrue(java.io.File(dir, "${s.id}.frag").isFile, "${s.id} has no shader")
+            assertEquals(s.breed == Breed.PLACE, java.io.File(dir, "${s.id}.solid").isFile, "${s.id} and its blocks")
+            if (s.breed == Breed.PLACE) assertTrue(java.io.File(dir, "${s.id}.solid").readText().startsWith("#define COUNT "), "${s.id} does not say how many blocks it has")
         }
     }
 
@@ -277,6 +296,6 @@ class EngineTest {
         val only = setOf(Scene.DOTS, Scene.ORB)
         val tl = Timeline(analyse(track(126f)), Look(scenes = only))
         assertTrue(tl.cuts.all { it.scene in only })
-        Timeline(demoAnalysis(), Look(scenes = setOf(Scene.IRIS))).fill(12f, Frame())
+        Timeline(demoAnalysis(), Look(scenes = setOf(Scene.EYE))).fill(12f, Frame())
     }
 }

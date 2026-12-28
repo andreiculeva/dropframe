@@ -1,6 +1,6 @@
 // Everything that happens to the finished picture: glitches, glow, text, flash and grain.
 uniform vec2 uRes;
-uniform sampler2D uImg, uBloomA, uBloomB, uText;
+uniform sampler2D uImg, uBloomA, uBloomB, uBloomC, uBloomD, uText;   // the glow, from narrow to wide
 uniform float uContrast;
 uniform float uGlitch, uGlow, uFlash, uGrain, uTime, uBeat, uKick, uHasText;
 uniform vec4 uTextBox;   // centre and half size, in uv
@@ -86,12 +86,12 @@ void main() {
   vec2 ca = c * dot(c, c) * (0.010 + 0.03 * g + 0.012 * uKick) + vec2(split, 0.0);
   vec3 col = vec3(dec(texture(uImg, uv + ca).rgb).r, dec(texture(uImg, uv).rgb).g, dec(texture(uImg, uv - ca).rgb).b);
 
-  vec3 glow = dec(texture(uBloomA, uv).rgb) * 0.75 + dec(texture(uBloomB, uv).rgb) * 1.05;
+  vec3 glow = dec(texture(uBloomA, uv).rgb) * 0.90 + dec(texture(uBloomB, uv).rgb) * 0.80 + dec(texture(uBloomC, uv).rgb) * 0.45 + dec(texture(uBloomD, uv).rgb) * 0.45;
   // Large bright areas are pulled down around their detail and glow less, so nothing washes out
-  float wide = dot(dec(texture(uBloomB, uv).rgb), vec3(0.25, 0.62, 0.13));
+  float wide = dot(dec(texture(uBloomC, uv).rgb), vec3(0.25, 0.62, 0.13));
   float here = dot(col, vec3(0.25, 0.62, 0.13));
   col *= max(0.0, here - 0.62 * uContrast * min(wide, here * 1.2)) / (here + 1e-5);
-  col += glow * uGlow / (1.0 + 2.2 * uContrast * wide);
+  col += glow * uGlow / (1.0 + 1.5 * wide);
 
   if (uHasText > 0.5) {
     vec2 q = (uv - uTextBox.xy) / uTextBox.zw * 0.5 + 0.5;

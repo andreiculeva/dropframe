@@ -99,7 +99,7 @@ def settings():
     import json
     adb("root", check=False); time.sleep(5); adb("wait-for-device")
     look = dict(scenes=["skull"], palette="clash", custom=[328966, 16734774, 3659222, 16777215], colorMode="BEAT", cutRate="NORMAL", blend="MEDIUM", variety=0.0, chaos=0.8, lights=0.7,
-                contrast=0.75, fx=[0.65, 0.45, 0.5, 0.75, 0.5, 0.35], timecode=True, text="", textPlace="BACK", seed=3, shape="SQUARE", quality=720, fps=30, part="WHOLE")
+                contrast=0.75, fx=[0.65, 0.45, 0.5, 0.75, 0.5, 0.35], timecode=True, text="", textPlace="BACK", seed=3, shape="SQUARE", quality=720, fps=30, part="WHOLE", engine=2)
     xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"v2\">" + json.dumps(look).replace('"', "&quot;") + "</string></map>"
     open("look.xml", "w").write(xml)
     d = f"/data/data/{PKG}"
@@ -444,7 +444,7 @@ def tour():
 
     # The scene pictures are drawn first; with no real graphics chip that keeps this machine busy
     t0 = time.time()
-    while time.time() - t0 < 420 and "corridor ready" not in adb("logcat", "-d", "-s", "Dropframe:I", check=False): time.sleep(5)
+    while time.time() - t0 < 420 and "bars ready" not in adb("logcat", "-d", "-s", "Dropframe:I", check=False): time.sleep(5)
     print("scene pictures after %.0f s" % (time.time() - t0)); shot("pictures")
 
     go("Color", "All palettes"); shot("color")

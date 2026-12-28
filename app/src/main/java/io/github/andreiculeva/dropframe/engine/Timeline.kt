@@ -100,6 +100,8 @@ class Timeline(private val a: Analysis, private val look: Look) {
         val beat: Float, val scene: Scene, val seed: FloatArray, val palette: Palette, val swap: Boolean, val turn: Float,
         val lens: Lens, val tone: Tone, val lensSeed: FloatArray, val fuse: Fuse, val mate: Scene, val mateSeed: FloatArray,
         val morph: Morph, val morphSeed: Float, val drop: Boolean,
+        /** True where a new world begins; false for another view of the one that is on. */
+        val opens: Boolean = true,
     ) {
         /** The transition into this scene runs from beat - [lead] to beat + [tail]. */
         var lead = 0f
@@ -144,14 +146,20 @@ class Timeline(private val a: Analysis, private val look: Look) {
             var at = 0
             while (at < length) {
                 val end = min(length, at + 16)
+                // The new worlds move by themselves and light themselves. The older drawings need the help.
+                val breed = cuts[cutAt(s.fromBeat + at + 2f)].scene.breed
+                val older = breed == Breed.OLDER
                 val hard = when (s.type) { SectionType.CALM -> 0.22f; SectionType.BUILD -> 0.7f; SectionType.GROOVE -> 0.8f; SectionType.DROP -> 1f }
                 // One bar in eight half-beat steps: which move, if any, falls on each
                 val main = pick(); val answer = pick(); val spice = pick()
                 val steps = arrayOfNulls<Move>(8)
                 if (s.type == SectionType.CALM) steps[0] = main
                 else {
-                    steps[0] = main; steps[2] = answer; steps[4] = main; steps[6] = if (rnd.nextFloat() < 0.5f) answer else spice
-                    for (i in intArrayOf(1, 3, 5, 7)) if (rnd.nextFloat() < (0.12f + 0.38f * look.chaos) * hard * hard) steps[i] = spice
+                    steps[0] = main
+                    if (older || rnd.nextFloat() < look.chaos) steps[4] = answer
+                    if (older || rnd.nextFloat() < look.chaos * 0.5f) steps[6] = if (rnd.nextFloat() < 0.5f) answer else spice
+                    if (older) steps[2] = answer
+                    for (i in intArrayOf(1, 3, 5, 7)) if (rnd.nextFloat() < (0.12f + 0.38f * look.chaos) * hard * hard * if (older) 1f else 0.25f) steps[i] = spice
                 }
                 val s0 = FloatArray(8) { rnd.nextFloat() }; val s1 = FloatArray(8) { rnd.nextFloat() }
                 for (b in at until end) for (half in 0..1) {
@@ -176,9 +184,9 @@ class Timeline(private val a: Analysis, private val look: Look) {
                 if (s.type != SectionType.CALM) {
                     // At most one colour flip every two beats
                     val first = 1 + rnd.nextInt(2) * 2
-                    if (rnd.nextFloat() < 0.75f * look.chaos * hard) for (b in at + first until end step if (rnd.nextFloat() < 0.4f) 4 else 8)
+                    if (rnd.nextFloat() < when (breed) { Breed.OLDER -> 0.75f; Breed.KEPT -> 0.3f; Breed.GRAPHIC -> 0.25f; Breed.PLACE -> 0f } * look.chaos * hard) for (b in at + first until end step if (rnd.nextFloat() < 0.4f) 4 else 8)
                         flips.add(Flip(s.fromBeat + b.toFloat(), s.fromBeat + b + (if (rnd.nextFloat() < 0.6f) 0.5f else 1f), rnd.nextFloat(), rnd.nextFloat()))
-                    if (rnd.nextFloat() < 0.55f * look.chaos * hard) {
+                    if (older && rnd.nextFloat() < 0.55f * look.chaos * hard) {
                         val from = s.fromBeat + at + 4f * rnd.nextInt(3)
                         inks.add(Flip(from, from + 4f, 0f, 0f))
                     }
@@ -186,7 +194,8 @@ class Timeline(private val a: Analysis, private val look: Look) {
                 val kinds = if (s.type == SectionType.CALM) listOf(1, 3, 6) else listOf(1, 2, 3, 4, 5, 6)
                 val k = (kinds.filter { it !in recentRigs }.ifEmpty { kinds }).random(rnd)
                 recentRigs.addLast(k); if (recentRigs.size > 3) recentRigs.removeFirst()
-                rigs.add(Rig((s.fromBeat + at).toFloat(), (s.fromBeat + end).toFloat(), k, when (s.type) { SectionType.CALM -> 0.45f; SectionType.DROP -> 1f; else -> 0.8f }, rnd.nextFloat(), rnd.nextFloat()))
+                val own = when (breed) { Breed.OLDER -> 1f; Breed.KEPT -> 0.7f; Breed.PLACE -> 0.45f; Breed.GRAPHIC -> 0f }
+                if (own > 0f && (older || rnd.nextFloat() < 0.5f)) rigs.add(Rig((s.fromBeat + at).toFloat(), (s.fromBeat + end).toFloat(), k, when (s.type) { SectionType.CALM -> 0.45f; SectionType.DROP -> 1f; else -> 0.8f } * own, rnd.nextFloat(), rnd.nextFloat()))
                 at = end
             }
         }
@@ -228,9 +237,9 @@ class Timeline(private val a: Analysis, private val look: Look) {
         for (x in inks) if (beat > x.from - 0.5f && beat < x.to) f.ink = 0.85f * window(beat, x.from, x.to, 0.5f)
         f.rig = 0
         f.lights = 0f
-        val r = rigs.lastOrNull { it.from <= beat } ?: return
+        val r = rigs.lastOrNull { it.from <= beat && beat < it.to } ?: return
         f.rig = r.kind
-        f.lights = look.lights * r.strength * ease((beat - r.from) / 0.5f + 0.15f) * ease((r.to - beat) / 0.5f + 0.15f)
+        f.lights = look.lights * r.strength * ease((beat - r.from) / 0.5f) * ease((r.to - beat) / 0.5f)
         f.rigSeed[0] = r.seed0
         f.rigSeed[1] = r.seed1
     }
@@ -281,27 +290,33 @@ class Timeline(private val a: Analysis, private val look: Look) {
             return s
         }
 
-        /** A new palette for each phrase when "all palettes" is on. */
-        fun nextPalette() {
-            if (look.palette.id != Palette.MIX) return
-            if (colors.isEmpty()) { colors.addAll(Palette.loud.shuffled(rnd)); if (colors.last() == palette && colors.size > 1) colors.add(0, colors.removeAt(colors.size - 1)) }
+        /** Colours for [scene]. When they are left to the app every world gets its own, and some worlds are best in black and white. */
+        fun colorsFor(scene: Scene): Palette {
+            if (look.palette.id != Palette.MIX) return look.palette
+            if (rnd.nextFloat() < scene.mono) return Palette.mono
+            if (colors.isEmpty()) { colors.addAll(Palette.stage.shuffled(rnd)); if (colors.last() == palette) colors.add(0, colors.removeAt(colors.size - 1)) }
             palette = colors.removeAt(colors.size - 1)
+            return palette
         }
 
-        fun cut(beat: Float, length: Float, hardness: Float, drop: Boolean = false) {
-            val scene = choose(hardness, beat, beat + length)
+        fun cut(beat: Float, length: Float, hardness: Float, scene: Scene, paint: Palette, seed: FloatArray, opens: Boolean, drop: Boolean = false) {
             var fuse = Fuse.NONE
             var mate = scene
-            if (length >= 4f && rnd.nextFloat() < (0.25f + 0.35f * hardness * look.chaos) * look.variety && pool.size > 1) {
-                fuse = draw(Fuse.entries) { if (it == Fuse.NONE) 0f else if (it.busy) 1.6f * hardness * look.chaos else if (it == Fuse.EXPOSURE) 0.4f else 1f }
-                mate = choose(hardness, beat, beat + length, except = scene)
-            }
             var tone = Tone.PLAIN
-            if (rnd.nextFloat() < 0.42f * look.variety) tone = draw(Tone.entries) { if (it in recentTone) 0f else it.odds }
             var lens = Lens.PLAIN
-            if (rnd.nextFloat() < (if (fuse == Fuse.NONE) 0.70f else 0.25f) * look.variety)
-                // Fine print over a busy frame turns to mush, so only one of the two at a time
-                lens = draw(Lens.entries) { if (it in recentLens || (it.busy && (tone.fine || fuse != Fuse.NONE))) 0f else it.odds }
+            if (scene.usual) {
+                // These are complete pictures. Now and then one is mirrored, but only after it has been seen as it is.
+                if (!opens && rnd.nextFloat() < 0.40f * look.variety) lens = draw(MIRRORS) { if (it == recentLens.lastOrNull()) 0f else it.odds }
+            } else {
+                if (length >= 4f && rnd.nextFloat() < (0.25f + 0.35f * hardness * look.chaos) * look.variety && pool.size > 1) {
+                    fuse = draw(Fuse.entries) { if (it == Fuse.NONE) 0f else if (it.busy) 1.6f * hardness * look.chaos else if (it == Fuse.EXPOSURE) 0.4f else 1f }
+                    mate = choose(hardness, beat, beat + length, except = scene)
+                }
+                if (rnd.nextFloat() < 0.42f * look.variety) tone = draw(Tone.entries) { if (it in recentTone) 0f else it.odds }
+                if (rnd.nextFloat() < (if (fuse == Fuse.NONE) 0.70f else 0.25f) * look.variety)
+                    // Fine print over a busy frame turns to mush, so only one of the two at a time
+                    lens = draw(Lens.entries) { if (it in recentLens || (it.busy && (tone.fine || fuse != Fuse.NONE))) 0f else it.odds }
+            }
             if (tone != Tone.PLAIN) { recentTone.addLast(tone); if (recentTone.size > 3) recentTone.removeFirst() }
             if (lens != Lens.PLAIN) { recentLens.addLast(lens); if (recentLens.size > 6) recentLens.removeFirst() }
             val options = Morph.entries.filter { it != lastMorph && (hardness > 0.3f || it.calm) }
@@ -310,20 +325,57 @@ class Timeline(private val a: Analysis, private val look: Look) {
             out.add(
                 Cut(
                     beat, scene,
-                    seed = FloatArray(4) { rnd.nextFloat() },
-                    palette = palette,
+                    seed = seed,
+                    palette = paint,
                     swap = look.colorMode != ColorMode.FIXED && out.size % 2 == 1,
                     turn = if (look.colorMode == ColorMode.DROPS) drops * 137.5f else 0f,
                     lens = lens, tone = tone, lensSeed = FloatArray(2) { rnd.nextFloat() },
                     fuse = fuse, mate = mate, mateSeed = FloatArray(4) { rnd.nextFloat() },
-                    morph = m, morphSeed = rnd.nextFloat(), drop = drop,
+                    morph = m, morphSeed = rnd.nextFloat(), drop = drop, opens = opens,
                 )
             )
         }
 
+        class Home(val scene: Scene, val paint: Palette, val start: FloatArray, val seen: Int)
+        var home: Home? = null
+
+        /**
+         * One world for [length] beats. It stays on long enough to be looked at, and moves on in
+         * [shots]: the same place from somewhere else, or in another of its shapes. One of those
+         * shots may be a visit to a second world.
+         */
+        fun stay(scene: Scene, paint: Palette, start: FloatArray, seen: Int, beat: Float, length: Float, hardness: Float, shots: List<Float>, drop: Boolean) {
+            val visits = shots.size >= 4 && pool.size > 2 && rnd.nextFloat() < 0.75f * look.variety
+            val guest = if (visits) choose(hardness, beat, beat + length, except = scene) else scene
+            val guestPaint = if (visits) colorsFor(guest) else paint
+            val when_ = if (visits) 1 + rnd.nextInt(shots.size - 2) else -1
+            var at = beat
+            for ((i, len) in shots.withIndex()) {
+                val away = visits && (i == when_ || i == when_ + 3 && i < shots.size - 1)
+                // Steps of the golden ratio: every new view is far from the ones before it
+                val seed = FloatArray(4) { k -> (start[k] + (seen + i) * GOLD * (k + 1)).let { x -> x - floor(x) } }
+                cut(at, len, hardness, if (away) guest else scene, if (away) guestPaint else paint, seed, opens = (i == 0 && seen == 0) || away || (visits && out.last().scene != scene), drop = drop && i == 0)
+                at += len
+            }
+            home = Home(scene, paint, start, seen + shots.size)
+        }
+
+        fun world(beat: Float, length: Float, hardness: Float, shots: List<Float>, drop: Boolean = false) {
+            val scene = choose(hardness, beat, beat + length)
+            val paint = colorsFor(scene)
+            val start = FloatArray(4) { rnd.nextFloat() }
+            stay(scene, paint, start, 0, beat, length, hardness, shots, drop)
+        }
+
+        /** Cuts [length] beats into pieces of [size]; the last one takes up what is left. */
+        fun pieces(length: Float, size: Float): List<Float> {
+            val n = max(1, floor(length / size + 0.5f).toInt())
+            return List(n) { if (it < n - 1) size else length - size * (n - 1) }
+        }
+
         for (s in a.sections) {
-            val length = s.toBeat - s.fromBeat
-            if (length <= 0) continue
+            val length = (s.toBeat - s.fromBeat).toFloat()
+            if (length <= 0f) continue
             if (s.type == SectionType.DROP) drops++
             val hardness = when (s.type) {
                 SectionType.CALM -> 0.2f
@@ -331,49 +383,50 @@ class Timeline(private val a: Analysis, private val look: Look) {
                 SectionType.GROOVE -> 0.9f
                 SectionType.DROP -> 1f
             }
+            val pace = look.cutRate.factor
+            val here = home
+            if (here != null && length <= 8f && s.type != SectionType.DROP) {
+                // A fill between two parts is no time to go anywhere: the world that is on shows another side of itself
+                stay(here.scene, here.paint, here.start, here.seen, s.fromBeat.toFloat(), length, hardness, pieces(length, 4f), false)
+                continue
+            }
             if (s.type == SectionType.BUILD) {
-                // Scenes change faster and faster until the drop
-                nextPalette()
-                val floorLen = if (look.cutRate == CutRate.FAST) 2f else 4f
+                // One world whose views change faster and faster until the drop
+                val shortest = if (look.cutRate == CutRate.FAST) 2f else 4f
+                val shots = ArrayList<Float>()
                 var at = 0f
                 while (at < length - 0.01f) {
                     val left = length - at
-                    var len = when {
-                        left > 8 -> 8f
-                        else -> 4f
-                    } * look.cutRate.factor
-                    len = min(max(len, floorLen), left)
-                    cut(s.fromBeat + at, len, hardness)
-                    at += len
+                    val len = min(max((if (left > 16f) 8f else 4f) * pace, shortest), left)
+                    shots.add(len); at += len
                 }
+                world(s.fromBeat.toFloat(), length, hardness, shots)
                 continue
             }
+            val calm = s.type == SectionType.CALM
             var at = 0f
-            while (at < length - 0.01f) {
-                // Colours hold for a phrase of 32 beats, so the changing scenes still belong together
-                nextPalette()
-                val end = min(length.toFloat(), at + 32f)
-                while (at < end - 0.01f) {
-                    val base = when (s.type) {
-                        SectionType.DROP -> if (at < 16f) 8f else 16f
-                        else -> 16f
-                    }
-                    var len = max(1f, base * look.cutRate.factor)
-                    len = min(len, end - at)
-                    if (length - at - len < 2f) len = length - at
-                    cut(s.fromBeat + at, len, hardness, s.type == SectionType.DROP && at == 0f)
-                    at += len
-                }
+            for ((n, stay) in pieces(length, (if (calm) 32f else 64f) * pace).withIndex()) {
+                val shots = ArrayList<Float>()
+                val base = max(2f, (if (calm) 16f else 8f) * pace)
+                if (s.type == SectionType.DROP && n == 0 && stay >= 16f) { shots.addAll(listOf(4f, 4f)); shots.addAll(pieces(stay - 8f, base)) }
+                else shots.addAll(pieces(stay, base))
+                // Not a metronome: now and then two views in a row are one long one
+                var i = 1
+                while (i < shots.size - 1) { if (rnd.nextFloat() < 0.35f && shots[i] == base) shots[i] += shots.removeAt(i + 1); i++ }
+                world(s.fromBeat + at, stay, hardness, shots, s.type == SectionType.DROP && n == 0)
+                at += stay
             }
         }
-        if (out.isEmpty()) cut(0f, 16f, 0f)
+        if (out.isEmpty()) world(0f, 16f, 0f, listOf(16f))
         for (i in 1 until out.size) {
             // Less than half of each neighbour, so every scene has a moment to itself
             val before = (out[i].beat - out[i - 1].beat) * 0.43f
             val after = ((if (i + 1 < out.size) out[i + 1].beat else out[i].beat + 16f) - out[i].beat) * 0.43f
             val c = out[i]
-            c.lead = min(before, look.blend.beats * if (c.drop) 1.5f else 1f)
-            c.tail = min(after, look.blend.beats * if (c.drop) 0.6f else 1f)
+            // Another view of the same world arrives quickly, a new world takes its time
+            val beats = look.blend.beats * if (c.opens) 1f else 0.36f
+            c.lead = min(before, beats * if (c.drop) 1.5f else 1f)
+            c.tail = min(after, beats * if (c.drop) 0.6f else 1f)
         }
         return out
     }
@@ -400,15 +453,15 @@ class Timeline(private val a: Analysis, private val look: Look) {
         l.fuse = c.fuse
         l.mate = c.mate
         c.mateSeed.copyInto(l.mateSeed)
-        if (look.colorMode != ColorMode.BEAT) { tint(c, 0f, false, l.colors); return }
-        // Every two beats the colours lurch somewhere else. A palette someone chose keeps its hues and only trades places.
-        val at = (beat + 0.15f) / 2f
+        if (look.colorMode != ColorMode.BEAT) { tint(c, false, l.colors); return }
+        // Every bar the two colours trade places, on the beat. Black and white have nothing to trade.
+        val at = (beat + 0.15f) / 4f
         val step = floor(at).toInt()
-        val g = ease((at - step) * 2f / 0.3f)
-        val mixed = look.palette.id == Palette.MIX
-        tint(c, if (mixed) hue(step) else 0f, !mixed && step % 2 == 0, l.colors)
-        if (g < 1f) {
-            tint(c, if (mixed) hue(step - 1) else 0f, !mixed && step % 2 != 0, before)
+        val g = ease((at - step) * 4f / 0.3f)
+        val trades = c.palette.id != Palette.mono.id
+        tint(c, trades && step % 2 != 0, l.colors)
+        if (g < 1f && trades) {
+            tint(c, step % 2 == 0, before)
             for (i in 3..8) l.colors[i] = before[i] + (l.colors[i] - before[i]) * g
         }
     }
@@ -416,23 +469,19 @@ class Timeline(private val a: Analysis, private val look: Look) {
     private val before = FloatArray(12)
 
     /** The colours of [c], turned round the colour circle and kept apart from one another. */
-    private fun tint(c: Cut, turn: Float, trade: Boolean, out: FloatArray) {
+    private fun tint(c: Cut, trade: Boolean, out: FloatArray) {
         val p = c.palette
-        val swap = c.swap != trade
+        val swap = c.swap != trade && p.id != Palette.mono.id
         Tint.linear(p.bg, out, 0)
         Tint.linear(if (swap) p.second else p.main, out, 3)
         Tint.linear(if (swap) p.main else p.second, out, 6)
         Tint.linear(p.light, out, 9)
-        val all = c.turn + turn
-        if (all != 0f) {
-            Tint.rotate(out, 3, all)
-            Tint.rotate(out, 6, all)
+        if (c.turn != 0f) {
+            Tint.rotate(out, 3, c.turn)
+            Tint.rotate(out, 6, c.turn)
         }
         if (p.id != Palette.CUSTOM) Tint.separate(out)
     }
-
-    /** Jumps of a third or half of the colour circle, coming home once a bar. */
-    private fun hue(step: Int): Float = when (Math.floorMod(step, 2)) { 0 -> 0f; else -> JUMPS[Math.floorMod(step / 2, JUMPS.size)] }
 
     fun fill(t: Float, f: Frame) {
         val beat = a.beatAt(t + 0.004f).toFloat()
@@ -532,6 +581,8 @@ class Timeline(private val a: Analysis, private val look: Look) {
     private companion object {
         /** Seconds a move takes to swell. */
         const val RISE = 0.075f
-        val JUMPS = floatArrayOf(110f, 180f, 250f, 145f)
+        const val GOLD = 0.618034f
+        /** Frames that make a second picture out of a complete one without muddying it. */
+        val MIRRORS = listOf(Lens.MIRROR, Lens.QUAD, Lens.KALEIDOSCOPE, Lens.WALL)
     }
 }

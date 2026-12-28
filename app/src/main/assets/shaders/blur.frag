@@ -1,13 +1,13 @@
 uniform sampler2D uTex;
 uniform vec2 uStep;       // one texel along the blur direction
 uniform vec2 uRes;
-uniform float uThreshold; // above zero: keep only the bright part
+uniform float uThreshold; // above zero: keep what is brighter than paper, which is what glows
 out vec4 oCol;
 vec3 dec(vec3 e) { return e * e * 4.0; }
 vec3 enc(vec3 c) { return sqrt(clamp(c, 0.0, 4.0) * 0.25); }
 vec3 take(vec2 uv) {
   vec3 c = dec(texture(uTex, uv).rgb);
-  if (uThreshold > 0.0) { float m = max(c.r, max(c.g, c.b)); c *= smoothstep(uThreshold * 0.35, uThreshold * 1.8, m); }
+  if (uThreshold > 0.0) { float m = max(c.r, max(c.g, c.b)); c *= max(0.025, smoothstep(0.0, 1.0, (m - uThreshold) / 0.7) * (m - uThreshold * 0.8) / (m + 1e-4)); }
   return c;
 }
 void main() {

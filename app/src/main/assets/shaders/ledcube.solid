@@ -1,0 +1,37 @@
+#define COUNT 1728
+// A cube of 1728 lights that turns, bursts into a ball or a wave, and falls back together on the beat.
+#ifdef VERT
+vec3 form(float kind, vec3 g, float id, vec3 h) {
+  vec3 c = (g - 5.5) * 0.36;
+  if (kind < 0.36) return c;
+  if (kind < 0.52) return c * (1.55 + 0.25 * sin(uTravel * 0.2 + h.x * 6.0));                       // pulled apart
+  float a = id * 2.39996, y = 1.0 - 2.0 * (id + 0.5) / 1728.0, r = sqrt(max(0.0, 1.0 - y * y));
+  if (kind < 0.68) return vec3(cos(a) * r, y, sin(a) * r) * (2.3 + 0.35 * sin(6.0 * y + uTravel * 0.5));   // a ball
+  if (kind < 0.84) { vec2 q = vec2(mod(id, 48.0) - 23.5, floor(id / 48.0) - 17.5) * 0.17; return vec3(q.x, 0.65 * sin(length(q) * 2.2 - uTravel * 0.8), q.y); }   // a wave
+  float t = id / 1728.0 * 6.2832 * 9.0 + uTravel * 0.2, R = 2.0 + 0.55 * cos(t * 7.0 / 9.0 * 1.0 + h.y * 0.8); return vec3(cos(t) * R, 0.9 * sin(t * 7.0 / 9.0 + h.z * 0.8), sin(t) * R);  // a ring
+}
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  vec3 g = vec3(id % 12, (id / 12) % 12, id / 144), h = vec3(hash(ivec2(id, 1)), hash(ivec2(id, 2)), hash(ivec2(id, 3)));
+  float f, n = pose(4.0, f), k = snap(clamp(f * 0.75 - 0.25 * h.x, 0.0, 1.0));
+  at = mix(form(dice(n - 1.0, 1.0), g, float(id), h), form(dice(n, 1.0), g, float(id), h), k);
+  // On the way they swing out like a swarm
+  float way = k * (1.0 - k) * 4.0; at += (h - 0.5) * 2.4 * way;
+  // Light runs through the block in planes
+  float s = dice(n, 2.0) < 0.5 ? g.x + g.y : dice(n, 2.0) < 0.8 ? g.y * 2.0 : length(g - 5.5) * 2.0;
+  float on = exp(-0.9 * abs(mod(s - uBeat * 6.0, 24.0) - 4.0)) + 0.8 * step(0.90, hash(ivec2(id, int(uBeat * 2.0))));
+  size = vec3(0.030 + 0.045 * min(on, 1.0) + 0.012 * uKick);
+  turn = mat3(1.0);
+  info = vec4(on, h.x, k * (1.0 - k), h.y);
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  float a = uSeed.x * 6.28 + 0.10 * uTravel + ticks(4.0) * 0.8, y = (hop(8.0, 5.0) - 0.4) * 2.2;
+  eye = vec3(cos(a), y * 0.4, sin(a)) * (6.4 - 0.5 * uKick); to = vec3(0.0); roll = (hop(4.0, 6.0) - 0.5) * 0.6; lens = 1.75;
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  vec3 v = normalize(eye - pos); float on = vInfo.x;
+  vec3 t = mix(uB, uA, smoothstep(0.15, 0.8, on)), c = t * (0.16 + 0.5 * max(dot(n, v), 0.0)) + mix(t, uC, smoothstep(0.7, 1.3, on)) * on * 2.4;
+  c += uC * edges(0.004) * 0.10;
+  return c * smoothstep(11.0, 4.0, far) * (0.35 + 0.65 * smoothstep(9.5, 5.0, far));
+}
+#endif

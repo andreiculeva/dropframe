@@ -9,10 +9,10 @@ Everything happens on the phone. The app has no internet permission.
 ## What it does
 
 - **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
-- **Draws the video.** Sixty scenes, drawn by the phone's graphics chip, react to the kick, bass, mids and hats. Speakers, vinyl, lasers, doodles, a skull, jellyfish, highways, planets, fractals and more.
+- **Draws the video.** Places built in 3D on the phone's graphics chip: a city, a steel hall, a room of lights, a canyon of machinery. Next to them neon, lasers, lamp walls, hard black and white shapes, an eye and a skull. They hold a pose and snap to the next one on the beat.
 - **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
-- **Avoids repeating itself.** A scene comes back only after most of the others, and mirrored, framed, reprinted or merged with another one.
-- **Performs on the beat.** Kicks and hats bend, split, fold and scatter the whole picture, colors jump to clashing pairs, and beams, lasers and lamps play in front.
+- **Stays, then moves on.** One world holds for a phrase or two and shows a new side of itself every few bars. It comes back only after most of the others.
+- **Performs on the beat.** Kicks and hats bend, split, fold and scatter the whole picture, and two clashing colors trade places every bar.
 - **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.
 - **Lets you steer.** Scenes, presets, palettes or your own colors, effect sliders, text, shape, quality and length.
 
@@ -23,8 +23,9 @@ Everything happens on the phone. The app has no internet permission.
 | Analysis | `engine/Analyzer.kt` | Spectral flux per band, tempo, beat grid, song structure |
 | Timeline | `engine/Timeline.kt` | Decides which scene is on when, and how hard each effect hits |
 | Scenes | `assets/shaders/` | One GLSL file per scene, plus transitions, smear, glow and finish |
+| Places | `assets/shaders/*.solid`, `gl/Stage.kt` | The solid part of a scene: up to six thousand blocks, placed by a vertex shader, with depth and smooth edges |
 | Graphics | `gl/VisualEngine.kt` | Runs the shaders for the preview, the thumbnails and the export |
-| Skull | `gl/Skull.kt` | A lit 3D model with a moving jaw, the only scene that is not pure shader |
+| Skull | `gl/Skull.kt` | A lit 3D model with a moving jaw, the only scene with a mesh |
 | Export | `media/VideoExporter.kt`, `media/Mp4.kt` | Encodes H.265 or H.264 and AAC with the phone's own encoders, and holds them to the chosen size |
 | Compress | `media/Compressor.kt` | Encodes a finished video again with less data; copies the sound as it is |
 | Parts | `media/Relay.kt` | Has several parts of a video made side by side, and makes a part again if it gets stuck |
@@ -33,7 +34,7 @@ Everything happens on the phone. The app has no internet permission.
 
 The preview and the export use the same code, so the file looks like what you saw.
 
-To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` function, then add it to `Scene` in `engine/Look.kt` with numbers for the kind of music it suits, and give it a name in `strings.xml`. `common.glsl` lists the inputs.
+To add a scene, write `assets/shaders/name.frag` with a `vec3 scene(vec2 p)` function, then add it to `Scene` in `engine/Look.kt` with numbers for the kind of music it suits, and give it a name in `strings.xml`. `base.glsl` lists the inputs and the helpers for moves on the beat, `common.glsl` the ones for light. A scene with solid blocks also gets a `name.solid` file; `solid.glsl` says what goes into it.
 
 ## Building
 

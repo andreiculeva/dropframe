@@ -1,12 +1,12 @@
 // Molten chrome. The surface is a folded sine field, lit by a banded studio.
-vec2 fold(vec2 q, float t) {
+vec2 folded(vec2 q, float t) {
   for (float i = 1.0; i < 6.0; i++) {
     q.x += (0.62 + 0.16 * uBass) / i * sin(i * 1.55 * q.y + t + uSeed.x * 6.0);
     q.y += 0.58 / i * cos(i * 1.45 * q.x + t * 0.83 + uSeed.y * 6.0);
   }
   return q;
 }
-float height(vec2 p, float t) { vec2 q = fold(p, t); return sin(q.x * 1.3 + q.y) * 0.5 + 0.5 * sin(q.y * 1.7 - 0.6); }
+float height(vec2 p, float t) { vec2 q = folded(p, t); return sin(q.x * 1.3 + q.y) * 0.5 + 0.5 * sin(q.y * 1.7 - 0.6); }
 
 vec3 scene(vec2 p) {
   float t = uTravel * 0.42 + uSeed.z * 50.0;

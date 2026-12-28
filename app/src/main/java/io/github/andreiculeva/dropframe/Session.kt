@@ -48,6 +48,9 @@ data class Output(
 
 /** The one open project. Lives as long as the process, so rotation and backgrounding keep it. */
 object Session {
+    /** Goes up when the scenes change so much that saved effect settings no longer suit them. */
+    private const val ENGINE = 2
+
     sealed class State {
         object Empty : State()
         class Loading(val loader: TrackLoader) : State()
@@ -163,6 +166,7 @@ object Session {
 
     private fun save() {
         val j = look.toJson().put("custom", custom.json())
+            .put("engine", ENGINE)
             .put("shape", output.shape.name)
             .put("quality", output.quality)
             .put("fps", output.fps)
@@ -177,14 +181,10 @@ object Session {
         runCatching {
             val j = JSONObject(s)
             custom = j.getJSONArray("custom").palette()
-            val fx = j.getJSONArray("fx")
-            fun f(i: Int) = fx.getDouble(i).toFloat().coerceIn(0f, 1f)
-            val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
             val fresh = Look()
-            // Settings from before these existed: keep what was picked by hand, take the new effects
-            val old = !j.has("chaos")
+            // Settings made for the first drawings do not suit the new worlds: keep colours, text and the like, take the rest new
+            val old = j.optInt("engine", 1) < ENGINE
             look = if (old) fresh.copy(
-                scenes = scenes.ifEmpty { Scene.entries.toSet() },
                 palette = if (j.getString("palette") == Palette.CUSTOM) custom else Palette.byId(j.getString("palette")) ?: Palette.mix,
                 timecode = j.getBoolean("timecode"), text = j.getString("text"), textPlace = TextPlace.valueOf(j.getString("textPlace")), seed = j.getLong("seed"),
             ) else lookFrom(j)
@@ -221,7 +221,7 @@ internal fun lookFrom(j: JSONObject): Look {
     fun g(name: String) = j.getDouble(name).toFloat().coerceIn(0f, 1f)
     val scenes = j.getJSONArray("scenes").let { a -> (0 until a.length()).mapNotNull { Scene.byId(a.getString(it)) }.toSet() }
     return Look(
-        scenes = scenes.ifEmpty { Scene.entries.toSet() },
+        scenes = scenes.ifEmpty { Scene.usual },
         palette = if (j.getString("palette") == Palette.CUSTOM) j.getJSONArray("custom").palette() else Palette.byId(j.getString("palette")) ?: Palette.mix,
         colorMode = ColorMode.valueOf(j.getString("colorMode")),
         cutRate = CutRate.valueOf(j.getString("cutRate")),

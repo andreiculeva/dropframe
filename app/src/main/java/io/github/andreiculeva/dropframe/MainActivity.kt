@@ -43,6 +43,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.andreiculeva.dropframe.engine.Blend
+import io.github.andreiculeva.dropframe.engine.Breed
 import io.github.andreiculeva.dropframe.engine.ColorMode
 import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
@@ -130,6 +131,7 @@ class MainActivity : Activity() {
     private var exportButton: TextView? = null
     private var sizeLabel: TextView? = null
     private var countLabel: TextView? = null
+    private var olderButton: TextView? = null
     private var homeBox: LinearLayout? = null
     private var stageSlot: View? = null
     private var panelHeight = 0
@@ -463,7 +465,7 @@ class MainActivity : Activity() {
     private fun nextPicture(p: Palette, i: Int) {
         if (!resumed || working) { picturesFor = null; return }   // onResume or the end of the job starts over
         val s = Scene.entries.getOrNull(i) ?: return
-        val colors = if (p.id == Palette.MIX) Palette.loud[i * 5 % Palette.loud.size] else p
+        val colors = if (p.id == Palette.MIX) if (s.mono > 0.5f) Palette.mono else Palette.stage[i * 5 % Palette.stage.size] else p
         preview.thumbnail(s, colors, 248, 140) { b ->
             if (picturesFor != p || isDestroyed) return@thumbnail
             if (b == null) { picturesFor = null; return@thumbnail }
@@ -681,7 +683,7 @@ class MainActivity : Activity() {
             }
         }
         b.heading(R.string.scenes, first = true, extra = shuffle)
-        val cards = Scene.entries.map { s ->
+        fun card(s: Scene) =
             SceneCard(this, getString(sceneName(s))).apply {
                 picture = pictures[s]
                 on = s in Session.look.scenes
@@ -693,19 +695,29 @@ class MainActivity : Activity() {
                     pickScenes(next)
                 }
                 setOnLongClickListener {
-                    pickScenes(if (Session.look.scenes == setOf(s)) Scene.entries.toSet() else setOf(s))
+                    pickScenes(if (Session.look.scenes == setOf(s)) Scene.usual else setOf(s))
                     true
                 }
             }
-        }
         // Two rows that scroll sideways together
-        b.addView(strip(cards.chunked(2).map { pair -> column { pair.forEachIndexed { i, c -> addView(c, lp(WRAP, WRAP, t = if (i == 0) 0 else dp(6))) } } }), lp(MATCH, WRAP))
+        fun rows(list: List<Scene>) = strip(list.map { card(it) }.chunked(2).map { pair -> column { pair.forEachIndexed { i, c -> addView(c, lp(WRAP, WRAP, t = if (i == 0) 0 else dp(6))) } } })
+        val (usual, older) = Scene.entries.partition { it.usual }
+        b.addView(rows(usual), lp(MATCH, WRAP))
         val count = label("", 12.5f, Kit.regular, Kit.DIM)
         countLabel = count
         b.addView(row(
             column(count, label(getString(R.string.scenes_hint), 12.5f, Kit.regular, Kit.DIM).apply { setPadding(0, dp(3), 0, 0) }).apply { layoutParams = lp(0, WRAP, 1f, r = dp(12)) },
-            secondary(R.string.all_scenes) { pickScenes(Scene.entries.toSet()) }.apply { minHeight = dp(44); textSize = 14f },
+            secondary(R.string.all_scenes) { pickScenes(Session.look.scenes + Scene.usual) }.apply { minHeight = dp(44); textSize = 14f },
         ), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
+
+        b.heading(R.string.older)
+        b.addView(rows(older), lp(MATCH, WRAP))
+        val all = secondary(R.string.older_on) {
+            val now = Session.look.scenes
+            pickScenes(if (now.none { !it.usual }) now + older else (now - older.toSet()).ifEmpty { Scene.usual })
+        }.apply { minHeight = dp(44); textSize = 14f }
+        olderButton = all
+        b.addView(row(label(getString(R.string.older_hint), 12.5f, Kit.regular, Kit.DIM).apply { layoutParams = lp(0, WRAP, 1f, r = dp(12)) }, all), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
         paintCount()
 
         b.heading(R.string.presets)
@@ -738,9 +750,35 @@ class MainActivity : Activity() {
         paintCount()
     }
 
-    private fun paintCount() { countLabel?.text = getString(R.string.scenes_on, Session.look.scenes.size, Scene.entries.size) }
+    private fun paintCount() {
+        val on = Session.look.scenes
+        countLabel?.text = getString(R.string.scenes_on, on.size, Scene.entries.size)
+        olderButton?.setText(if (on.none { !it.usual }) R.string.older_on else R.string.older_off)
+    }
 
     private fun sceneName(s: Scene) = when (s) {
+        Scene.CITY -> R.string.scene_city
+        Scene.ROOM -> R.string.scene_room
+        Scene.LEDCUBE -> R.string.scene_ledcube
+        Scene.HALL -> R.string.scene_hall
+        Scene.PRISM -> R.string.scene_prism
+        Scene.COLUMNS -> R.string.scene_columns
+        Scene.EYE -> R.string.scene_eye
+        Scene.BORE -> R.string.scene_bore
+        Scene.TRENCH -> R.string.scene_trench
+        Scene.LAMPS -> R.string.scene_lamps
+        Scene.DEBRIS -> R.string.scene_debris
+        Scene.FRAMES -> R.string.scene_frames
+        Scene.GYRO -> R.string.scene_gyro
+        Scene.STROBE -> R.string.scene_strobe
+        Scene.BEAMS -> R.string.scene_beams
+        Scene.NESTED -> R.string.scene_nested
+        Scene.DEVICES -> R.string.scene_devices
+        Scene.RADAR -> R.string.scene_radar
+        Scene.WEBS -> R.string.scene_webs
+        Scene.CHEVRONS -> R.string.scene_chevrons
+        Scene.MATRIX -> R.string.scene_matrix
+        Scene.LINES -> R.string.scene_lines
         Scene.SPEAKERS -> R.string.scene_speakers
         Scene.DOODLES -> R.string.scene_doodles
         Scene.LASERS -> R.string.scene_lasers
@@ -804,29 +842,32 @@ class MainActivity : Activity() {
     }
 
     private fun named(id: String) = Palette.byId(id)!!
+    private fun older() = Scene.entries.filter { !it.usual }.toSet()
 
     private val presets: List<Pair<Int, (Look) -> Look>> = listOf(
         R.string.preset_all to { l -> Look(text = l.text, textPlace = l.textPlace, timecode = l.timecode, seed = l.seed) },
+        R.string.preset_places to { l -> l.copy(scenes = Scene.entries.filter { it.breed == Breed.PLACE }.toSet() + setOf(Scene.ROOM, Scene.PRISM, Scene.CORRIDOR)) },
         R.string.preset_club to { l ->
-            l.copy(scenes = setOf(Scene.LASERS, Scene.DOODLES, Scene.SPEAKERS, Scene.VINYL, Scene.CONSOLE, Scene.CASSETTE, Scene.ORB, Scene.KEYS, Scene.HIGHWAY, Scene.CONFETTI, Scene.ARC, Scene.WARP, Scene.SCOPE), palette = Palette.mix)
+            l.copy(scenes = setOf(Scene.LAMPS, Scene.BEAMS, Scene.ROOM, Scene.LEDCUBE, Scene.COLUMNS, Scene.ORB, Scene.HALL, Scene.WEBS, Scene.CHEVRONS, Scene.MATRIX, Scene.PRISM, Scene.WARP), palette = Palette.mix, lights = 0.8f)
         },
         R.string.preset_neon to { l ->
-            l.copy(scenes = setOf(Scene.SHAPES, Scene.TUNNEL, Scene.DOTS, Scene.CORRIDOR, Scene.ARC, Scene.RIBBONS, Scene.TRAILS, Scene.HIGHWAY, Scene.LASERS, Scene.WARP, Scene.CIRCUIT, Scene.SCOPE), palette = named("voltage"), colorMode = ColorMode.SWAP, glow = 0.8f, grain = 0.15f)
+            l.copy(scenes = setOf(Scene.PRISM, Scene.FRAMES, Scene.NESTED, Scene.HALL, Scene.TUNNEL, Scene.CORRIDOR, Scene.RIBBONS, Scene.TRAILS, Scene.WEBS, Scene.CHEVRONS, Scene.BEAMS), palette = named("neon"), glow = 0.7f, grain = 0.1f)
         },
         R.string.preset_industrial to { l ->
-            l.copy(scenes = setOf(Scene.BLOCKS, Scene.MACHINE, Scene.GEARS, Scene.PIPES, Scene.CRAWLER, Scene.SPEAKERS, Scene.CONSOLE, Scene.FRACTAL, Scene.CODE, Scene.CIRCUIT, Scene.CUBES, Scene.BARS, Scene.SKULL), palette = named("redline"), colorMode = ColorMode.FIXED, glitch = 0.65f, glow = 0.3f, punch = 0.7f, grain = 0.5f)
+            l.copy(scenes = setOf(Scene.BORE, Scene.TRENCH, Scene.GYRO, Scene.DEVICES, Scene.DEBRIS, Scene.HALL, Scene.CITY, Scene.COLUMNS, Scene.RADAR, Scene.LINES, Scene.SKULL), palette = named("signal"), colorMode = ColorMode.FIXED, glitch = 0.6f, glow = 0.35f)
         },
         R.string.preset_dream to { l ->
             l.copy(scenes = setOf(Scene.LIQUID, Scene.AURORA, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, cutRate = CutRate.SLOW, colorMode = ColorMode.SWAP, chaos = 0.15f, lights = 0.3f, contrast = 0.4f, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
         },
         R.string.preset_creepy to { l ->
-            l.copy(scenes = setOf(Scene.SKULL, Scene.CRAWLER, Scene.IRIS, Scene.MOTH, Scene.INKBLOT, Scene.JELLY, Scene.SMOKE, Scene.CLOCK, Scene.STAIRS, Scene.SCALES, Scene.ECLIPSE), palette = named("infrared"), colorMode = ColorMode.FIXED, grain = 0.6f)
+            l.copy(scenes = setOf(Scene.SKULL, Scene.EYE, Scene.TRENCH, Scene.STROBE, Scene.LINES, Scene.CRAWLER, Scene.INKBLOT, Scene.ECLIPSE), palette = named("signal"), colorMode = ColorMode.FIXED, grain = 0.4f)
         },
-        R.string.preset_mono to { l -> l.copy(scenes = Scene.entries.toSet(), palette = named("mono"), colorMode = ColorMode.FIXED, grain = 0.6f) },
+        R.string.preset_mono to { l -> l.copy(scenes = Scene.usual, palette = named("mono"), colorMode = ColorMode.FIXED) },
         R.string.preset_broken to { l ->
-            l.copy(scenes = Scene.entries.toSet(), variety = 1f, chaos = 1f, lights = 1f, contrast = 1f, colorMode = ColorMode.BEAT, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
+            l.copy(scenes = Scene.usual, variety = 1f, chaos = 1f, lights = 1f, contrast = 0.5f, colorMode = ColorMode.BEAT, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
         },
-        R.string.preset_clean to { l -> l.copy(variety = 0.25f, chaos = 0f, lights = 0f, contrast = 0.5f, colorMode = ColorMode.SWAP, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
+        R.string.preset_drawings to { l -> l.copy(scenes = older(), variety = 0.8f, chaos = 0.8f, lights = 0.7f, contrast = 0.75f, colorMode = ColorMode.BEAT, glitch = 0.65f, smear = 0.45f, grain = 0.35f) },
+        R.string.preset_clean to { l -> l.copy(variety = 0.25f, chaos = 0f, lights = 0f, contrast = 0.35f, colorMode = ColorMode.SWAP, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
     )
 
     private fun colorPanel(b: LinearLayout) {
@@ -865,6 +906,12 @@ class MainActivity : Activity() {
         "infrared" -> R.string.palette_infrared
         "glacier" -> R.string.palette_glacier
         "toxic" -> R.string.palette_toxic
+        "neon" -> R.string.palette_neon
+        "pulse" -> R.string.palette_pulse
+        "night" -> R.string.palette_night
+        "traffic" -> R.string.palette_traffic
+        "signal" -> R.string.palette_signal
+        "reactor" -> R.string.palette_reactor
         "clash" -> R.string.palette_clash
         "poison" -> R.string.palette_poison
         "overheat" -> R.string.palette_overheat

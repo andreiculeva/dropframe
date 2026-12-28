@@ -1,0 +1,44 @@
+#define COUNT 2400
+// Flying low through a canyon of machinery: walls of slabs, bridges overhead, lights far below.
+#ifdef VERT
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  turn = mat3(1.0); float depth = 60.0, move = uTravel * 1.5;
+  int i = id; vec3 h = vec3(hash(ivec2(i, 21)), hash(ivec2(i, 22)), hash(ivec2(i, 23))), g = vec3(hash(ivec2(i, 24)), hash(ivec2(i, 25)), hash(ivec2(i, 26)));
+  float z = mod(h.z * depth - move, depth) - 2.0, s = h.x < 0.5 ? -1.0 : 1.0, kind = 0.0;
+  if (i < 1700) {                          // slabs on both walls, stacked on a grid so that they read as built
+    float y = floor(h.y * 14.0) * 0.75 - 3.4; z = mod(floor(h.z * 80.0) * 0.75 - move, depth) - 2.0;
+    size = vec3(0.35 + 1.1 * g.x * g.x, 0.30 + 0.75 * step(0.55, g.y) * g.y, 0.34 + 1.5 * g.z * g.z * g.z);
+    at = vec3(s * (3.3 + 0.25 * y * 0.4 + 0.5 * g.y), y, z);
+  } else if (i < 2060) {                    // the floor
+    size = vec3(0.35 + 0.6 * g.x, 0.12 + 0.6 * g.y * g.y, 0.35 + 0.8 * g.z); at = vec3((h.x - 0.5) * 6.4, -4.3, mod(floor(h.z * 60.0) - move, depth) - 2.0); kind = 0.0;
+  } else if (i < 2120) {                   // bridges
+    z = mod(float(i - 2060) * 1.0 - move, depth) - 2.0; bool on = h.y > 0.72; size = on ? vec3(4.0, 0.10 + 0.25 * g.x, 0.16 + 0.3 * g.y) : vec3(0.0); at = vec3(0.0, g.z < 0.6 ? 3.3 + 3.0 * g.z : -2.6 - 0.8 * g.z, z); kind = 0.0;
+  } else if (i < 2260) {                   // strips of light in the walls
+    float y = floor(h.y * 9.0) * 0.9 - 3.2; size = vec3(0.02, 0.025, 1.2 + 2.0 * g.z); at = vec3(s * (2.55 + 0.06 * y), y, z); kind = 1.0;
+  } else {                                 // traffic
+    float v = 0.6 + 1.8 * g.x, dir = h.x < 0.5 ? 1.0 : -1.0; z = mod(h.z * depth - move + dir * uTravel * v, depth) - 2.0;
+    size = vec3(0.022, 0.016, 0.35 + 0.8 * g.y); at = vec3(s * (0.4 + 1.6 * g.z), -2.9 + 4.6 * h.y, z); kind = 2.0;
+  }
+  info = vec4(kind, g.x, g.y, h.z);
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  float sway = sin(uBeat * PI / 8.0); eye = vec3(sway * 0.9, mix(-1.8, 2.4, hop(8.0, 2.0)), 0.0); to = vec3(sway * -0.6 + (hop(4.0, 3.0) - 0.5) * 2.0, mix(-1.6, 1.4, hop(4.0, 4.0)), 12.0);
+  roll = -0.30 * cos(uBeat * PI / 8.0) + (hop(8.0, 5.0) - 0.5) * 0.4; lens = 0.9 + 0.35 * hop(8.0, 6.0) - 0.12 * uKick;
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  vec3 v = normalize(eye - pos); float k = vInfo.x, fog = exp(-far * 0.055);
+  if (k > 1.5) return (vInfo.y < 0.5 ? mix(uA, uC, 0.5) : mix(uB, uC, 0.3)) * 3.2 * fog;
+  if (k > 0.5) return mix(uB, uC, 0.2) * (0.35 + 2.6 * exp(-3.0 * fract(uBeat * 0.5 - pos.z * 0.03 - vInfo.w))) * fog;
+  vec2 u = along(); vec3 c = metal(n, v, uB * 0.20, uC * 0.7) * 0.42;
+  // Light comes up from the bottom and down from the open sky
+  c += uA * (max(-n.y, 0.0) * 0.5 + 0.35 * max(-n.x * sign(pos.x), 0.0)) * exp(-(pos.y + 4.4) * 0.55) * (0.55 + 1.3 * uKick);
+  c += mix(uB, uC, 0.35) * max(n.y, 0.0) * smoothstep(-3.0, 5.0, pos.y) * 0.16;
+  // Panels, vents and windows
+  vec2 g = u * vec2(3.0, 5.0) + vInfo.yz * 7.0, q = abs(fract(g) - 0.5); float aw = fwidth(g.x) + fwidth(g.y), seen = smoothstep(0.7, 0.2, aw);
+  c *= mix(1.0, 0.55 + 0.45 * smoothstep(0.49, 0.44, max(q.x, q.y)), seen);
+  c += mix(uA, uC, 0.35) * step(0.93, hash(floor(g) + vInfo.w * 700.0)) * smoothstep(0.36, 0.30, max(q.x, q.y)) * seen * (0.5 + 1.2 * uHigh) * step(vFace.y, 0.5);
+  c += mix(uB, uC, 0.25) * edges(0.007) * (0.05 + 0.30 * step(0.7, vInfo.y) + 0.5 * exp(-abs(far - 26.0 * fract(uBeat * 0.5)) * 0.8));
+  return mix(mix(uA, uB, 0.35) * (0.010 + 0.022 * uKick), c, fog) ;
+}
+#endif

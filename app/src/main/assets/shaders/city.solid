@@ -1,0 +1,82 @@
+#define COUNT 6100
+// Towers at night, their reflection in a wet floor below them, and lights running down the streets.
+const int SIDE = 32, TOWERS = 1024;
+#ifdef VERT
+float tall(vec2 c) {
+  float r = length(c - vec2(0.5)), h = hash(c + 200.0), f, n = pose(4.0, f);
+  float base = 0.5 + 8.5 * pow(h, 2.2) * exp(-r * r * 0.012) + 2.0 * exp(-r * r * 0.03);
+  // Some of them grow or sink on the beat
+  float a = hash(c + vec2(n - 1.0, 31.0)), b = hash(c + vec2(n, 31.0)), k = snap(f * 0.9 - 0.02 * r);
+  return base * mix(a < 0.30 ? 0.35 + a : 1.0, b < 0.30 ? 0.35 + b : 1.0, k) * (1.0 + 0.05 * uKick * hash(c + 9.0));
+}
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  turn = mat3(1.0);
+  if (id >= TOWERS * 6 - 144) {
+    // Light trails
+    int i = id - (TOWERS * 6 - 144); float h = hash(vec2(i, 5.0)), lane = floor(float(i % 9)) - 4.0; bool ns = i % 2 == 0;
+    float z = mod(h * 80.0 + (h < 0.5 ? 1.0 : -1.0) * uTravel * (1.0 + 2.0 * h), 80.0) - 40.0;
+    vec2 q = vec2(lane * 4.0 + (h < 0.5 ? 0.10 : -0.10) + 0.5 * 0.0, z);
+    at = ns ? vec3(q.x, 0.03, q.y) : vec3(q.y, 0.03, q.x);
+    size = ns ? vec3(0.025, 0.012, 1.3) : vec3(1.3, 0.012, 0.025);
+    info = vec4(9.0, h, 0.0, 0.0);
+    return;
+  }
+  int part = id % 6, t = id / 6; bool mirror = part >= 3; part %= 3;
+  vec2 c = vec2(t % SIDE, t / SIDE) - float(SIDE / 2) + 0.5;
+  float h1 = hash(c + 50.0), h2 = hash(c + 80.0), h = tall(c);
+  vec2 foot = vec2(0.30 + 0.12 * h1, 0.30 + 0.12 * h2), mid = c * 1.0 + vec2(0.35) * (floor(c / 4.0) - c / 4.0 + 0.5) * 0.0;
+  // Every fourth row leaves room for an avenue
+  mid += (floor((c + 16.0) / 4.0) - 4.0) * 0.0;
+  at = vec3(mid.x, h, mid.y); size = vec3(foot.x, h, foot.y);
+  if (part == 1) { float up = 0.35 * h * h2; at = vec3(mid.x, 2.0 * h + up, mid.y); size = vec3(foot.x * 0.62, h > 2.0 ? up : 0.0, foot.y * 0.62); if (h <= 2.0) size = vec3(0.0); }
+  if (part == 2) { float up = 0.5 + h1; at = vec3(mid.x, 2.0 * h + 0.7 * h * h2 + up, mid.y); size = h > 3.0 && h2 > 0.35 ? vec3(0.018, up, 0.018) : vec3(0.0); }
+  if (mirror) at.y = -at.y;
+  info = vec4(float(part), h1, h2, mirror ? 1.0 : 0.0);
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  float f, n = pose(8.0, f), k = snap(f * 0.45), a0 = dice(n - 1.0, 1.0), a1 = dice(n, 1.0);
+  float turn = uSeed.x * 6.28 + 0.05 * uTravel + mix(a0, a1, k) * 1.6;
+  float high = mix(pow(dice(n - 1.0, 2.0), 1.5), pow(dice(n, 2.0), 1.5), k), dist = mix(dice(n - 1.0, 3.0), dice(n, 3.0), k);
+  float r = 11.0 + 9.0 * dist - 0.6 * uKick;
+  eye = vec3(cos(turn) * r, 1.4 + 19.0 * high, sin(turn) * r);
+  to = vec3(0.0, mix(7.0, 2.0, high), 0.0);
+  roll = (mix(dice(n - 1.0, 4.0), dice(n, 4.0), k) - 0.5) * 0.7;
+  lens = mix(1.15, 2.1, mix(dice(n - 1.0, 5.0), dice(n, 5.0), k));
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  float fog = exp(-max(far - 6.0, 0.0) * 0.045);
+  vec3 v = normalize(eye - pos);
+  if (vInfo.x > 8.0) return mix(uA, uC, 0.35) * 3.0 * fog;
+  if (vInfo.x > 1.5) return uA * (1.0 + 2.0 * uKick) * fog;
+  float h1 = vInfo.y, h2 = vInfo.z, y = abs(pos.y);
+  vec2 u = along(), e = extent();
+  vec3 c = uBg * 0.5 + metal(n, v, uA * 0.25, uC * 0.8) * 0.22;
+  // Light wraps round from one side, so the blocks read as solid
+  float key = max(dot(n, normalize(vec3(0.7, 0.2, 0.45))), 0.0);
+  c += mix(uC * 0.05, uB * 0.10, 0.5) * key;
+  if (vFace.y < 0.5) {
+    float style = floor(h1 * 4.0), wide = u.x / e.x, floor_ = y * 5.0, aw = fwidth(floor_);
+    float seen = smoothstep(0.9, 0.3, aw);
+    float ribs = smoothstep(0.30, 0.55, abs(fract(u.x * 14.0) - 0.5) * 2.0), ra = smoothstep(0.9, 0.3, fwidth(u.x) * 14.0);
+    vec2 w = vec2(floor(u.x * 14.0), floor(floor_)); float lit = step(0.72, hash(w + h2 * 900.0)) * (0.4 + 0.9 * hash(w + 5.0));
+    if (style < 1.0) c += uC * mix(0.030, 0.10 * ribs, ra) * (0.3 + 0.9 * smoothstep(0.0, 9.0, y));
+    else if (style < 2.0) c += mix(uC, uA, 0.3) * mix(0.10, lit * step(0.25, fract(floor_)) * step(0.2, fract(u.x * 14.0)) * 0.9, seen * ra);
+    else if (style < 3.0) c += uC * mix(0.035, 0.16 * step(0.72, fract(floor_)), seen) * step(0.35, h2);
+    else c += uA * 0.10 * (1.0 - abs(wide));
+    // A band of light climbs each tower
+    float band = y - (2.0 * vSize.y) * fract(uBeat * 0.25 + h2), hit = exp(-band * band * 34.0);
+    c += mix(uC, uA, step(0.5, h2)) * hit * 1.8 * step(0.45, h1);
+    // Some faces are lit panels, white-hot on the kick
+    if (h1 > 0.80) c += uC * (0.5 + 1.6 * uKick) * smoothstep(0.9, 0.5, abs(wide)) * step(0.72, fract(y * 0.37 + h2 * 5.0)) * 0.8;
+  } else c += uA * 0.03 + uC * step(0.86, h2) * 0.30;
+  c += mix(uC, uA, step(0.72, h2)) * edges(0.009) * (0.55 + 1.1 * uKick * h2) * mix(0.35, 1.0, step(0.35, h1));
+  // Glow from the streets
+  c += uA * exp(-y * 1.1) * (0.10 + 0.35 * uKick);
+  // A ring of light runs outwards over the whole city
+  float ring = length(pos.xz) - 22.0 * fract(uBeat * 0.25);
+  c += uA * exp(-ring * ring * 1.6) * 0.9 * (0.4 + uEnergy);
+  if (vInfo.w > 0.5) c *= 0.30 * exp(-y * 0.16);
+  return mix(uA * 0.045 * (1.0 + uKick), c, fog);
+}
+#endif

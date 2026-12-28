@@ -1,0 +1,46 @@
+#define COUNT 1500
+// Hundreds of machined blocks hang in the dark. The camera flies through; the beat throws them apart.
+#ifdef VERT
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  vec3 h = vec3(hash(ivec2(id, 1)), hash(ivec2(id, 2)), hash(ivec2(id, 3))), g = vec3(hash(ivec2(id, 4)), hash(ivec2(id, 5)), hash(ivec2(id, 6)));
+  float depth = 34.0, z = mod(h.z * depth - uTravel * 0.75, depth) - 3.0;
+  // More of them near the walls than on the way
+  vec2 q = (h.xy - 0.5) * 2.0; q = sign(q) * pow(abs(q), vec2(0.62)) * vec2(9.0, 6.0);
+  float a = atan(q.y, q.x); q += normalize(q + 1e-4) * 1.1;
+  float hit = pulse(fract(uBeat), 3.0) * (0.4 + uEnergy);
+  q *= 1.0 + 0.16 * hit * g.x + 0.5 * uBuild * g.y;
+  at = vec3(q, z);
+  size = 0.07 + 0.62 * pow(g, vec3(3.2));
+  float f, n = pose(2.0, f), k = snap(f);
+  // They stretch along one axis and snap back
+  int ax = int(h.x * 2.99); float s0 = hash(ivec2(id, int(n) + 60)), s1 = hash(ivec2(id, int(n) + 61));
+  float long_ = 1.0 + 5.0 * pow(mix(s0, s1, k), 5.0);
+  if (ax == 0) size.x *= long_; else if (ax == 1) size.y *= long_; else size.z *= long_ * 1.6;
+  float t = uSeed.y < 0.55 ? 0.0 : (g.z - 0.5) * 2.4 + uTravel * 0.05 * (g.x - 0.5), c = cos(t), s = sin(t);
+  turn = mat3(c, s, 0, -s, c, 0, 0, 0, 1);
+  if (uSeed.y > 0.8) { float c2 = cos(t * 1.7), s2 = sin(t * 1.7); turn = turn * mat3(1, 0, 0, 0, c2, s2, 0, -s2, c2); }
+  info = vec4(g.x, g.y, h.y, mix(s0, s1, k));
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  eye = vec3((hop(8.0, 1.0) - 0.5) * 3.0, (hop(8.0, 2.0) - 0.5) * 2.0, -1.0);
+  to = vec3((hop(4.0, 3.0) - 0.5) * 7.0, (hop(4.0, 4.0) - 0.5) * 4.0, 14.0);
+  roll = 0.5 * sin(uBeat * PI / 32.0) + (hop(4.0, 5.0) - 0.5) * 0.9;
+  lens = 1.0 + 0.7 * hop(8.0, 6.0) - 0.25 * uKick;
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  vec3 v = normalize(eye - pos), key = normalize(vec3(-0.75, 0.35, -0.4)), rim = normalize(vec3(0.8, 0.15, 0.6));
+  // Brushed faces with panel seams
+  vec2 u = along(); float brush = 0.75 + 0.5 * noise(u * vec2(90.0, 3.0) * min(1.0, 6.0 / far) + vInfo.x * 40.0);
+  vec2 seam = abs(fract(u * 1.1 + vInfo.xy) - 0.5); float line = mix(1.0, smoothstep(0.0, fwidth(u.x) * 1.5 + 0.008, min(seam.x, seam.y)), 0.6);
+  float kd = max(dot(n, key), 0.0), kr = pow(max(dot(n, rim), 0.0), 1.5);
+  vec3 c = uA * kd * kd * (0.22 + 1.5 * uKick * vInfo.y + 0.7 * vInfo.x * vInfo.x) * brush * line;
+  c += mix(uB, uC, 0.15) * kr * 0.95 * brush * line;
+  c += metal(n, v, uA * 0.5, uB * 1.2) * 0.7;
+  // The sharp light catches on the corners
+  c += mix(uA, uC, step(0.6, vInfo.x)) * edges(0.005) * (0.05 + 0.9 * vInfo.w * vInfo.w * vInfo.w);
+  // A few carry lamps
+  if (vInfo.z > 0.86) { vec2 e = abs(u) / extent(); c += mix(uB, uC, 0.5) * smoothstep(0.62, 0.55, max(e.x, e.y)) * (0.7 + 2.2 * uHat) * 1.4; }
+  return c * exp(-far * 0.075) * smoothstep(0.3, 1.6, far) * 1.9;
+}
+#endif

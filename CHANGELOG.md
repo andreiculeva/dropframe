@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+New visuals.
+
+- Nine places built in 3D: city, steel hall, canyon, machine tunnel, dancing columns, light cube, debris, turning steel and machines
+- Thirteen new pictures made of light: light room, neon tunnel, lamp wall, laser fans, neon frames, gates, star web, arrows, LED wall, radar, vanishing point, hard shapes and a realistic eye
+- A hologram version of the skull
+- One world stays on for a phrase or two and shows new views of itself, instead of a new scene every few bars
+- Things hold a pose and snap to the next one on the beat
+- Deeper black and a glow that spreads the way light does in haze
+- Six new palettes, and new presets for 3D places and for the earlier drawings
+- The first version's scenes are still there, in a group of their own that starts out off
+
 ## 1.0.0
 
 First version.

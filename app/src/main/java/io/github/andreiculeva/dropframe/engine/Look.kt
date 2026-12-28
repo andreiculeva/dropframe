@@ -5,36 +5,82 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 
+/** Where a scene comes from, which also says how it is treated. */
+enum class Breed {
+    /** A place built from solid objects, with a camera in it. Has a .solid file next to its .frag. */
+    PLACE,
+    /** Light and hard shapes on black. */
+    GRAPHIC,
+    /** An earlier drawing that holds its own next to those two. */
+    KEPT,
+    /** The other earlier drawings. Off unless someone asks for them. */
+    OLDER,
+}
+
 /**
  * The visual worlds. The numbers say when each one fits the music, and the timeline uses them as
  * odds: [calm] and [hard] for breakdowns and drops, then how much it likes a passage that is heavy
- * in the bass ([low]), in voices and synths ([mid]) or in hats and percussion ([high]).
+ * in the bass ([low]), in voices and synths ([mid]) or in hats and percussion ([high]). [mono] is
+ * how often it comes in black and white when the colours are left to the app.
  */
-enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float) {
+enum class Scene(
+    val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float,
+    val breed: Breed = Breed.OLDER, val mono: Float = 0f,
+) {
+    CITY("city", 0.7f, 0.9f, 0.5f, 0.3f, 0.1f, Breed.PLACE, 0.1f),
+    ROOM("room", 0.5f, 1f, 0.4f, 0.2f, 0.3f, Breed.GRAPHIC),
+    LEDCUBE("ledcube", 0.5f, 1f, 0.5f, 0f, 0.5f, Breed.PLACE),
+    HALL("hall", 0.7f, 1f, 0.5f, 0.2f, 0.2f, Breed.PLACE),
+    PRISM("prism", 0.3f, 1f, 0.5f, 0f, 0.5f, Breed.GRAPHIC),
+    COLUMNS("columns", 0.4f, 1f, 0.9f, 0f, 0.2f, Breed.PLACE),
+    EYE("eye", 1f, 0.6f, 0.2f, 0.6f, 0f, Breed.GRAPHIC, 0.85f),
+    BORE("bore", 0.2f, 1f, 0.7f, 0f, 0.3f, Breed.PLACE, 0.1f),
+    SKULL("skull", 0.5f, 1f, 0.7f, 0.2f, -0.2f, Breed.KEPT, 0.1f),
+    TRENCH("trench", 0.5f, 1f, 0.5f, 0.1f, 0.3f, Breed.PLACE, 0.25f),
+    LAMPS("lamps", 0.2f, 1f, 0.6f, 0f, 0.4f, Breed.GRAPHIC, 0.1f),
+    DEBRIS("debris", 0.5f, 1f, 0.7f, 0.1f, 0.2f, Breed.PLACE),
+    FRAMES("frames", 0.5f, 1f, 0.3f, 0f, 0.6f, Breed.GRAPHIC, 0.15f),
+    GYRO("gyro", 0.8f, 0.8f, 0.5f, 0.3f, 0f, Breed.PLACE, 0.15f),
+    STROBE("strobe", 0.05f, 0.8f, 0.5f, 0f, 0.6f, Breed.GRAPHIC, 0.85f),
+    BEAMS("beams", 0.4f, 1f, 0.3f, 0.2f, 0.6f, Breed.GRAPHIC),
+    NESTED("nested", 0.7f, 0.8f, 0.4f, 0.3f, 0.1f, Breed.GRAPHIC),
+    DEVICES("devices", 0.35f, 0.8f, 0.5f, 0f, 0.3f, Breed.PLACE),
+    RADAR("radar", 0.3f, 0.8f, 0.2f, 0f, 0.6f, Breed.GRAPHIC, 0.7f),
+    WEBS("webs", 0.9f, 0.6f, 0f, 0.5f, 0.4f, Breed.GRAPHIC),
+    CHEVRONS("chevrons", 0.3f, 0.9f, 0.4f, 0f, 0.5f, Breed.GRAPHIC),
+    MATRIX("matrix", 0.5f, 0.7f, 0f, 0f, 0.8f, Breed.GRAPHIC),
+    LINES("lines", 0.3f, 0.8f, 0.2f, 0f, 0.8f, Breed.GRAPHIC, 0.85f),
+    TUNNEL("tunnel", 0.19f, 0.68f, 0.5f, 0f, 0.5f, Breed.KEPT),
+    DOTS("dots", 0.68f, 0.38f, 0f, 0.2f, 0.8f, Breed.KEPT),
+    ORB("orb", 0.3f, 0.68f, 0.7f, 0.1f, 0.4f, Breed.KEPT),
+    CORRIDOR("corridor", 0.15f, 0.68f, 0.5f, 0f, 0.4f, Breed.KEPT),
+    TRAILS("trails", 0.45f, 0.6f, 0.2f, 0.2f, 0.5f, Breed.KEPT),
+    RIBBONS("ribbons", 0.75f, 0.3f, 0.2f, 0.8f, -0.2f, Breed.KEPT),
+    WARP("warp", 0.08f, 0.75f, 0.4f, -0.2f, 0.7f, Breed.KEPT),
+    ARC("arc", 0.11f, 0.75f, 0.3f, 0f, 1f, Breed.KEPT),
+    LIQUID("liquid", 0.75f, 0.34f, 0.4f, 0.4f, -0.3f, Breed.KEPT),
+    FRACTAL("fractal", 0.3f, 1f, 0.5f, 0.2f, 0.2f),
+    PIPES("pipes", 0.2f, 0.8f, 0.7f, 0f, 0.1f),
+    BLOCKS("blocks", 0.12f, 1f, 0.8f, 0f, 0.2f),
     SPEAKERS("speakers", 0.15f, 1f, 1f, 0f, 0f),
     DOODLES("doodles", 0.3f, 0.35f, 0f, 0.4f, 0.3f),
     LASERS("lasers", 0.15f, 1f, 0.4f, 0.1f, 0.6f),
     AURORA("aurora", 1f, 0.15f, -0.1f, 0.7f, 0f),
     VINYL("vinyl", 0.6f, 0.7f, 0.6f, 0.2f, 0.2f),
-    SKULL("skull", 0.4f, 1f, 0.7f, 0.2f, -0.2f),
     CRAWLER("crawler", 0.2f, 0.8f, 0.6f, -0.2f, 0.4f),
     JELLY("jelly", 1f, 0.2f, 0.2f, 0.4f, -0.4f),
     SWARM("swarm", 0.8f, 0.5f, -0.2f, 0.3f, 0.7f),
     SMOKE("smoke", 1f, 0.2f, 0f, 0.6f, -0.5f),
-    ARC("arc", 0.15f, 1f, 0.3f, 0f, 1f),
     CORAL("coral", 0.8f, 0.4f, 0.3f, 0.2f, 0f),
     SHATTER("shatter", 0.4f, 0.8f, 0.1f, 0.2f, 0.7f),
     CIRCUIT("circuit", 0.4f, 0.8f, 0f, 0f, 0.9f),
     HELIX("helix", 0.8f, 0.6f, 0.2f, 0.5f, 0.1f),
     PLANET("planet", 0.7f, 0.15f, 0.3f, 0.5f, -0.4f),
-    WARP("warp", 0.1f, 1f, 0.4f, -0.2f, 0.7f),
     STAIRS("stairs", 0.7f, 0.6f, 0.3f, 0.2f, 0f),
     GEARS("gears", 0.3f, 0.8f, 0.6f, -0.2f, 0.4f),
     DIGITS("digits", 0.15f, 0.9f, -0.2f, 0f, 1f),
     SCOPE("scope", 0.4f, 0.8f, 0.3f, 0.5f, 0.5f),
-    RIBBONS("ribbons", 1f, 0.4f, 0.2f, 0.8f, -0.2f),
     BLOBS("blobs", 0.8f, 0.6f, 0.8f, 0f, -0.4f),
-    FRACTAL("fractal", 0.3f, 1f, 0.5f, 0.2f, 0.2f),
     JULIA("julia", 0.8f, 0.4f, 0f, 0.5f, 0.1f),
     FLOWER("flower", 0.6f, 0.15f, -0.1f, 0.8f, 0f),
     HIGHWAY("highway", 0.4f, 0.9f, 0.7f, 0.2f, 0f),
@@ -47,7 +93,6 @@ enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Floa
     TERRAIN("terrain", 0.9f, 0.5f, 0.4f, 0.3f, -0.1f),
     CONSOLE("console", 0.4f, 0.8f, 0.3f, 0.3f, 0.5f),
     CODE("code", 0.1f, 0.8f, 0f, -0.2f, 0.9f),
-    TRAILS("trails", 0.6f, 0.8f, 0.2f, 0.2f, 0.5f),
     SHROOMS("shrooms", 0.35f, 0.25f, 0.5f, 0.3f, -0.1f),
     MOTH("moth", 0.6f, 0.2f, 0f, 0.6f, 0.2f),
     CUBES("cubes", 0.3f, 0.9f, 0.6f, 0f, 0.4f),
@@ -57,23 +102,20 @@ enum class Scene(val id: String, val calm: Float, val hard: Float, val low: Floa
     CLOCK("clock", 0.6f, 0.6f, 0.2f, 0f, 0.7f),
     KNOT("knot", 0.7f, 0.7f, 0.5f, 0.3f, 0f),
     OCEAN("ocean", 1f, 0.2f, 0.3f, 0.4f, -0.3f),
-    PIPES("pipes", 0.2f, 0.8f, 0.7f, 0f, 0.1f),
     BALLOONS("balloons", 0.35f, 0.12f, 0.2f, 0.6f, -0.1f),
     CONFETTI("confetti", 0.1f, 0.45f, 0.1f, 0.2f, 0.8f),
     DOMINOES("dominoes", 0.2f, 0.35f, 0.4f, 0.1f, 0.4f),
     SHAPES("shapes", 0.3f, 0.7f, 0.4f, 0f, 0.5f),
-    BLOCKS("blocks", 0.12f, 1f, 0.8f, 0f, 0.2f),
-    TUNNEL("tunnel", 0.25f, 0.9f, 0.5f, 0f, 0.5f),
-    DOTS("dots", 0.9f, 0.5f, 0f, 0.2f, 0.8f),
     MACHINE("machine", 0.9f, 0.6f, 0.5f, 0f, 0.3f),
     IRIS("iris", 1f, 0.4f, 0.2f, 0.6f, -0.1f),
-    BARS("bars", 0.04f, 0.7f, 0.3f, -0.2f, 0.7f),
-    LIQUID("liquid", 1f, 0.45f, 0.4f, 0.4f, -0.3f),
-    ORB("orb", 0.4f, 0.9f, 0.7f, 0.1f, 0.4f),
-    CORRIDOR("corridor", 0.2f, 0.9f, 0.5f, 0f, 0.4f);
+    BARS("bars", 0.04f, 0.7f, 0.3f, -0.2f, 0.7f);
+
+    val usual get() = breed != Breed.OLDER
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }
+        /** The scenes that are on until someone changes that. */
+        val usual = entries.filter { it.usual }.toSet()
     }
 }
 
@@ -104,19 +146,27 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
         private val clashing = listOf(
             Palette("clash", 0x020203, 0xFF0048, 0x00F0FF, 0xFFFFFF),
             Palette("poison", 0x030104, 0x39FF14, 0xFF00C8, 0xFFFFFF),
-            Palette("overheat", 0x030202, 0xFF5200, 0x0A3CFF, 0xFFF1C4),
-            Palette("laser", 0x010103, 0x00FF5E, 0x7A00FF, 0xF2FFF6),
+            Palette("overheat", 0x030202, 0xFF5200, 0x0A3CFF, 0xFFFFFF),
+            Palette("laser", 0x010103, 0x00FF5E, 0x7A00FF, 0xFFFFFF),
             Palette("siren", 0x020204, 0xFF0A0A, 0x0A2BFF, 0xFFFFFF),
             Palette("battery", 0x030302, 0xFFE800, 0x5B00FF, 0xFFFFFF),
             Palette("candy", 0x040104, 0xFF1FD0, 0xC4FF00, 0xFFFFFF),
             Palette("riot", 0x040202, 0xFF2424, 0x00FFB0, 0xFFFFFF),
             Palette("venom", 0x020302, 0xC8FF00, 0x7000FF, 0xFFFFFF),
-            Palette("frost", 0x010204, 0x12B5FF, 0xFF4A00, 0xF0FAFF),
+            Palette("frost", 0x010204, 0x12B5FF, 0xFF4A00, 0xFFFFFF),
+            Palette("neon", 0x020108, 0xFF1FA8, 0x4A2BFF, 0xFFFFFF),
+            Palette("pulse", 0x010204, 0x19E3D0, 0xFF2A5F, 0xFFFFFF),
+            Palette("night", 0x010206, 0x1E8BFF, 0xFF2F7E, 0xFFFFFF),
+            Palette("traffic", 0x020301, 0x3BFF2B, 0xFF2A14, 0xFFFFFF),
         )
+        /** Black and white. */
+        val mono = Palette("mono", 0x010101, 0xFFFFFF, 0x8A8F96, 0xFFFFFF)
         val all = clashing + listOf(
             Palette("redline", 0x050304, 0xFF1D0F, 0x4DA3C7, 0xF4F7F8),
             Palette("voltage", 0x030304, 0xFFE600, 0xFF2BE0, 0xFFFFFF),
-            Palette("mono", 0x040404, 0xF2F2F0, 0x7C7F82, 0xFFFFFF),
+            mono,
+            Palette("signal", 0x040101, 0xFF1A14, 0xE8ECF0, 0xFFFFFF),
+            Palette("reactor", 0x010304, 0x00F0C0, 0x1450FF, 0xFFFFFF),
             Palette("deepsea", 0x02060C, 0x1E6BFF, 0x19E3C2, 0xD9F6FF),
             Palette("acid", 0x040603, 0xB6FF1A, 0x12A150, 0xF6FFD8),
             Palette("sodium", 0x080402, 0xFF7A00, 0xC21E00, 0xFFE9BF),
@@ -127,8 +177,10 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
             Palette("copper", 0x070504, 0xD9793F, 0x2F8F8A, 0xFFE4CF),
         )
         val mix = all[0].copy(id = MIX)
-        /** What "mix" uses: everything except the quiet ones. */
+        /** Everything except the quiet ones. */
         val loud = all.filter { Tint.apart(it.main, it.second) > 75f }
+        /** The palettes a mixed video goes through. Red with white belongs there too, although white has no hue. */
+        val stage = clashing + all.first { it.id == "signal" }
         fun byId(id: String) = if (id == MIX) mix else all.firstOrNull { it.id == id }
     }
 }
@@ -141,24 +193,24 @@ enum class TextPlace { BACK, CORNER }
 
 /** Every choice that changes the picture. Sliders are 0..1. */
 data class Look(
-    val scenes: Set<Scene> = Scene.entries.toSet(),
+    val scenes: Set<Scene> = Scene.usual,
     val palette: Palette = Palette.mix,
     val colorMode: ColorMode = ColorMode.BEAT,
     val cutRate: CutRate = CutRate.NORMAL,
     val blend: Blend = Blend.MEDIUM,
     /** How often scenes get mirrored, framed, reprinted or fused with one another. */
-    val variety: Float = 0.8f,
+    val variety: Float = 0.7f,
     /** How hard and how often the beat tears at the whole picture. */
-    val chaos: Float = 0.8f,
+    val chaos: Float = 0.6f,
     /** Beams, lasers and lamps in front of the scenes. */
-    val lights: Float = 0.7f,
-    val contrast: Float = 0.75f,
-    val glitch: Float = 0.65f,
+    val lights: Float = 0.5f,
+    val contrast: Float = 0.35f,
+    val glitch: Float = 0.45f,
     val smear: Float = 0.45f,
     val glow: Float = 0.5f,
     val punch: Float = 0.75f,
     val flash: Float = 0.5f,
-    val grain: Float = 0.35f,
+    val grain: Float = 0.2f,
     val timecode: Boolean = false,
     val text: String = "",
     val textPlace: TextPlace = TextPlace.BACK,

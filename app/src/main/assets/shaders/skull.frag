@@ -24,6 +24,27 @@ vec3 scene(vec2 p) {
   col += uA * exp(-r * r * 2.2) * 0.35 * uKick;
 
   float k = uSeed.y;
+  if (k < 0.20) {
+    // A hologram: the head drawn by lines of light that follow its shape, inside gates that lock and turn
+    vec3 h = uBg;
+    for (int i = 0; i < 7; i++) {
+      float z = float(i) + 1.0 - fract(uTravel * 0.25), id = float(i) + 1.0 + floor(uTravel * 0.25), R = 3.4 / z, w = 0.030 / z;
+      vec2 q = rot(ticks(2.0) * PI / 6.0 * (mod(id, 2.0) * 2.0 - 1.0) + id * 0.52) * p;
+      float d = ngon(q, 6.0) - R * 0.62, hit = exp(-1.2 * abs(z - 1.0 - 6.0 * fract(uBeat * 0.5))), side = step(0.25, hash(vec2(floor(atan(q.y, q.x) * 3.0 / PI + 6.0), id)));
+      h += tube(d, w, mod(id, 3.0) < 1.0 ? uB : uA) * side * exp(-0.22 * z) * (0.35 + 1.8 * hit) * smoothstep(0.45, 0.62, r + 0.2 / z);
+    }
+    // Colour streaming outwards behind it
+    float ray = noise(vec2(a * 9.0, 3.0)) * noise(vec2(a * 4.0 + 9.0, r * 1.2 - uTravel * 0.5));
+    h += mix(uB, uA, noise(vec2(a * 2.0, 9.0))) * ray * ray * smoothstep(0.5, 1.4, r) * (0.5 + 1.6 * uKick);
+    vec2 q = p / 0.92; vec4 e = look(q); float l = sqrt(dot(e.rgb, vec3(0.33)));
+    float lines = (q.y + 0.13 * l) * 30.0 - uTravel * 0.25, wl = fwidth(q.y) * 30.0;
+    float ink = smoothstep(0.17 + wl, 0.17 - wl * 0.5, abs(fract(lines) - 0.5)), scan = exp(-6.0 * fract(q.y * 0.4 - uBeat * 0.5));
+    vec3 t = mix(uA, uB, smoothstep(-0.8, 0.9, q.y + 0.4 * (l - 0.5)));
+    vec3 body = t * (ink * (0.10 + 2.6 * l) + 0.10 * l) * (0.75 + 1.4 * scan * l) + uC * ink * smoothstep(0.75, 1.2, l) * 0.9;
+    h = mix(h * (1.0 - 0.85 * e.a), h * 0.12 + body, e.a);
+    vec2 g = vec2(pix() * 3.0, 0.0); float rim = clamp((e.a * 4.0 - look(q + g).a - look(q - g).a - look(q + g.yx).a - look(q - g.yx).a) * 0.6, 0.0, 1.0);
+    return h + mix(t, uC, 0.4) * rim * 1.6;
+  }
   if (k < 0.42) {
     // One skull, huge, leaving coloured echoes behind
     float s = mix(0.98, 1.22, uSeed.z);

@@ -6,6 +6,7 @@ import android.opengl.EGL14
 import android.opengl.GLES30 as GL
 import android.opengl.GLUtils
 import android.util.Log
+import io.github.andreiculeva.dropframe.engine.Breed
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Fuse
 import io.github.andreiculeva.dropframe.engine.Layer
@@ -76,10 +77,17 @@ class VisualEngine(private val assets: AssetManager) {
         val facts = Target(2, 1)
         val q1 = Target(maxOf(1, w / 4), maxOf(1, h / 4))
         val q2 = Target(q1.w, q1.h)
+        /** The glow, from narrow to wide: a quarter, an eighth, a sixteenth and a thirty-second of the size. */
+        val e1 = Target(maxOf(1, w / 8), maxOf(1, h / 8))
+        val e2 = Target(e1.w, e1.h)
         val s1 = Target(maxOf(1, w / 16), maxOf(1, h / 16))
         val s2 = Target(s1.w, s1.h)
+        val t1 = Target(maxOf(1, w / 32), maxOf(1, h / 32))
+        val t2 = Target(t1.w, t1.h)
         var last = 0
-        fun free() { scene.free(); riff.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; tiny.free(); facts.free(); q1.free(); q2.free(); s1.free(); s2.free() }
+        private var stage: Stage? = null
+        fun stage() = stage ?: Stage(w, h).also { stage = it }
+        fun free() { scene.free(); riff.free(); if (mixes) { next.free(); mixed.free() }; spares.forEach { it.free() }; history.forEach { it.free() }; tiny.free(); facts.free(); listOf(q1, q2, e1, e2, s1, s2, t1, t2).forEach { it.free() }; stage?.free() }
     }
 
     private val programs = HashMap<String, Program>()
@@ -92,6 +100,7 @@ class VisualEngine(private val assets: AssetManager) {
     private var small: Chain? = null
     private val code = IntArray(20)
     private var skull: Skull? = null
+    private val counts = HashMap<Scene, Int>()
 
     /** Call once per GL context. Safe to call again after the context was lost. */
     fun create() {
@@ -100,7 +109,7 @@ class VisualEngine(private val assets: AssetManager) {
         chain = null
         small = null
         skull = null
-        common = read("common.glsl")
+        common = read("base.glsl") + read("common.glsl")
         GL.glGenVertexArrays(1, vao, 0)
         GL.glBindVertexArray(vao[0])
         GL.glGenTextures(1, textTex, 0)
@@ -248,15 +257,22 @@ class VisualEngine(private val assets: AssetManager) {
             GL.glUniform3fv(it.loc("uB"), 1, f.colors, 6)
             GL.glUniform3fv(it.loc("uC"), 1, f.colors, 9)
         }
-        blur(cur, c.q1, 1f, 0f, 0.5f)
+        // Only light glows: what is no brighter than white paper stays out of it
+        blur(cur, c.q1, 1f, 0f, 1f)
         blur(c.q1, c.q2, 0f, 1f, 0f)
-        blur(c.q2, c.s1, 1f, 0f, 0f)
+        blur(c.q2, c.e1, 1f, 0f, 0f)
+        blur(c.e1, c.e2, 0f, 1f, 0f)
+        blur(c.e2, c.s1, 1f, 0f, 0f)
         blur(c.s1, c.s2, 0f, 1f, 0f)
+        blur(c.s2, c.t1, 1f, 0f, 0f)
+        blur(c.t1, c.t2, 0f, 1f, 0f)
         pass(program("final"), out, c.w, c.h) {
             bind(it, "uImg", 0, cur.tex[0])
             bind(it, "uBloomA", 1, c.q2.tex[0])
-            bind(it, "uBloomB", 2, c.s2.tex[0])
-            bind(it, "uText", 3, textTex[0])
+            bind(it, "uBloomB", 2, c.e2.tex[0])
+            bind(it, "uBloomC", 3, c.s2.tex[0])
+            bind(it, "uBloomD", 4, c.t2.tex[0])
+            bind(it, "uText", 5, textTex[0])
             it.set("uGlitch", f.glitch)
             it.set("uGlow", f.glow)
             it.set("uContrast", f.contrast)
@@ -274,9 +290,9 @@ class VisualEngine(private val assets: AssetManager) {
     }
 
     private fun paint(f: Frame, l: Layer, c: Chain, out: Target) {
-        if (l.fuse == Fuse.NONE) { paintScene(f, l, l.scene, l.seed, out); return }
-        paintScene(f, l, l.scene, l.seed, c.spareA)
-        paintScene(f, l, l.mate, l.mateSeed, c.spareB)
+        if (l.fuse == Fuse.NONE) { paintScene(f, l, l.scene, l.seed, c, out); return }
+        paintScene(f, l, l.scene, l.seed, c, c.spareA)
+        paintScene(f, l, l.mate, l.mateSeed, c, c.spareB)
         pass(program("fuse"), out.fbo[0], out.w, out.h) {
             bind(it, "uFrom", 0, c.spareA.tex[0])
             bind(it, "uTo", 1, c.spareB.tex[0])
@@ -293,9 +309,10 @@ class VisualEngine(private val assets: AssetManager) {
     /** Scenes this phone's graphics driver refused. They are drawn as [STAND_IN] instead. */
     val refused = HashSet<Scene>()
 
-    private fun sceneProgram(scene: Scene): Program {
+    private fun sceneProgram(scene: Scene, c: Chain? = null): Program {
         if (scene !in refused) {
             try {
+                if (scene.breed == Breed.PLACE) { solidProgram(scene); c?.stage() }
                 return program(scene.id)
             } catch (e: IllegalStateException) {
                 // With no context every shader fails, and that says nothing about this one
@@ -307,34 +324,61 @@ class VisualEngine(private val assets: AssetManager) {
         return program(STAND_IN.id)
     }
 
-    private fun paintScene(f: Frame, l: Layer, scene: Scene, seed: FloatArray, out: Target) {
-        val p = sceneProgram(scene)
-        // The skull is the one scene with a solid model behind it
-        val drawn = if (scene == Scene.SKULL && scene !in refused) (skull ?: Skull(assets, ::link).also { skull = it }).draw(f, l, seed, minOf(out.w, out.h)) else 0
+    /** The blocks of a place: its own .solid file between the shared parts of solid.glsl. */
+    private fun solidProgram(scene: Scene): Program = programs.getOrPut("${scene.id}.solid") {
+        val own = read("${scene.id}.solid")
+        counts[scene] = own.substringAfter("#define COUNT ").substringBefore('\n').trim().toInt()
+        val body = read("base.glsl") + read("solid.glsl") + own
+        Program(link("${scene.id}.solid", "$HEAD#define VERT\n$body", HEAD + body))
+    }
+
+    /** What a scene hears and which colours it has: the same for its blocks and for what lies behind them. */
+    private fun tell(p: Program, f: Frame, l: Layer, seed: FloatArray, w: Int, h: Int) {
+        p.set("uRes", w.toFloat(), h.toFloat())
+        p.set("uT", l.beats)
+        p.set("uBeat", f.beat)
+        p.set("uTravel", f.travel)
+        p.set("uKick", f.kick)
+        p.set("uBass", f.bass)
+        p.set("uMid", f.mid)
+        p.set("uHigh", f.high)
+        p.set("uHat", f.hat)
+        p.set("uEnergy", f.energy)
+        p.set("uBuild", f.build)
+        p.set("uDrop", f.drop)
+        p.set("uZoom", f.zoom)
+        p.set("uShake", f.shakeX, f.shakeY)
+        // A little more than the frame, so that a zoom or a shake never shows the edge
+        val short = minOf(w, h)
+        p.set("uView", VIEW * w / short, VIEW * h / short)
+        GL.glUniform4fv(p.loc("uSeed"), 1, seed, 0)
+        GL.glUniform3fv(p.loc("uBg"), 1, l.colors, 0)
+        GL.glUniform3fv(p.loc("uA"), 1, l.colors, 3)
+        GL.glUniform3fv(p.loc("uB"), 1, l.colors, 6)
+        GL.glUniform3fv(p.loc("uC"), 1, l.colors, 9)
+    }
+
+    private fun paintScene(f: Frame, l: Layer, scene: Scene, seed: FloatArray, c: Chain, out: Target) {
+        val p = sceneProgram(scene, c)
+        val works = scene !in refused
+        // The skull is the one scene with a model behind it
+        val drawn = if (scene == Scene.SKULL && works) (skull ?: Skull(assets, ::link).also { skull = it }).draw(f, l, seed, minOf(out.w, out.h)) else 0
         GL.glBindVertexArray(vao[0])
+        var blocks = 0
+        if (scene.breed == Breed.PLACE && works) {
+            val q = solidProgram(scene)
+            blocks = c.stage().draw(counts.getValue(scene)) {
+                GL.glUseProgram(q.id)
+                tell(q, f, l, seed, out.w, out.h)
+            }
+        }
         pass(p, out.fbo[0], out.w, out.h) {
             if (drawn != 0) bind(it, "uSkull", 0, drawn)
-            it.set("uT", l.beats)
-            it.set("uBeat", f.beat)
-            it.set("uTravel", f.travel)
-            it.set("uKick", f.kick)
-            it.set("uBass", f.bass)
-            it.set("uMid", f.mid)
-            it.set("uHigh", f.high)
-            it.set("uHat", f.hat)
-            it.set("uEnergy", f.energy)
-            it.set("uBuild", f.build)
-            it.set("uDrop", f.drop)
-            it.set("uZoom", f.zoom)
-            it.set("uShake", f.shakeX, f.shakeY)
-            GL.glUniform4fv(it.loc("uSeed"), 1, seed, 0)
+            if (blocks != 0) bind(it, "uSolid", 0, blocks)
+            tell(it, f, l, seed, out.w, out.h)
             GL.glUniform1i(it.loc("uLens"), l.lens.ordinal)
             GL.glUniform1i(it.loc("uTone"), l.tone.ordinal)
             GL.glUniform2f(it.loc("uLensSeed"), l.lensSeed[0], l.lensSeed[1])
-            GL.glUniform3fv(it.loc("uBg"), 1, l.colors, 0)
-            GL.glUniform3fv(it.loc("uA"), 1, l.colors, 3)
-            GL.glUniform3fv(it.loc("uB"), 1, l.colors, 6)
-            GL.glUniform3fv(it.loc("uC"), 1, l.colors, 9)
         }
     }
 
@@ -431,6 +475,7 @@ class VisualEngine(private val assets: AssetManager) {
     private fun read(file: String) = assets.open("shaders/$file").bufferedReader().use { it.readText() }
 
     companion object {
+        private const val VIEW = 1.1f
         /** One of the simplest shaders in the app. */
         private val STAND_IN = Scene.DOTS
         private val WINDOW = intArrayOf(GL.GL_COLOR)

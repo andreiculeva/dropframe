@@ -48,7 +48,7 @@ vec3 grade(vec3 e, vec2 uv) {
   g2 = clamp(g2, 0.0, 1.05);
   g2 = pow(g2, mix(1.0, 1.9, smoothstep(0.50, 0.85, middle)));
   g2 = mix(g2, smoothstep(0.0, 1.0, g2), 0.45);
-  float amount = min(1.0, uContrast * 1.25);
+  float amount = clamp(uContrast * 1.6 - 0.6, 0.0, 1.0);
   float g3 = mix(g, g2, amount), l3 = pow(max(g3, 0.0), 2.5);
   vec3 o = c * (l3 / (l + 1e-4));
   // White that has been turned down looks dirty: give it the darker colour instead
@@ -57,6 +57,9 @@ vec3 grade(vec3 e, vec2 uv) {
   o = mix(o, low * l3 / (dot(low, EYE) + 0.02), pale * smoothstep(0.60, 0.20, l3 / (l + 1e-4)) * amount * 0.9);
   float one = smoothstep(0.16, 0.05, varied) * amount;
   o = mix(o, steps(g3), one * 0.85);
+  // A toe: what is nearly black becomes black, so that light stands out
+  float most = max(o.r, max(o.g, o.b));
+  o *= most / (most + 0.075 * uContrast + 1e-4);
   return sqrt(clamp(o, 0.0, 4.0) * 0.25);
 }
 

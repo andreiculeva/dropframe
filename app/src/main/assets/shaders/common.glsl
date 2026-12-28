@@ -1,81 +1,26 @@
-// Shared by every scene. Scenes return linear light, 0 to about 4.
-// Coordinates: p is centred, and the short side of the frame spans -1 to 1.
-uniform vec2 uRes;
-uniform float uT;        // beats since this scene was cut in
-uniform float uBeat;     // beats since the start of the track
-uniform float uTravel;   // distance covered, pushed forward by kicks
-uniform float uKick, uBass, uMid, uHigh, uHat, uEnergy, uBuild, uDrop;
-uniform float uZoom;
-uniform vec2 uShake;
-uniform vec4 uSeed;      // four random numbers, new for every cut
-uniform vec3 uBg, uA, uB, uC; // background, main, second, highlight
+// Shared by every scene that is drawn as a flat picture; comes after base.glsl.
 out vec4 oCol;
-
-// GLSL leaves smoothstep undefined when the first edge is larger. The scenes use that order a lot,
-// so spell it out: this version works both ways on every chip.
-float ease_(float a, float b, float x) { float w = b - a; if (abs(w) < 1e-7) return x < a ? 0.0 : 1.0; float t = clamp((x - a) / w, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-#define smoothstep ease_
-
-const float PI = 3.14159265;
-
-float hash(ivec2 v) {
-  uvec2 q = uvec2(v) * uvec2(1597334677u, 3812015801u);
-  uint n = q.x ^ q.y;
-  n = (n ^ (n >> 15)) * 2246822519u;
-  n = (n ^ (n >> 13)) * 3266489917u;
-  return float((n ^ (n >> 16)) >> 8) / 16777216.0;
-}
-float hash(vec2 v) { return hash(ivec2(floor(v))); }
-float hash(float v) { return hash(ivec2(int(floor(v)), 7)); }
-
-float noise(vec2 p) {
-  vec2 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  ivec2 k = ivec2(i);
-  return mix(mix(hash(k), hash(k + ivec2(1, 0)), f.x),
-             mix(hash(k + ivec2(0, 1)), hash(k + ivec2(1, 1)), f.x), f.y);
-}
-mat2 rot(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-
-// Counts beats in smooth strides: rests, then glides to the next number, fastest right on the beat
-float stepBeat(float every) {
-  float len = 0.62 * pow(every, 0.8);            // length of the glide, in beats
-  float b = (uBeat + len * 0.5) / every;
-  return floor(b) + smoothstep(0.0, 1.0, fract(b) * every / len);
-}
-// Progress of a change that starts on the beat
-float glide(float f) { return smoothstep(0.0, 0.55, f); }
-// A hit that rises quickly instead of instantly, then fades at the given rate
-float pulse(float f, float rate) { return smoothstep(0.0, 0.16, f) * exp(-rate * f) * (1.0 + 0.1 * rate); }
-
-// The same easing for any clock, for things that move on their own rhythm
-float stride(float x) { return floor(x) + smoothstep(0.0, 1.0, fract(x) * 1.7); }
-
-float hash(ivec3 v) { return hash(ivec2(v.x + v.z * 1619, v.y + v.z * 31337)); }
-float noise(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  ivec3 k = ivec3(i);
-  float a = mix(mix(hash(k), hash(k + ivec3(1, 0, 0)), f.x), mix(hash(k + ivec3(0, 1, 0)), hash(k + ivec3(1, 1, 0)), f.x), f.y);
-  float b = mix(mix(hash(k + ivec3(0, 0, 1)), hash(k + ivec3(1, 0, 1)), f.x), mix(hash(k + ivec3(0, 1, 1)), hash(k + ivec3(1, 1, 1)), f.x), f.y);
-  return mix(a, b, f.z);
-}
-float fbm(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 5; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.1; a *= 0.5; }
-  return v;
-}
-
-float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
-float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
-float seg(vec3 p, vec3 a, vec3 b) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
-float box(vec2 p, vec2 b) { vec2 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); }
-float box(vec3 p, vec3 b) { vec3 d = abs(p) - b; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0); }
 
 // Pixel size at the centre of the frame, for clean edges
 float pix() { return 2.0 / min(uRes.x, uRes.y); }
 float fillIn(float d) { return smoothstep(pix(), -pix(), d); }
 float inkIn(float d, float w) { return smoothstep(w + pix(), w - pix(), abs(d)); }
+// Light. A glass tube: white-hot core, coloured edge, and a halo that falls off like the real thing.
+vec3 tube(float d, float w, vec3 c) {
+  float px = pix(), a = abs(d);
+  float body = smoothstep(w + px, w - px, a), core = smoothstep(w * 0.75, 0.0, a);
+  float halo = w / (a + w * 1.2);
+  return c * (body * 1.9 + halo * halo * 0.16) + vec3(core * core * 0.45);
+}
+// A flat line of light that stays one pixel wide at least and only gets dimmer when it is thinner
+float hair(float d, float w) { float px = pix(); return smoothstep(max(w, px * 0.7) + px, max(w, px * 0.7) - px * 0.5, abs(d)) * min(1.0, 0.35 + w / px); }
+// A lamp seen through haze
+float lamp(float d, float r) { return r * r / (d * d + r * r * 0.35); }
+float sq(vec2 p) { p = abs(p); return max(p.x, p.y); }                     // distance measured in squares
+float dia(vec2 p) { p = abs(p); return (p.x + p.y) * 0.70710678; }         // and in diamonds
+float ngon(vec2 p, float n) { float s = PI / n, a = mod(atan(p.x, p.y) + s, 2.0 * s) - s; return length(p) * cos(a); }
+vec2 fold(vec2 p, float n) { float s = PI / n, a = abs(mod(atan(p.y, p.x) + s, 2.0 * s) - s); return length(p) * vec2(cos(a), sin(a)); }
+
 // Palette as a ramp: background, second, main, highlight
 vec3 ramp(float x) {
   x = clamp(x, 0.0, 1.0) * 3.0;
@@ -83,6 +28,11 @@ vec3 ramp(float x) {
 }
 
 vec3 enc(vec3 c) { return sqrt(clamp(c, 0.0, 4.0) * 0.25); }
+
+// The solid part of a world, drawn beforehand with depth (see solid.glsl). Light, and how much it covers.
+uniform sampler2D uSolid;
+uniform vec2 uView;
+vec4 solid(vec2 p) { vec2 u = p / uView * 0.5 + 0.5; u = 1.0 - abs(1.0 - mod(u, 2.0)); vec4 s = texture(uSolid, u); return vec4(s.rgb * s.rgb * 4.0, s.a); }
 
 vec3 scene(vec2 p);
 
@@ -209,7 +159,7 @@ void main() {
   vec2 p = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
   p = p / uZoom + uShake;
   // Every shot drifts a little, so nothing ever sits still
-  p = rot((uSeed.w - 0.5) * 0.012 * uT) * p * (1.0 - 0.006 * uT * (uSeed.z - 0.35));
+  p = p * (1.0 - 0.006 * uT * (uSeed.z - 0.35));
   float shade;
   p = lens(p, full, shade);
   vec3 c = scene(p) * shade;
