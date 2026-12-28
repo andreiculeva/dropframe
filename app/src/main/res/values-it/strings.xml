@@ -108,6 +108,9 @@
     <string name="error_export">Il telefono ha interrotto l\'esportazione. Prova 1080p a 30 fotogrammi al secondo.</string>
     <string name="error_graphics">Questo telefono non può disegnare le immagini. Dropframe richiede OpenGL ES 3.0.</string>
     <string name="scene_city">Città</string>
+    <string name="scene_stage">Palco</string>
+    <string name="scene_shards">Cristallo</string>
+    <string name="scene_wire">Reticolo</string>
     <string name="scene_room">Stanza di luci</string>
     <string name="scene_ledcube">Cubo di luci</string>
     <string name="scene_hall">Hangar</string>

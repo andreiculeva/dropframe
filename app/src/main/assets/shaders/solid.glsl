@@ -9,6 +9,8 @@ void camera(out vec3 eye, out vec3 to, out float roll, out float lens);
 out vec3 vPos, vLocal;
 flat out vec3 vSize, vNormal, vFace, vEye;
 flat out vec4 vInfo;
+flat out float vTaper;
+float taper = 1.0;             // set by place(): how wide the top of a block is, 0 for a point
 
 void main() {
   int v = gl_VertexID % 36, face = v / 6, axis = face / 2, k = v % 6;
@@ -20,9 +22,11 @@ void main() {
   vec3 at, size, eye, to; mat3 turn; vec4 info; float roll, lens;
   place(gl_InstanceID, at, size, turn, info);
   camera(eye, to, roll, lens);
-  vLocal = q * size;
+  vLocal = q * size * vec3(q.y > 0.0 ? taper : 1.0, 1.0, q.y > 0.0 ? taper : 1.0);
+  if (axis != 1) n = normalize(n + vec3(0.0, (1.0 - taper) * (axis == 0 ? size.x : size.z) * 0.5 / max(size.y, 1e-4), 0.0));
+  vTaper = taper;
   vPos = at + turn * vLocal;
-  vSize = size; vFace = abs(n); vNormal = turn * n; vEye = eye; vInfo = info;
+  vSize = size; vFace = vec3(axis == 0, axis == 1, axis == 2); vNormal = turn * n; vEye = eye; vInfo = info;
   vec3 f = normalize(to - eye), r = normalize(cross(f, abs(f.y) > 0.995 ? vec3(0, 0, 1) : vec3(0, 1, 0))), u = cross(r, f);
   float cr = cos(roll), sr = sin(roll);
   vec3 d = vPos - eye;
@@ -34,12 +38,16 @@ void main() {
 in vec3 vPos, vLocal;
 flat in vec3 vSize, vNormal, vFace, vEye;
 flat in vec4 vInfo;
+flat in float vTaper;
 out vec4 oCol;
 vec3 surface(vec3 pos, vec3 n, vec3 eye, float far);
 
 // The two directions along this face, from -size to size
 vec2 along() { return vFace.x > 0.5 ? vLocal.zy : vFace.y > 0.5 ? vLocal.xz : vLocal.xy; }
-vec2 extent() { return vFace.x > 0.5 ? vSize.zy : vFace.y > 0.5 ? vSize.xz : vSize.xy; }
+vec2 extent() {
+  float w = mix(1.0, vTaper, clamp(vLocal.y / max(vSize.y, 1e-4) * 0.5 + 0.5, 0.0, 1.0));
+  return vFace.x > 0.5 ? vec2(vSize.z * w, vSize.y) : vFace.y > 0.5 ? vSize.xz * w : vec2(vSize.x * w, vSize.y);
+}
 // A line along the edges, never thinner than a pixel
 float edges(float w) {
   vec2 d = extent() - abs(along()), a = fwidth(along()) * 0.9 + 1e-5;

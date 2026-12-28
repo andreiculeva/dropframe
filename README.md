@@ -9,7 +9,7 @@ Everything happens on the phone. The app has no internet permission.
 ## What it does
 
 - **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
-- **Draws the video.** Places built in 3D on the phone's graphics chip: a city, a steel hall, a room of lights, a canyon of machinery. Next to them neon, lasers, lamp walls, hard black and white shapes, an eye and a skull. They hold a pose and snap to the next one on the beat.
+- **Draws the video.** Places built in 3D on the phone's graphics chip: a club stage, a city, a steel hall, a room of lights, a canyon of machinery. Next to them neon, lasers, lamp walls, hard black and white shapes, an eye and a skull. They hold a pose and snap to the next one on the beat.
 - **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
 - **Stays, then moves on.** One world holds for a phrase or two and shows a new side of itself every few bars. It comes back only after most of the others.
 - **Performs on the beat.** Kicks and hats bend, split, fold and scatter the whole picture, and two clashing colors trade places every bar.

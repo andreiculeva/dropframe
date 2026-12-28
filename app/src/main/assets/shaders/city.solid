@@ -2,11 +2,14 @@
 // Towers at night, their reflection in a wet floor below them, and lights running down the streets.
 const int SIDE = 32, TOWERS = 1024;
 #ifdef VERT
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens);
 float tall(vec2 c) {
   float r = length(c - vec2(0.5)), h = hash(c + 200.0), f, n = pose(4.0, f);
   float base = 0.5 + 8.5 * pow(h, 2.2) * exp(-r * r * 0.012) + 2.0 * exp(-r * r * 0.03);
   // Some of them grow or sink on the beat
   float a = hash(c + vec2(n - 1.0, 31.0)), b = hash(c + vec2(n, 31.0)), k = snap(f * 0.9 - 0.02 * r);
+  vec3 eye, to; float roll, lens; camera(eye, to, roll, lens);   // no roof right in front of the camera
+  base *= mix(0.12, 1.0, smoothstep(2.0, 8.0, length(c - eye.xz)));
   return base * mix(a < 0.30 ? 0.35 + a : 1.0, b < 0.30 ? 0.35 + b : 1.0, k) * (1.0 + 0.05 * uKick * hash(c + 9.0));
 }
 void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
@@ -51,18 +54,18 @@ vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
   if (vInfo.x > 1.5) return uA * (1.0 + 2.0 * uKick) * fog;
   float h1 = vInfo.y, h2 = vInfo.z, y = abs(pos.y);
   vec2 u = along(), e = extent();
-  vec3 c = uBg * 0.5 + metal(n, v, uA * 0.25, uC * 0.8) * 0.22;
+  vec3 c = uBg * 0.5 + metal(n, v, uA * 0.30, uC * 0.7) * 0.11;
   // Light wraps round from one side, so the blocks read as solid
   float key = max(dot(n, normalize(vec3(0.7, 0.2, 0.45))), 0.0);
-  c += mix(uC * 0.05, uB * 0.10, 0.5) * key;
+  c += uB * 0.16 * (1.0 - 0.7 * min(uB.r, min(uB.g, uB.b))) * key * (0.35 + 0.65 * smoothstep(0.0, 6.0, y)) + uA * 0.05 * max(-dot(n, normalize(vec3(0.7, 0.0, 0.45))), 0.0);
   if (vFace.y < 0.5) {
     float style = floor(h1 * 4.0), wide = u.x / e.x, floor_ = y * 5.0, aw = fwidth(floor_);
     float seen = smoothstep(0.9, 0.3, aw);
     float ribs = smoothstep(0.30, 0.55, abs(fract(u.x * 14.0) - 0.5) * 2.0), ra = smoothstep(0.9, 0.3, fwidth(u.x) * 14.0);
     vec2 w = vec2(floor(u.x * 14.0), floor(floor_)); float lit = step(0.72, hash(w + h2 * 900.0)) * (0.4 + 0.9 * hash(w + 5.0));
-    if (style < 1.0) c += uC * mix(0.030, 0.10 * ribs, ra) * (0.3 + 0.9 * smoothstep(0.0, 9.0, y));
+    if (style < 1.0) c += uC * mix(0.010, 0.045 * ribs, ra) * (0.3 + 0.9 * smoothstep(0.0, 9.0, y));
     else if (style < 2.0) c += mix(uC, uA, 0.3) * mix(0.10, lit * step(0.25, fract(floor_)) * step(0.2, fract(u.x * 14.0)) * 0.9, seen * ra);
-    else if (style < 3.0) c += uC * mix(0.035, 0.16 * step(0.72, fract(floor_)), seen) * step(0.35, h2);
+    else if (style < 3.0) c += uC * mix(0.012, 0.08 * step(0.72, fract(floor_)), seen) * step(0.35, h2);
     else c += uA * 0.10 * (1.0 - abs(wide));
     // A band of light climbs each tower
     float band = y - (2.0 * vSize.y) * fract(uBeat * 0.25 + h2), hit = exp(-band * band * 34.0);
@@ -70,7 +73,7 @@ vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
     // Some faces are lit panels, white-hot on the kick
     if (h1 > 0.80) c += uC * (0.5 + 1.6 * uKick) * smoothstep(0.9, 0.5, abs(wide)) * step(0.72, fract(y * 0.37 + h2 * 5.0)) * 0.8;
   } else c += uA * 0.03 + uC * step(0.86, h2) * 0.30;
-  c += mix(uC, uA, step(0.72, h2)) * edges(0.009) * (0.55 + 1.1 * uKick * h2) * mix(0.35, 1.0, step(0.35, h1));
+  c += mix(uC, uA, step(0.72, h2)) * edges(0.009) * (0.30 + 1.2 * uKick * h2) * mix(0.35, 1.0, step(0.35, h1));
   // Glow from the streets
   c += uA * exp(-y * 1.1) * (0.10 + 0.35 * uKick);
   // A ring of light runs outwards over the whole city

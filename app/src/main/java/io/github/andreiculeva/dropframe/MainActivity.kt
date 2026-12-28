@@ -758,6 +758,9 @@ class MainActivity : Activity() {
 
     private fun sceneName(s: Scene) = when (s) {
         Scene.CITY -> R.string.scene_city
+        Scene.STAGE -> R.string.scene_stage
+        Scene.SHARDS -> R.string.scene_shards
+        Scene.WIRE -> R.string.scene_wire
         Scene.ROOM -> R.string.scene_room
         Scene.LEDCUBE -> R.string.scene_ledcube
         Scene.HALL -> R.string.scene_hall
@@ -848,7 +851,7 @@ class MainActivity : Activity() {
         R.string.preset_all to { l -> Look(text = l.text, textPlace = l.textPlace, timecode = l.timecode, seed = l.seed) },
         R.string.preset_places to { l -> l.copy(scenes = Scene.entries.filter { it.breed == Breed.PLACE }.toSet() + setOf(Scene.ROOM, Scene.PRISM, Scene.CORRIDOR)) },
         R.string.preset_club to { l ->
-            l.copy(scenes = setOf(Scene.LAMPS, Scene.BEAMS, Scene.ROOM, Scene.LEDCUBE, Scene.COLUMNS, Scene.ORB, Scene.HALL, Scene.WEBS, Scene.CHEVRONS, Scene.MATRIX, Scene.PRISM, Scene.WARP), palette = Palette.mix, lights = 0.8f)
+            l.copy(scenes = setOf(Scene.STAGE, Scene.LAMPS, Scene.BEAMS, Scene.ROOM, Scene.LEDCUBE, Scene.COLUMNS, Scene.ORB, Scene.HALL, Scene.WEBS, Scene.CHEVRONS, Scene.MATRIX, Scene.PRISM, Scene.WARP), palette = Palette.mix, lights = 0.8f)
         },
         R.string.preset_neon to { l ->
             l.copy(scenes = setOf(Scene.PRISM, Scene.FRAMES, Scene.NESTED, Scene.HALL, Scene.TUNNEL, Scene.CORRIDOR, Scene.RIBBONS, Scene.TRAILS, Scene.WEBS, Scene.CHEVRONS, Scene.BEAMS), palette = named("neon"), glow = 0.7f, grain = 0.1f)

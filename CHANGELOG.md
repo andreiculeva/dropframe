@@ -4,7 +4,7 @@
 
 New visuals.
 
-- Nine places built in 3D: city, steel hall, canyon, machine tunnel, dancing columns, light cube, debris, turning steel and machines
+- Twelve places built in 3D: club stage with moving lamps, city, crystal, wireframe, steel hall, canyon, machine tunnel, dancing columns, light cube, debris, turning steel and machines
 - Thirteen new pictures made of light: light room, neon tunnel, lamp wall, laser fans, neon frames, gates, star web, arrows, LED wall, radar, vanishing point, hard shapes and a realistic eye
 - A hologram version of the skull
 - One world stays on for a phrase or two and shows new views of itself, instead of a new scene every few bars

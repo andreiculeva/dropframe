@@ -1,0 +1,36 @@
+#define COUNT 560
+// A crystal that grows out of the dark: six-sided needles with points, pushed out by the kick.
+#ifdef VERT
+void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
+  bool tip = id >= 280; int i = id % 280; float k = float(i), h = hash(vec2(k, 1.0)), h2 = hash(vec2(k, 2.0)), f, n = pose(4.0, f);
+  bool loose = i >= 210;
+  // Directions spread evenly over a ball
+  float y = 1.0 - 2.0 * (float(i % 210) + 0.5) / 210.0, a = k * 2.39996 + ticks(4.0) * 0.8 + 0.05 * uTravel, q = sqrt(1.0 - y * y); vec3 d = vec3(cos(a) * q, y, sin(a) * q);
+  float was = dice(n - 1.0, k + 5.0), now = dice(n, k + 5.0), grow = mix(was, now, snap(f * 0.8)), len = (0.35 + 1.5 * grow * grow * (0.4 + 0.9 * h)) * (0.8 + 0.3 * uEnergy), wide = 0.05 + 0.15 * h2 * h2 + 0.03 * h;
+  float out_ = 0.12 + 0.35 * uKick * h2;
+  if (loose) { float r = 2.2 + 3.2 * h + 0.5 * uKick; len = 0.10 + 0.25 * h2; wide = 0.03 + 0.05 * h; out_ = r - len; }
+  vec3 x = normalize(cross(d, abs(d.y) > 0.9 ? vec3(1, 0, 0) : vec3(0, 1, 0))), z = cross(x, d); float s = h * 6.28 + (loose ? 0.5 * uBeat : 0.0);
+  vec3 ax = x * cos(s) + z * sin(s), az = cross(ax, d);
+  if (loose) { float t = 0.4 * uBeat * (h - 0.5) * 4.0 + h2 * 6.0; vec3 d2 = normalize(d * cos(t) + ax * sin(t)); ax = normalize(cross(d2, az)); az = cross(ax, d2); turn = mat3(ax, d2, az); at = d * (out_ + len); vec3 along_ = d2; if (tip) { at += along_ * (len + wide * 1.3); size = vec3(wide, wide * 1.3, wide); taper = 0.0; } else size = vec3(wide, len, wide); }
+  else {
+    turn = mat3(ax, d, az);
+    if (tip) { float p = wide * (1.6 + 2.0 * h); at = d * (out_ + 2.0 * len + p); size = vec3(wide, p, wide); taper = 0.0; } else { at = d * (out_ + len); size = vec3(wide, len, wide); }
+  }
+  info = vec4(tip ? 1.0 : 0.0, h, h2, exp(-2.2 * fract(uBeat * 0.5 + h * 0.999)));
+}
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
+  float a = 0.05 * uTravel + hop(4.0, 1.0) * 3.0, r = 6.2 - 1.8 * hop(4.0, 2.0); eye = vec3(cos(a) * r, (hop(4.0, 3.0) - 0.5) * 4.0, sin(a) * r); to = vec3(0.0); roll = (hop(4.0, 4.0) - 0.5) * 1.2; lens = 1.7 + 0.15 * uKick;
+}
+#else
+vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
+  vec3 v = normalize(eye - pos), t = vInfo.y < 0.68 ? uA : uB; float r = length(pos), f = pow(1.0 - abs(dot(n, v)), 3.0), on = vInfo.w * (0.4 + uKick);
+  // Glass: light from the heart of the cluster travels up inside, the faces mirror the studio
+  vec3 re = reflect(-v, n), dir = refract(-v, n, 0.72); float inside = noise(pos.xy * 5.0 + dir.xy * 3.0 + vInfo.y * 20.0) * noise(pos.zy * 9.0 + dir.zx * 5.0);
+  vec3 c = t * (0.02 + 1.5 * exp(-r * 1.15) * (0.3 + 1.3 * uKick) + 0.55 * inside * (0.5 + on));
+  c += metal(n, v, t * 0.4, uC) * 0.55 + mix(t, uC, 0.35) * f * 0.55;
+  c += uC * smoothstep(0.93, 0.99, dot(re, normalize(vec3(0.5, 0.7, 0.4)))) * 1.6;
+  c += mix(t, uC, 0.22) * edges(0.007) * (0.22 + 1.6 * on);
+  if (vInfo.x > 0.5) c += mix(t, uC, 0.5) * (0.10 + 1.7 * on) * clamp(vLocal.y / vSize.y * 0.5 + 0.5, 0.0, 1.0);
+  return c * exp(-max(far - 5.0, 0.0) * 0.16);
+}
+#endif
