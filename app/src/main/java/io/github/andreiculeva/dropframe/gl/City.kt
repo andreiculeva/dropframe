@@ -172,9 +172,19 @@ internal class City(assets: AssetManager) {
         GL.glFrontFace(GL.GL_CW)
         val sx = vx / p.lens; val sy = vy / p.lens
         val kx = hypot(1f, sx); val ky = hypot(1f, sy)
-        for (t in tiles) {
-            val dx = t.x + 125f - p.eye[0]; val dy = t.top * 0.5f - p.eye[1]; val dz = t.z + 125f - p.eye[2]
-            val r = sqrt(2f * 140f * 140f + t.top * t.top * 0.25f) + 20f
+        // Down between the towers the far end of the city is out of sight, so less of it is drawn
+        val high = ((p.eye[1] - 90f) / 170f).coerceIn(0f, 1f)
+        val reach = NEAR + (REACH - NEAR) * high * high * (3f - 2f * high)
+        GL.glUniform1f(at("uReach"), reach)
+        // The district stands nine times, so that the city goes on until the haze takes over: once as
+        // it is, and around it with lower houses, across the rivers and further up and down the island
+        for (gx in -1..1) for (gz in -1..1) for ((i, t) in tiles.withIndex()) {
+            val tall = if (gx == 0 && gz == 0) 1f else 0.6f
+            if (i == 0) GL.glUniform3f(at("uShift"), gx * AREA_X, gz * AREA_Z, tall)
+            val dx = t.x + 125f + gx * AREA_X - p.eye[0]; val dy = t.top * tall * 0.5f - p.eye[1]; val dz = t.z + 125f + gz * AREA_Z - p.eye[2]
+            if (dx * dx + dz * dz > reach * reach) continue
+            val half = t.top * tall * 0.5f
+            val r = sqrt(2f * 140f * 140f + half * half) + 20f
             val z = dx * p.ahead[0] + dy * p.ahead[1] + dz * p.ahead[2]
             if (z < -r) continue
             if (abs(dx * p.right[0] + dy * p.right[1] + dz * p.right[2]) - z * sx > r * kx) continue
@@ -210,6 +220,11 @@ internal class City(assets: AssetManager) {
         const val MAP_W = 1066
         const val MAP_H = 1233
         const val MAX_ANISOTROPY = 0x84FE
+        /** The size of the district with a river next to it, and how far houses are drawn, in metres; the size is also in ground.frag. */
+        const val AREA_X = 3560f
+        const val AREA_Z = 3700f
+        const val REACH = 4480f
+        const val NEAR = 2500f
         /** Height of a storey by facade style, in metres. */
         val STOREY = floatArrayOf(3.4f, 3.9f, 4.0f, 3.8f)
     }

@@ -563,7 +563,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
         val at = (beat + 0.15f) / 8f
         val step = floor(at).toInt()
         val g = ease((at - step) * 8f / 0.3f)
-        val trades = c.palette.id != Palette.mono.id
+        val trades = c.palette.id != Palette.mono.id && c.scene != Scene.CITY   // street lamps keep their colour
         tint(c, trades && step % 2 != 0, l.colors)
         if (g < 1f && trades) {
             tint(c, step % 2 == 0, before)
@@ -576,7 +576,7 @@ class Timeline(private val a: Analysis, private val look: Look) {
     /** The colours of [c], turned round the colour circle and kept apart from one another. */
     private fun tint(c: Cut, trade: Boolean, out: FloatArray) {
         val p = c.palette
-        val swap = c.swap != trade && p.id != Palette.mono.id
+        val swap = c.swap != trade && p.id != Palette.mono.id && !(c.scene == Scene.CITY && look.palette.id == Palette.MIX)
         Tint.linear(p.bg, out, 0)
         Tint.linear(if (swap) p.second else p.main, out, 3)
         Tint.linear(if (swap) p.main else p.second, out, 6)

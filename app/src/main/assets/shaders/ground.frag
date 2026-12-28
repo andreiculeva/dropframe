@@ -3,7 +3,9 @@ uniform sampler2D uStreets;   // sky, which way the street runs, how far from it
 in vec3 vPos;
 out vec4 oCol;
 void main() {
-  vec3 v = uEye - vPos; float far = length(v); v /= far; vec2 u = (vPos.xz - vec2(-1600.0, -1200.0)) / vec2(3200.0, 3700.0);
+  vec3 v = uEye - vPos; float far = length(v); v /= far;
+  // The map repeats: a river on both sides, and the next district beyond it
+  const vec2 AREA = vec2(3560.0, 3700.0); vec2 a = vPos.xz, home = floor((a - vec2(-1780.0, -1200.0)) / AREA); a -= home * AREA; vec2 u = (a - vec2(-1600.0, -1200.0)) / vec2(3200.0, 3700.0);
   vec3 street = mix(uA, warm(), 0.45), c = vec3(0.0); float px = fwidth(vPos.x) + fwidth(vPos.z);
   if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
     vec4 t = texture(uStreets, u); float kind = texelFetch(uStreets, ivec2(u * vec2(textureSize(uStreets, 0))), 0).g, off = (t.r * 255.0 - 128.0) * 0.25; bool ave = kind > 0.75, crossing = kind > 0.6 && !ave, st = kind > 0.4 && kind < 0.6;
@@ -37,11 +39,13 @@ void main() {
       c = c * 0.22 + street * 0.030 * tree + warm() * step(0.35, hash(k + 9.0)) * (1.1 * exp(-r * 1.2) + 0.10 / (1.0 + r * 0.12));
     }
     c *= 0.55 + 0.45 * t.b;
+    // Beyond the last houses that are drawn, their windows remain as a carpet of lights
+    if (kind < 0.1) { vec2 g = vPos.xz / 15.0, k = floor(g), q = fract(g) - 0.5; float h = hash(k), r = 0.16 + px / 15.0; c = (h < 0.86 ? warm() : h < 0.93 ? uA : uB) * step(0.40, h) * 1.7 * exp(-dot(q, q) / (r * r)) * min(1.0, 0.05 / (r * r)) * smoothstep(3000.0, 3900.0, far); }
   } else {
-    // Rivers, and the lights on the far banks
-    vec2 a = vPos.xz; float bank = smoothstep(1750.0, 2350.0, abs(a.x)) + smoothstep(2500.0, 3200.0, a.y); vec2 g = a / 26.0, k = floor(g); float h = hash(k), r = 0.10 + px / 26.0;
-    vec3 lamp = (h < 0.80 ? warm() : h < 0.9 ? uA : uB) * step(0.45, h) * 3.0; vec2 q = fract(g) - 0.5 - (vec2(hash(k + 3.0), hash(k + 7.0)) - 0.5) * 0.6; c = lamp * exp(-dot(q, q) / (r * r)) * min(1.0, 0.03 / (r * r)) * min(bank, 1.0);
-    c += street * 0.05 * min(bank, 1.0) + skyglow(reflect(-v, vec3(0, 1, 0))) * (1.0 - min(bank, 1.0)) * 0.6 * (0.6 + 0.6 * noise(a * vec2(0.05, 0.012)));
+    // The river: dark water that draws out the lights of both banks
+    float shore = abs(a.x) - 1600.0, near_ = exp(-shore / 70.0), wave = noise(vec2(a.y * 0.11, shore * 0.020 + uBeat * 0.03)), lampy = noise(vec2(a.y * 0.045 + 40.0, 3.0));
+    c = skyglow(reflect(-v, vec3(0, 1, 0))) * (0.7 + 0.5 * wave) + mix(warm(), hash(vec2(floor(a.y / 40.0), 2.0)) < 0.3 ? uA : warm(), 0.6) * near_ * smoothstep(0.35, 0.9, lampy) * (0.25 + 0.9 * wave) * 0.55;
+    c += warm() * 0.9 * exp(-shore * shore * 0.02) * smoothstep(0.30, 0.0, abs(fract(a.y / 28.0) - 0.5) - 0.06);
   }
   // From above the streets are rivers of light
   c *= 1.0 + 1.1 * smoothstep(120.0, 420.0, uEye.y) - 0.6 * smoothstep(550.0, 900.0, uEye.y);
