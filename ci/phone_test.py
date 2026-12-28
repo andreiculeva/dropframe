@@ -412,8 +412,15 @@ def main():
         print("TOUR NOT FINISHED:", e, flush=True)
 
 def tour():
+    # Dialogs about other apps that are slow would cover the screen for good
+    sh("settings put global hide_error_dialogs 1", check=False)
     sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(12)
+    # Android still remembers the crash from the earlier test, so the app opens with its note about it
+    for _ in range(4):
+        if find("Choose a track") is not None and find("Dropframe was closed") is None: break
+        sh("input keyevent BACK"); time.sleep(4)
+        sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(4)
     alive(); shot("start")
 
     tap("Choose a track"); time.sleep(4)

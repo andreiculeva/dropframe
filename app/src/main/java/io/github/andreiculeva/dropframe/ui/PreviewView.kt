@@ -37,6 +37,7 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
     private var short = 540
     private var lastNs = 0L
     private var slow = 0
+    private var stuck = 0
     private var counted = 0
     @Volatile private var running = false
 
@@ -162,7 +163,19 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         val now = System.nanoTime()
         val gap = now - lastNs
         lastNs = now
-        if (!running || gap > 400_000_000L) { slow = 0; counted = 0; return }
+        if (!running) { slow = 0; counted = 0; stuck = 0; return }
+        if (gap > 400_000_000L) {
+            // One long gap is a pause or a new shader. Several in a row mean that this phone needs a much smaller picture.
+            slow = 0
+            counted = 0
+            if (++stuck >= 4 && short > 240) {
+                stuck = 0
+                short = maxOf(240, short / 2)
+                post { fit() }
+            }
+            return
+        }
+        stuck = 0
         counted++
         if (gap > 27_000_000L) slow++
         if (counted >= 60) {
