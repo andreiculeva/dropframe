@@ -1,0 +1,23 @@
+--------- beginning of main
+--------- beginning of system
+12-28 20:55:20.196 I/Dropframe( 6644): Compressing 6 parts, 1 at a time, reading directly
+12-28 20:55:20.217 I/Dropframe( 6644): No speed hints here
+12-28 20:55:31.223 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 969
+12-28 20:55:31.963 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:55:32.200 W/Dropframe( 6644): Part 0 gets stuck on purpose
+12-28 20:56:40.492 I/Dropframe( 6644): Compressing 6 parts, 1 at a time, reading directly
+12-28 20:56:40.543 I/Dropframe( 6644): No speed hints here
+12-28 20:56:48.910 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 969
+12-28 20:56:49.313 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:56:49.340 W/Dropframe( 6644): Part 0 gets stuck on purpose
+12-28 20:58:00.269 I/Dropframe( 6644): Compressing 6 parts, 1 at a time, reading directly
+12-28 20:58:00.280 I/Dropframe( 6644): No speed hints here
+12-28 20:58:09.212 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 969
+12-28 20:58:09.537 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:58:17.506 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 928
+12-28 20:58:17.767 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:58:24.448 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 907
+12-28 20:58:24.487 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:58:29.635 I/Dropframe( 6644): Encoding with OMX.google.h264.encoder at 969 kbps, asking for 905
+12-28 20:58:29.957 I/Dropframe( 6644): Decoding with OMX.android.goldfish.h264.decoder at up to 480 frames a second
+12-28 20:58:29.976 W/Dropframe( 6644): Part 3 gets stuck on purpose
