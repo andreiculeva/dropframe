@@ -1,4 +1,4 @@
-// Black and white: hard shapes that shoot out of the middle on the beat, with nothing in between.
+// Black and white: hard shapes that shoot out of the middle on the beat, over a pattern that covers everything.
 float shape(vec2 p, float k) {
   if (k < 1.0) return sq(p);
   if (k < 2.0) return dia(p);
@@ -11,6 +11,13 @@ float cover(float d, float w) { return smoothstep(w + pix(), w - pix(), d); }
 
 vec3 scene(vec2 p) {
   float full = length(uRes) / min(uRes.x, uRes.y), ink = 0.0, tint = 0.0;
+  // What they shoot out of: outlines without end, stripes, a wall of small shapes or a bent chessboard
+  { float g, m = pose(8.0, g), w = dice(m, 90.0), kind = dice(m, 91.0) * 6.0; vec2 q = rot(ticks(4.0) * PI * 0.25 * step(0.5, dice(m, 92.0))) * p;
+    if (w < 0.36) { float d = shape(q, kind) * 3.6 - uBeat * 0.5; ink = cover(abs(fract(d) - 0.5) / 3.6, 0.014 + 0.030 * dice(floor(d), 93.0)); }
+    else if (w < 0.56) { float x = (rot(floor(dice(m, 94.0) * 4.0) * PI * 0.25) * p).x; ink = cover((abs(fract(x * 5.0 + ticks(1.0) * 0.5) - 0.5) - 0.25) / 5.0, 0.0); }
+    else if (w < 0.80) { vec2 c = p * 3.0 + vec2(0.0, 0.5), id = floor(c + 0.5); float s = 0.16 + 0.24 * exp(-3.0 * fract(uBeat - length(id) * 0.12)); ink = cover((abs(shape(rot(ticks(1.0) * PI * 0.25) * (c - id), kind) - s) - 0.045) / 3.0, 0.0); }
+    else { vec2 c = p * (2.6 + 0.9 * sin(length(p) * 2.2 - uBeat * PI * 0.25)); c.y += ticks(2.0); vec2 e = fwidth(c) * 0.7 + 1e-4, z = clamp((abs(fract(c) - 0.5) - 0.25) / e, -1.0, 1.0); ink = 0.5 - 0.5 * z.x * z.y; }
+  }
   // Each voice launches a shape on its own beat; it leaves the frame before the next one starts
   for (int v = 0; v < 3; v++) {
     float every = v == 0 ? 1.0 : v == 1 ? 2.0 : 4.0, b = uBeat / every + (v == 1 ? 0.25 : 0.0), n = floor(b), f = b - n, k = float(v) * 20.0;

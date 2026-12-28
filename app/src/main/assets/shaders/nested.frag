@@ -12,12 +12,15 @@ vec3 scene(vec2 p) {
     // Sides that are only partly there
     float side = abs(q.x) > abs(q.y) ? hash(vec2(id, 8.0 + sign(q.x))) : hash(vec2(id, 12.0 + sign(q.y))), on = 0.25 + 0.75 * step(0.35, side);
     vec3 t = h < 0.55 ? uA : h < 0.85 ? uB : uC;
-    c += t * (smoothstep(max(w, e) + e, max(w, e) - e, d) * 1.7 + w / (d + w) * 0.10) * dim * on * (0.30 + 2.0 * hit) * min(1.0, 0.4 + w / e);
+    c += t * (smoothstep(max(w, e) + e, max(w, e) - e, d) * 1.7 + w / (d + w) * 0.10) * dim * on * (0.45 + 2.0 * hit) * min(1.0, 0.4 + w / e);
   }
+  // The ground between the gates: long panels running to the middle, lit by the gates as they pass
+  { vec2 q = rot(turn) * p; float d = max(sq(q), 0.03), z = 0.86 / d, u = (abs(q.x) > abs(q.y) ? q.y : q.x) / d, zz = z + move, id2 = floor(u * 5.0) + (abs(q.x) > abs(q.y) ? 40.0 : 0.0) * sign(abs(q.x) > abs(q.y) ? q.x : q.y), gl = exp(-1.1 * abs(z - 12.0 * fract(uBeat * 0.5))), seam = 0.5 - abs(fract(u * 5.0) - 0.5);
+    c += mix(uB, uA, step(0.6, hash(vec2(id2, floor(zz * 0.5))))) * (0.004 + 0.085 * pow(noise(vec2(u * 60.0, zz * 0.8)), 2.0) * (0.5 + 3.2 * gl)) * smoothstep(0.0, 0.06, seam) * exp(-z * 0.16) * smoothstep(0.05, 0.4, d); }
   // Curtains
   float x = abs(p.x) / full.x, id = floor(x * 46.0), bar = hash(vec2(id, floor(uBeat))), was = hash(vec2(id, floor(uBeat) - 1.0));
   bar = mix(was, bar, snap(fract(uBeat) * 1.4));
-  c += mix(uB, uA, bar) * smoothstep(0.5, 1.0, x) * bar * bar * smoothstep(0.5, 0.2, abs(fract(x * 46.0) - 0.5)) * (0.25 + 0.75 * noise(vec2(id, p.y * 2.0 + uTravel * 0.4))) * 0.55;
+  c += mix(uB, uA, bar) * smoothstep(0.30, 0.85, x) * bar * bar * smoothstep(0.5, 0.2, abs(fract(x * 46.0) - 0.5)) * (0.25 + 0.75 * noise(vec2(id, p.y * 2.0 + uTravel * 0.4))) * 0.95;
   // Dust at three depths, sharp in the middle one
   for (int i = 0; i < 3; i++) {
     float k = float(i), g = 5.0 + 4.0 * k; vec2 q = p * g + vec2(k * 7.0, -uTravel * (0.10 + 0.05 * k)); vec2 o = floor(q); float h = hash(o + k * 31.0);

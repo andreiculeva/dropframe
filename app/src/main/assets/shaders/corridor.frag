@@ -37,17 +37,17 @@ vec3 scene(vec2 p) {
     float rough = 0.09 + 0.10 * noise(vec2(q.x * 7.0, z * 5.0));
     vec3 up = strips(vec2(across, 0.0), z + 0.05 * (noise(vec2(q.x * 16.0, z * 11.0)) - 0.5), 2.0, rough);
     float edge = exp(-(1.0 - abs(across)) * 4.0);
-    col = up * (0.55 + 0.8 * edge) + uA * 0.02;
+    col = up * (0.75 + 0.9 * edge) + uA * 0.03;
   } else {
     col = strips(vec2(across, 0.0), z, wall, 0.0);
     // Panels between the strips
     vec2 g = vec2(across * 3.0, z * 4.0);
     float seam = min(abs(fract(g.x) - 0.5), abs(fract(g.y) - 0.5));
-    col += uA * 0.018 * (0.5 + hash(floor(g))) * step(0.03, seam);
+    col += mix(uB, uA, hash(floor(g) + 3.0)) * (0.045 + 0.05 * noise(g * vec2(9.0, 1.3))) * (0.5 + hash(floor(g))) * smoothstep(0.02, 0.05, seam);
     float win = smoothstep(0.55, 0.95, sin(uBeat * PI * 0.25 + 6.2832 * hash(floor(g)))) * step(0.4, hash(floor(g) + 9.0));
-    col += uB * win * step(0.10, seam) * 0.22 * (0.3 + uHigh);
+    col += uB * win * smoothstep(0.08, 0.12, seam) * 0.55 * (0.4 + uHigh);
     float glow = exp(-abs(fract(z) - 0.5) * 6.0);
-    col += uA * glow * 0.08 * (0.4 + uKick);
+    col += uA * glow * 0.20 * (0.4 + uKick);
   }
   // Rails where the walls meet
   float px = 2.0 / min(uRes.x, uRes.y);

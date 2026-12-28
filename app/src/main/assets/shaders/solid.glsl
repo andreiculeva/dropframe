@@ -1,6 +1,6 @@
 // Worlds made of solid blocks. Each world says where its blocks are (place), where the camera is
 // (camera) and what a surface looks like (surface). No models: every block is worked out on the spot.
-uniform vec2 uView;            // how far the picture reaches from the middle, a little more than the frame
+uniform vec2 uView;            // how far the picture reaches from the middle: a little more than the frame, less when the camera is close
 const float NEAR = 0.05, FAR = 160.0;
 
 #ifdef VERT

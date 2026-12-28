@@ -6,9 +6,9 @@ vec3 aim(vec2 g) {
 }
 vec3 scene(vec2 p) {
   vec4 s = solid(p); float smoke = fbm(p * 1.3 + vec2(uTravel * 0.04, -uBeat * 0.03));
-  vec3 c = mix(uBg + mix(uB, uA, 0.4) * smoke * (0.02 + 0.06 * uKick), s.rgb, s.a);
+  vec3 c = mix(uBg + mix(uB, uA, smoothstep(0.3, 0.7, smoke)) * smoke * smoke * (0.10 + 0.22 * uKick), s.rgb, s.a) + mix(uB, uA, 0.5) * smoke * smoke * 0.035;
   vec3 eye = vec3((hop(8.0, 1.0) - 0.5) * 9.0, 0.7 + 3.6 * hop(8.0, 2.0) * hop(8.0, 2.0), -1.0 + 4.0 * hop(8.0, 3.0)), to = vec3((hop(4.0, 4.0) - 0.5) * 4.0, 2.7, 13.0);
-  float roll = (hop(4.0, 5.0) - 0.5) * 0.34, lens_ = 1.05 + 0.55 * hop(8.0, 6.0) + 0.10 * uKick, cr = cos(roll), sr = sin(roll);
+  float roll = (hop(4.0, 5.0) - 0.5) * 0.34, lens_ = (1.05 + 0.55 * hop(8.0, 6.0) + 0.10 * uKick) * (uRes.y > uRes.x ? 1.7 : 1.0), cr = cos(roll), sr = sin(roll);
   vec3 f = normalize(to - eye), r = normalize(cross(f, vec3(0, 1, 0))), u = cross(r, f), x = r * cr + u * sr, y = u * cr - r * sr;
   for (int i = 0; i < 30; i++) {
     vec2 g = vec2(float(i % 6) - 2.5, float(i / 6)); float on = step(0.35, dice(floor(uBeat), g.x * 7.0 + g.y + 80.0)); if (on < 0.5) continue;

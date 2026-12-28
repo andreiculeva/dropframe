@@ -5,7 +5,11 @@ uniform float uT;        // beats since this scene was cut in
 uniform float uBeat;     // beats since the start of the track
 uniform float uTravel;   // distance covered, pushed forward by kicks
 uniform float uKick, uBass, uMid, uHigh, uHat, uEnergy, uBuild, uDrop;
-uniform float uZoom;
+uniform float uZoom;     // the kick's push, about 1
+uniform float uPull;     // how close the camera is for the whole view, 1 or more; it moves slowly
+uniform float uAge;      // 0 to 1 through this view
+uniform float uGone;     // distance covered since this view began
+uniform float uHold;     // how much longer a scene's own camera rests, see hop(); 100 for the whole view
 uniform vec2 uShake;
 uniform vec4 uSeed;      // four random numbers, new for every cut
 uniform vec3 uBg, uA, uB, uC; // background, main, second, highlight
@@ -59,8 +63,13 @@ float shoot(float f) { f = clamp(f, 0.0, 1.0); return exp2(8.0 * (f - 1.0)) * f;
 float pose(float every, out float into) { float b = uBeat / every, n = floor(b); into = (b - n) * every; return n; }
 // A random value that belongs to pose n of voice k in this shot
 float dice(float n, float k) { return hash(ivec2(int(n) * 7 + int(k) * 131, int(uSeed.w * 8191.0) + int(k))); }
-// A random value that jumps to a new one every so many beats, moving there in a snap
-float hop(float every, float k) { float f, n = pose(every, f); return mix(dice(n - 1.0, k), dice(n, k), snap(f * 1.6)); }
+// A random value that jumps to a new one every so many beats, moving there in a snap. From a bar
+// upwards it is what cameras use, and those rest longer the longer the scenes stay (uHold).
+float hop(float every, float k) {
+  float f, fast = 1.6;
+  if (every > 3.9 && uHold > 1.5) { if (uHold > 99.0) return dice(0.0, k); every *= uHold; fast = 0.6; }
+  float n = pose(every, f); return mix(dice(n - 1.0, k), dice(n, k), snap(f * fast));
+}
 // The same as a turn that keeps adding up: a whole number of steps, snapped
 float ticks(float every) { float f, n = pose(every, f); return n + snap(f * 1.6) - 1.0; }
 // Bright on the beat, dark before the next

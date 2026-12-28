@@ -31,6 +31,10 @@ vec3 scene(vec2 p) {
   float dash = hash(vec2(id, 5.0)) < 0.35 ? step(0.0, sin(along * 14.0)) : 1.0;
   vec3 col = tint * (frame * dash + halo) * (0.75 + 1.1 * uKick + 2.0 * hitRing);
 
+  // Wall panels between the frames: brushed, with the light of the frames running out over them
+  float seam = min(0.5 - abs(f), 0.5 - abs(fract(along * 1.5) - 0.5));
+  col += mix(uB, uA, step(0.5, hash(vec2(id, face + 5.0)))) * (0.035 + 0.24 * exp(-abs(f) * 4.5) * (0.35 + uKick + 1.5 * hitRing)) * (0.5 + 0.9 * noise(vec2(along * 24.0 + face * 7.0, zz * 1.7))) * smoothstep(0.0, 0.02 + aa, seam);
+
   // LED dots on every other wall panel
   float panel = step(0.5, hash(vec2(id, face)));
   vec2 g = vec2(along * 11.0, fract(zz) * 9.0);
@@ -38,7 +42,7 @@ vec3 scene(vec2 p) {
   float ga = clamp(fwidth(z) * 9.0, 0.02, 0.6);
   float dot_ = smoothstep(0.30 + ga, 0.30 - ga, length(gd)) * step(ga, 0.55);
   float level = step(hash(floor(g) + id * 17.0 + floor(uBeat * 2.0)), 0.25 + 0.6 * uMid);
-  col += uB * dot_ * level * panel * smoothstep(0.12, 0.25, abs(f)) * 0.55 * step(abs(f), 0.42);
+  col += uB * dot_ * level * panel * smoothstep(0.12, 0.25, abs(f)) * 0.90 * step(abs(f), 0.42);
 
   // Rails along the corners
   float edge = (1.0 - abs(along)) * r * tan(s);

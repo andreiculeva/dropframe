@@ -2,7 +2,7 @@
 out vec4 oCol;
 
 // Pixel size at the centre of the frame, for clean edges
-float pix() { return 2.0 / min(uRes.x, uRes.y); }
+float pix() { return 2.0 / (min(uRes.x, uRes.y) * uPull); }
 float fillIn(float d) { return smoothstep(pix(), -pix(), d); }
 float inkIn(float d, float w) { return smoothstep(w + pix(), w - pix(), abs(d)); }
 // Light. A glass tube: white-hot core, coloured edge, and a halo that falls off like the real thing.
@@ -157,9 +157,8 @@ vec3 tone(vec3 c, vec2 frag) {
 void main() {
   vec2 full = uRes / min(uRes.x, uRes.y);
   vec2 p = (gl_FragCoord.xy * 2.0 - uRes) / min(uRes.x, uRes.y);
-  p = p / uZoom + uShake;
-  // Every shot drifts a little, so nothing ever sits still
-  p = p * (1.0 - 0.006 * uT * (uSeed.z - 0.35));
+  // The camera of the whole view, then the kick's push. uView in solid.glsl follows the first, so blocks stay sharp up close.
+  p = (p / uZoom + uShake) / uPull;
   float shade;
   p = lens(p, full, shade);
   vec3 c = scene(p) * shade;

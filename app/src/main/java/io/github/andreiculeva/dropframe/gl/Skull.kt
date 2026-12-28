@@ -100,7 +100,7 @@ internal class Skull(assets: AssetManager, link: (String, String, String) -> Int
 
     /** Draws the skull as it looks in [f] and returns the texture. */
     fun draw(f: Frame, l: Layer, seed: FloatArray, short: Int): Int {
-        resize((short * 5 / 4).coerceIn(128, 1800))
+        resize((short * 3 / 2).coerceIn(128, 1800))
         val pose = SkullPose.of(f, seed)
         pose.matrix(turn)
         GL.glUseProgram(program)

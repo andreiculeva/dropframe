@@ -6,7 +6,7 @@ import android.opengl.EGL14
 import android.opengl.GLES30 as GL
 import android.opengl.GLUtils
 import android.util.Log
-import io.github.andreiculeva.dropframe.engine.Breed
+import io.github.andreiculeva.dropframe.engine.CityPose
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Fuse
 import io.github.andreiculeva.dropframe.engine.Layer
@@ -100,6 +100,8 @@ class VisualEngine(private val assets: AssetManager) {
     private var small: Chain? = null
     private val code = IntArray(20)
     private var skull: Skull? = null
+    private var city: City? = null
+    private val flight = CityPose()
     private val counts = HashMap<Scene, Int>()
 
     /** Call once per GL context. Safe to call again after the context was lost. */
@@ -109,6 +111,7 @@ class VisualEngine(private val assets: AssetManager) {
         chain = null
         small = null
         skull = null
+        city = null
         common = read("base.glsl") + read("common.glsl")
         GL.glGenVertexArrays(1, vao, 0)
         GL.glBindVertexArray(vao[0])
@@ -187,6 +190,7 @@ class VisualEngine(private val assets: AssetManager) {
         chain?.free(); chain = null
         small?.free(); small = null
         skull?.free(); skull = null
+        city?.free(); city = null
         programs.values.forEach { GL.glDeleteProgram(it.id) }
         programs.clear()
         GL.glDeleteTextures(1, textTex, 0)
@@ -312,7 +316,8 @@ class VisualEngine(private val assets: AssetManager) {
     private fun sceneProgram(scene: Scene, c: Chain? = null): Program {
         if (scene !in refused) {
             try {
-                if (scene.breed == Breed.PLACE) { solidProgram(scene); c?.stage() }
+                if (scene.blocks) { solidProgram(scene); c?.stage() }
+                if (scene == Scene.CITY) { cityProgram("metro"); cityProgram("ground"); if (city == null) city = City(assets); c?.stage() }
                 return program(scene.id)
             } catch (e: IllegalStateException) {
                 // With no context every shader fails, and that says nothing about this one
@@ -332,12 +337,39 @@ class VisualEngine(private val assets: AssetManager) {
         Program(link("${scene.id}.solid", "$HEAD#define VERT\n$body", HEAD + body))
     }
 
+    /** The houses and the streets of the city share the air of metro.glsl. */
+    private fun cityProgram(name: String): Program = programs.getOrPut("$name.city") {
+        val shared = HEAD + read("base.glsl") + read("metro.glsl")
+        Program(link(name, shared + read("$name.vert"), shared + read("$name.frag")))
+    }
+
+    private fun drawCity(f: Frame, l: Layer, seed: FloatArray, c: Chain, w: Int, h: Int): Int {
+        val it = city ?: City(assets).also { x -> city = x }
+        flight.set(l.age, l.span, l.flow < 0, seed, f.kick)
+        val s = c.stage()
+        s.begin()
+        val houses = cityProgram("metro")
+        GL.glUseProgram(houses.id)
+        tell(houses, f, l, seed, w, h)
+        it.houses(houses::loc, flight, VIEW / l.zoom * w / minOf(w, h), VIEW / l.zoom * h / minOf(w, h))
+        val streets = cityProgram("ground")
+        GL.glUseProgram(streets.id)
+        tell(streets, f, l, seed, w, h)
+        it.streets(streets::loc, flight)
+        GL.glBindVertexArray(vao[0])
+        return s.finish()
+    }
+
     /** What a scene hears and which colours it has: the same for its blocks and for what lies behind them. */
     private fun tell(p: Program, f: Frame, l: Layer, seed: FloatArray, w: Int, h: Int) {
         p.set("uRes", w.toFloat(), h.toFloat())
         p.set("uT", l.beats)
         p.set("uBeat", f.beat)
-        p.set("uTravel", f.travel)
+        p.set("uTravel", l.road)
+        p.set("uPull", l.zoom)
+        p.set("uAge", l.age)
+        p.set("uGone", l.gone)
+        p.set("uHold", l.hold)
         p.set("uKick", f.kick)
         p.set("uBass", f.bass)
         p.set("uMid", f.mid)
@@ -350,7 +382,7 @@ class VisualEngine(private val assets: AssetManager) {
         p.set("uShake", f.shakeX, f.shakeY)
         // A little more than the frame, so that a zoom or a shake never shows the edge
         val short = minOf(w, h)
-        p.set("uView", VIEW * w / short, VIEW * h / short)
+        p.set("uView", VIEW / l.zoom * w / short, VIEW / l.zoom * h / short)
         GL.glUniform4fv(p.loc("uSeed"), 1, seed, 0)
         GL.glUniform3fv(p.loc("uBg"), 1, l.colors, 0)
         GL.glUniform3fv(p.loc("uA"), 1, l.colors, 3)
@@ -365,7 +397,8 @@ class VisualEngine(private val assets: AssetManager) {
         val drawn = if (scene == Scene.SKULL && works) (skull ?: Skull(assets, ::link).also { skull = it }).draw(f, l, seed, minOf(out.w, out.h)) else 0
         GL.glBindVertexArray(vao[0])
         var blocks = 0
-        if (scene.breed == Breed.PLACE && works) {
+        if (scene == Scene.CITY && works) blocks = drawCity(f, l, seed, c, out.w, out.h)
+        if (scene.blocks && works) {
             val q = solidProgram(scene)
             blocks = c.stage().draw(counts.getValue(scene)) {
                 GL.glUseProgram(q.id)
@@ -375,6 +408,7 @@ class VisualEngine(private val assets: AssetManager) {
         pass(p, out.fbo[0], out.w, out.h) {
             if (drawn != 0) bind(it, "uSkull", 0, drawn)
             if (blocks != 0) bind(it, "uSolid", 0, blocks)
+            if (scene == Scene.CITY && works) city?.look(it::loc, flight)
             tell(it, f, l, seed, out.w, out.h)
             GL.glUniform1i(it.loc("uLens"), l.lens.ordinal)
             GL.glUniform1i(it.loc("uTone"), l.tone.ordinal)
@@ -444,7 +478,7 @@ class VisualEngine(private val assets: AssetManager) {
 
     private fun program(name: String): Program = programs.getOrPut(name) {
         val isScene = Scene.byId(name) != null
-        Program(link(name, VERTEX, "$HEAD${if (isScene) common else ""}${read("$name.frag")}"))
+        Program(link(name, VERTEX, "$HEAD${if (isScene) common else ""}${if (name == Scene.CITY.id) read("metro.glsl") else ""}${read("$name.frag")}"))
     }
 
     private fun link(name: String, vertex: String, fragment: String): Int {

@@ -6,15 +6,16 @@ import io.github.andreiculeva.dropframe.engine.Blend
 import io.github.andreiculeva.dropframe.engine.Breed
 import io.github.andreiculeva.dropframe.engine.Budget
 import io.github.andreiculeva.dropframe.engine.ColorMode
-import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Frame
 import io.github.andreiculeva.dropframe.engine.Layer
+import io.github.andreiculeva.dropframe.engine.Lens
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
 import io.github.andreiculeva.dropframe.engine.RateKeeper
 import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
 import io.github.andreiculeva.dropframe.engine.SectionType
+import io.github.andreiculeva.dropframe.engine.Stay
 import io.github.andreiculeva.dropframe.engine.Timeline
 import io.github.andreiculeva.dropframe.engine.Tint
 import io.github.andreiculeva.dropframe.engine.demoAnalysis
@@ -191,16 +192,29 @@ class EngineTest {
     @Test fun picturesNeverJump() {
         val a = analyse(track(126f))
         val f = Frame()
-        for (rateOfCuts in CutRate.entries) for (blend in Blend.entries) for (seed in 1L..4L) {
-            val tl = Timeline(a, Look(cutRate = rateOfCuts, blend = blend, seed = seed))
+        for (stay in Stay.entries) for (blend in Blend.entries) for (seed in 1L..3L) {
+            val tl = Timeline(a, Look(stay = stay, blend = blend, seed = seed))
             // Two views of one world share a scene, so shots are told apart by their seed as well
             fun shot(l: Layer) = l.scene to l.seed[0]
             var shown: Pair<Scene, Float>? = null
             var mix = 0f
             var next: Pair<Scene, Float>? = null
+            // Where the camera of each view was a frame ago: zoom, road, age, distance
+            val eyes = HashMap<Pair<Scene, Float>, FloatArray>()
             var t = 0f
             while (t < a.duration) {
                 tl.fill(t, f)
+                for (l in if (f.mix > 0f) listOf(f.from, f.to) else listOf(f.from)) {
+                    val now = floatArrayOf(l.zoom, l.road, l.age, l.gone)
+                    assertTrue(now.all { it.isFinite() } && l.zoom >= 1f && l.zoom < 3.6f && l.road >= 0f && l.gone >= 0f && l.age in 0f..1f, "camera of ${l.scene} is off at $t: ${now.toList()}")
+                    val was = eyes.put(shot(l), now)
+                    if (was != null) {
+                        assertTrue(abs(now[0] / was[0] - 1f) < 0.035f, "zoom of ${l.flight} jumped from ${was[0]} to ${now[0]} at $t")
+                        val step = (now[1] - was[1]) * l.flow
+                        assertTrue(step in -1e-3f..0.4f, "the road of ${l.flight} jumped by $step at $t")
+                        assertTrue(now[2] >= was[2] && now[3] >= was[3], "a view went back in time at $t")
+                    } else assertTrue(l.age < 0.02f && l.gone < 0.4f, "${l.scene} starts at ${l.age} of its time")
+                }
                 val s = shown
                 if (s != null) {
                     if (shot(f.from) != s) {
@@ -263,32 +277,81 @@ class EngineTest {
         }
     }
 
-    /** A world stays for a while, may be interrupted once or twice, and then stays away for long. */
+    /** A world stays for about as long as asked, may be interrupted once, and then stays away for long. */
     @Test fun worldsStayAndThenStayAway() {
-        val a = analyse(track(126f, bars = 160))
-        for (seed in 1L..6L) for (pace in CutRate.entries) {
-            val cuts = Timeline(a, Look(seed = seed, cutRate = pace)).cuts
-            val last = HashMap<Scene, Int>()
-            for ((i, c) in cuts.withIndex()) {
-                val before = last.put(c.scene, i) ?: continue
-                val between = cuts.subList(before + 1, i).map { it.scene }.toSet().size
-                assertTrue(between <= 1 || between >= 9, "${c.scene} came back after $between others")
-                if (before == i - 1) assertTrue(!c.opens, "${c.scene} opens twice")
+        val a = analyse(track(126f, bars = 240))
+        for (stay in Stay.entries) {
+            var time = 0f
+            var worlds = 0
+            var out = 0
+            var views = 0
+            for (seed in 1L..6L) {
+                val cuts = Timeline(a, Look(seed = seed, stay = stay)).cuts
+                val last = HashMap<Scene, Int>()
+                var home: Scene? = null
+                for ((i, c) in cuts.withIndex()) {
+                    val guest = cuts.getOrNull(i + 1)?.scene == home && c.scene != home
+                    if (c.scene != home && !guest) { worlds++; home = c.scene }
+                    val before = last.put(c.scene, i) ?: continue
+                    val between = cuts.subList(before + 1, i).map { it.scene }.toSet().size
+                    assertTrue(between <= 1 || between >= 7, "${c.scene} came back after $between others")
+                    if (before == i - 1) assertTrue(!c.opens, "${c.scene} opens twice")
+                }
+                time += a.duration
+                views += cuts.size
+                out += cuts.count { it.flight.out }
+                assertTrue(cuts.all { it.scene.usual }, "an older drawing turned up by itself")
+                val looks = cuts.map { listOf(it.scene, it.seed[0]) }
+                assertEquals(looks.size, looks.toSet().size, "two views look alike")
+                val short = cuts.zipWithNext().minOf { (x, y) -> y.beat - x.beat }
+                assertTrue(short >= 4f, "a view of $short beats is too short")
+                // Inside a world the view changes no more often than promised
+                if (stay >= Stay.M1) assertTrue(cuts.size <= a.beats.size / 32 * 1.4f, "${cuts.size} views in ${a.beats.size} beats")
             }
-            assertTrue(cuts.all { it.scene.usual }, "an older drawing turned up by itself")
-            assertTrue(cuts.zipWithNext().all { (x, y) -> y.beat - x.beat >= 1f }, "a shot is too short to see")
-            val looks = cuts.map { listOf(it.scene, it.seed[0]) }
-            assertEquals(looks.size, looks.toSet().size, "two shots look alike")
-            if (pace == CutRate.FAST) assertTrue(last.size > 20, "only ${last.size} different scenes")
+            val each = time / worlds
+            assertTrue(each > stay.seconds * 0.7f && each < stay.seconds * 1.45f, "worlds of $stay stay for $each seconds")
+            assertTrue(out > views * 0.33f && out < views * 0.62f, "$out of $views views zoom out or go back")
         }
+    }
+
+    @Test fun guestsAndMirrorsObeyVariety() {
+        val a = analyse(track(126f, bars = 240))
+        for (seed in 1L..8L) {
+            val cuts = Timeline(a, Look(seed = seed, stay = Stay.M2, variety = 0f)).cuts
+            assertTrue(cuts.all { it.lens == Lens.PLAIN }, "mirrored although variety is off")
+            // Without guests every change of scene is a world that stays
+            for ((x, y) in cuts.filter { it.opens }.zipWithNext()) assertTrue(a.timeOfBeat(y.beat.toDouble()) - a.timeOfBeat(x.beat.toDouble()) > 60f, "${x.scene} left early")
+        }
+    }
+
+    @Test fun shortTracksWork() {
+        val f = Frame()
+        for (bars in listOf(1, 3, 9)) for (stay in Stay.entries) {
+            val a = analyse(track(126f, bars = bars))
+            val tl = Timeline(a, Look(stay = stay))
+            var t = 0f
+            while (t < a.duration + 0.5f) { tl.fill(t, f); assertTrue(f.from.zoom >= 1f && f.from.zoom.isFinite() && f.from.road.isFinite()); t += 0.05f }
+        }
+    }
+
+    @Test fun oldPacesStillLoad() {
+        assertEquals(Stay.M2, Stay.of(null, "SLOW")); assertEquals(Stay.M1, Stay.of("", "NORMAL")); assertEquals(Stay.S30, Stay.of("", "FAST"))
+        assertEquals(Stay.M4, Stay.of("M4", "FAST")); assertEquals(Stay.M1, Stay.of("", ""))
+    }
+
+    /** Everyday kicks only lean in; the wild moves belong to drops and fills until the slider is far up. */
+    @Test fun kicksAreCalmUnlessAsked() {
+        val a = analyse(track(126f, bars = 120))
+        fun strength(chaos: Float) = Timeline(a, Look(seed = 2, chaos = chaos)).hits.sumOf { it.strength.toDouble() }
+        assertTrue(strength(1f) > 4 * strength(0.5f), "${strength(1f)} against ${strength(0.5f)}")
     }
 
     @Test fun placesHaveTheirBlocks() {
         val dir = listOf("src/main/assets/shaders", "app/src/main/assets/shaders").map { java.io.File(it) }.first { it.isDirectory }
         for (s in Scene.entries) {
             assertTrue(java.io.File(dir, "${s.id}.frag").isFile, "${s.id} has no shader")
-            assertEquals(s.breed == Breed.PLACE, java.io.File(dir, "${s.id}.solid").isFile, "${s.id} and its blocks")
-            if (s.breed == Breed.PLACE) assertTrue(java.io.File(dir, "${s.id}.solid").readText().startsWith("#define COUNT "), "${s.id} does not say how many blocks it has")
+            assertEquals(s.blocks, java.io.File(dir, "${s.id}.solid").isFile, "${s.id} and its blocks")
+            if (s.blocks) assertTrue(java.io.File(dir, "${s.id}.solid").readText().startsWith("#define COUNT "), "${s.id} does not say how many blocks it has")
         }
     }
 

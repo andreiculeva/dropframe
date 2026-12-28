@@ -41,6 +41,16 @@ vec3 scene(vec2 p) {
       c += mix(two, one, step(0.5, fract(id * 0.125))) * smoothstep(0.26 + e, 0.26 - e, sq(cell)) * on * dim * (0.5 + 1.3 * hit) * (1.0 - 0.6 * smoothstep(0.2, 0.5, e));
     }
   }
+  // The walls: brushed panels with seams, in which the tubes mirror, and rows of small lights
+  { vec2 q = rot(up) * (p - look * 0.62 * 2.4); float ss = PI / min(sides, 12.0), a = atan(q.x, q.y), t = mod(a + ss, 2.0 * ss) - ss, d = max(length(q) * (sides > 20.0 ? 1.0 : cos(t)), 0.02), z = 0.62 * open_ * 1.3 / d; if (twist != 0.0) { q = rot(twist * min(z, 6.0)) * q; a = atan(q.x, q.y); t = mod(a + ss, 2.0 * ss) - ss; d = max(length(q) * (sides > 20.0 ? 1.0 : cos(t)), 0.02); z = 0.62 * open_ * 1.3 / d; }
+    float u = tan(t) / tan(ss), face = floor((a + ss) / (2.0 * ss)), along = z / 0.42 + move, id = floor(along), fz = abs(fract(along) - 0.5), aw = clamp(fwidth(z) / 0.42, 0.005, 0.5), dim = exp(-z * 0.15) * smoothstep(0.02, 0.16, d);
+    float hit = exp(-1.1 * abs(z - 0.5 - 7.0 * fract(uBeat * 0.5))), brush = 0.55 + 0.9 * noise(vec2(u * 26.0 + face * 9.0, along * 1.5)), mirror = exp(-fz * 7.0);
+    vec3 tint = mod(id, 2.0) < 1.0 ? one : two;
+    c += tint * brush * (0.030 + 0.20 * mirror * (0.5 + 1.8 * hit)) * dim * smoothstep(0.02, 0.05, 0.5 - fz);
+    vec2 g = vec2(u * 6.0, along * 4.0), o = floor(g), l = abs(fract(g) - 0.5); float on = step(0.70, hash(o + face * 31.0 + floor(uBeat * 2.0) * 3.0));
+    c += mix(tint, uC, 0.25) * smoothstep(0.20 + aw * 4.0, 0.20 - aw * 4.0, max(l.x, l.y)) * on * (0.22 + 1.0 * hit * uKick) * dim * smoothstep(0.35, 0.1, aw * 2.0);
+    c += two * smoothstep(0.985 - aw * 0.5, 0.995, abs(fract(u * 1.5) - 0.5) * 2.0) * 0.10 * dim;
+  }
   // Rails run along the edges to the vanishing point
   vec2 q0 = rot(up) * (p - look * 0.62 * 2.4);
   float ss = PI / min(sides, 8.0), t = mod(atan(q0.x, q0.y), 2.0 * ss) - ss;

@@ -21,6 +21,9 @@ vec3 tumble(vec2 p) {
   float t = ticks(1.0) * PI * 0.25 + 0.10 * uTravel;
   c += tube(sq(rot(t) * p) - 0.86, 0.018, mix(uA, uC, 0.15));
   c += tube(sq(rot(-t * 0.5 + 0.4) * p) - 1.45 - 0.2 * hop(2.0, 3.0), 0.030, uB) * 0.8;
+  // More of them outwards, past the edge, and fine ones in between
+  for (int i = 0; i < 4; i++) { float k = float(i); c += tube(sq(rot(t * (i % 2 == 0 ? 0.5 : -0.25) + k * 0.4) * p) - 1.72 - 0.42 * k, 0.020, i % 2 == 0 ? uA : uB) * 0.75; }
+  { float d = sq(rot(t) * p), l = abs(fract((d - uTravel * 0.10) * 5.0) - 0.5) / 5.0; c += mix(uB, uA, step(0.5, fract((d - uTravel * 0.10) * 2.5))) * hair(0.1 - l, 0.0022) * 0.45 * step(0.88, d); }
   float gap = mix(0.10, 0.62, hop(1.0, 1.0));
   vec2 q = abs(p) - vec2(0.02 + gap, 0.02 + mix(0.10, 0.62, hop(1.0, 2.0)));
   float l = 0.22;

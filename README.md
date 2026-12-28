@@ -9,9 +9,9 @@ Everything happens on the phone. The app has no internet permission.
 ## What it does
 
 - **Listens first.** It finds the tempo, every beat, the kicks and hats, and where the breakdowns and drops are.
-- **Draws the video.** Places built in 3D on the phone's graphics chip: a club stage, a city, a steel hall, a room of lights, a canyon of machinery. Next to them neon, lasers, lamp walls, hard black and white shapes, an eye and a skull. They hold a pose and snap to the next one on the beat.
+- **Draws the video.** Places built in 3D on the phone's graphics chip: the real Midtown Manhattan at night, a club stage, a steel hall, a room of lights, a canyon of machinery. Next to them neon, lasers, lamp walls, hard black and white shapes, an eye and a skull. They hold a pose and snap to the next one on the beat.
 - **Picks what fits.** Each scene is chosen for how a passage sounds: calm or hard, heavy in bass, voices or hats.
-- **Stays, then moves on.** One world holds for a phrase or two and shows a new side of itself every few bars. It comes back only after most of the others.
+- **Stays, then moves on.** You choose how long a scene lasts, from 15 seconds to 4 minutes. Inside it the camera flies on, turns back or zooms out. A scene comes back only after most of the others.
 - **Performs on the beat.** Kicks and hats bend, split, fold and scatter the whole picture, and two clashing colors trade places every bar.
 - **Never cuts hard.** Each scene melts into the next, and the middle of every transition lands on a beat.
 - **Lets you steer.** Scenes, presets, palettes or your own colors, effect sliders, text, shape, quality and length.
@@ -25,6 +25,7 @@ Everything happens on the phone. The app has no internet permission.
 | Scenes | `assets/shaders/` | One GLSL file per scene, plus transitions, smear, glow and finish |
 | Places | `assets/shaders/*.solid`, `gl/Stage.kt` | The solid part of a scene: up to six thousand blocks, placed by a vertex shader, with depth and smooth edges |
 | Graphics | `gl/VisualEngine.kt` | Runs the shaders for the preview, the thumbnails and the export |
+| City | `gl/City.kt`, `engine/CityPose.kt`, `tools/city` | 7,800 real buildings from [New York's 3D model](https://data.cityofnewyork.us/d/tnru-abg2), and the flights through them |
 | Skull | `gl/Skull.kt` | A lit 3D model with a moving jaw, the only scene with a mesh |
 | Export | `media/VideoExporter.kt`, `media/Mp4.kt` | Encodes H.265 or H.264 and AAC with the phone's own encoders, and holds them to the chosen size |
 | Compress | `media/Compressor.kt` | Encodes a finished video again with less data; copies the sound as it is |

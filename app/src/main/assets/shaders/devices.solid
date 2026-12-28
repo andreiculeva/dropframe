@@ -1,38 +1,38 @@
-#define COUNT 520
-// Rings of machines around the middle, each with a lit face, opening and closing like an iris.
+#define COUNT 1008
+// Rings of machines round the middle, each with a lit face, opening and closing like an iris. The rings
+// grow with their distance, run past the edge of the frame and keep coming.
 #ifdef VERT
 void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
-  bool lamp_ = id >= 260; int i = id % 260;
-  float ring = i < 12 ? 0.0 : i < 36 ? 1.0 : i < 76 ? 2.0 : i < 132 ? 3.0 : i < 188 ? 4.0 : 5.0;
-  float start = ring < 1.0 ? 0.0 : ring < 2.0 ? 12.0 : ring < 3.0 ? 36.0 : ring < 4.0 ? 76.0 : ring < 5.0 ? 132.0 : 188.0, many = ring < 1.0 ? 12.0 : ring < 2.0 ? 24.0 : ring < 3.0 ? 40.0 : ring < 4.0 ? 56.0 : ring < 5.0 ? 56.0 : 72.0;
-  if (uSeed.z > 0.5) many = many * 0.5;
-  float k = float(i) - start; bool gone = k >= many;
+  const int N = 42; bool lamp_ = id >= 504; int i = id % 504; float move = uTravel * 0.10 + ticks(8.0) * 0.5, first = floor(move), into = fract(move);
+  float slot = float(i / N) + into, ring = float(i / N) - first, k = float(i % N), S = 0.42 * exp2(slot * 0.44), many = mod(ring, 3.0) < 1.0 ? 28.0 : mod(ring, 3.0) < 2.0 ? 42.0 : 14.0; bool gone = k >= many;
   float way = mod(ring, 2.0) * 2.0 - 1.0, a = (k + 0.5) / many * 2.0 * PI + way * (ticks(2.0) * PI / many * 2.0 + 0.012 * uTravel);
-  float open_ = hop(2.0, ring + 3.0), R = 0.75 + ring * 0.82 + 0.22 * uKick * exp(-ring * 0.3), z = (hop(4.0, ring + 20.0) - 0.5) * 2.4 + 0.5 * sin(a * 4.0 + uTravel * 0.2) * step(0.5, uSeed.y);
+  float open_ = hop(2.0, mod(ring, 50.0) + 3.0), R = S * (1.0 + 0.05 * uKick), z = ((hop(4.0, mod(ring, 50.0) + 60.0) - 0.5) * 0.7 + 0.18 * sin(a * 4.0 + uTravel * 0.2) * step(0.5, uSeed.y)) * S;
   vec3 o = vec3(cos(a), sin(a), 0.0), t = vec3(-o.y, o.x, 0.0);
-  float lean = (open_ - 0.5) * 2.2, c = cos(lean), s = sin(lean);
-  vec3 u = o * c + vec3(0, 0, 1) * s, w = cross(u, t);
-  turn = mat3(t, u, -w);
-  float wide = PI * R / many;
-  size = vec3(wide * 0.72, 0.28, 0.13 + 0.05 * ring * 0.4);
-  at = o * R + vec3(0, 0, z);
-  if (lamp_) { at += turn * vec3(0.0, 0.0, -size.z - 0.008); size = vec3(size.x * 0.62, 0.15, 0.012); }
-  if (gone) size = vec3(0.0);
-  float on = dice(floor(uBeat * 2.0), ring + 50.0) < 0.55 ? 1.0 : 0.12;
+  float lean = (open_ - 0.5) * 1.9, c = cos(lean), s = sin(lean); vec3 u = o * c + vec3(0, 0, 1) * s, w = cross(u, t); turn = mat3(t, u, -w);
+  size = vec3(PI * R / many * 0.80, 0.150 * S, 0.060 * S * (many < 20.0 ? 1.6 : 1.0)); at = o * R + vec3(0, 0, z);
+  if (lamp_) { at += turn * vec3(0.0, 0.0, -size.z - 0.004 * S); size = vec3(size.x * 0.66, size.y * 0.58, 0.004 * S); }
+  if (gone || slot < 0.3) size = vec3(0.0);
+  float on = dice(floor(uBeat * 2.0), mod(ring, 40.0) + 50.0) < 0.55 ? 1.0 : 0.12;
   if (dice(floor(uBeat * 0.5), 60.0) < 0.4) on = step(0.5, fract(k * 0.25 + floor(uBeat * 2.0) * 0.25)) + 0.1;
   info = vec4(lamp_ ? 1.0 : 0.0, on, ring, hash(vec2(k, ring)));
 }
 void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
-  float a = uBeat * PI / 16.0; float lean = 3.2 * hop(8.0, 1.0);
-  eye = vec3(cos(a) * lean, sin(a) * lean, -7.2 + 0.7 * uKick); to = vec3(0.0); roll = ticks(4.0) * PI / 12.0; lens = 1.35 + 0.8 * hop(4.0, 2.0);
+  float a = uBeat * PI / 16.0; float lean = 1.9 * hop(8.0, 1.0);
+  eye = vec3(cos(a) * lean, sin(a) * lean, -6.2 + 0.6 * uKick); to = vec3(0.0); roll = ticks(4.0) * PI / 12.0; lens = 1.40 + 0.7 * hop(4.0, 2.0);
 }
 #else
 vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
-  vec3 v = normalize(eye - pos), t = mod(vInfo.z, 2.0) < 0.5 ? uA : uB;
-  if (vInfo.x > 0.5) { vec2 e = abs(along()) / extent(); float bulb = 0.75 + 0.25 * step(0.5, fract(along().x * 30.0)); return mix(t, uC, 0.18) * vInfo.y * 2.6 * bulb + t * 0.05; }
-  vec3 c = metal(n, v, t * 0.35, uC * 0.8) * 0.55 + t * 0.03 * max(dot(n, v), 0.0);
-  c += t * edges(0.010) * (0.55 + 0.8 * vInfo.y);
-  c += t * vInfo.y * 0.18 * max(-n.z, 0.0);
-  return c * exp(-max(far - 6.0, 0.0) * 0.10);
+  vec3 v = normalize(eye - pos), t = mod(vInfo.z, 2.0) < 0.5 ? uA : uB; vec2 u = along(), e = extent(), q = abs(u) / e;
+  if (vInfo.x > 0.5) {
+    // The lit face is a grid of small bulbs behind glass, one of three patterns
+    float many = vInfo.w < 0.4 ? 10.0 : 5.0; vec2 g = u / e.y * many * 0.5, l = fract(g) - 0.5; float aw = fwidth(g.x) + fwidth(g.y), bulb = mix(0.45, vInfo.w < 0.7 ? smoothstep(0.42, 0.30, length(l)) : smoothstep(0.40, 0.32, abs(l.y)), smoothstep(0.7, 0.25, aw));
+    return mix(t, uC, 0.16) * vInfo.y * 3.0 * bulb + t * 0.05;
+  }
+  vec3 c = metal(n, v, t * 0.35, mix(t, uC, 0.7)) * 0.60 + t * 0.05 * max(dot(n, v), 0.0);
+  // Vents along the sides, a seam and screws round the face
+  float vent = smoothstep(0.25, 0.45, abs(fract(u.y / e.y * 7.0) - 0.5) * 2.0); c *= vFace.x > 0.5 ? 0.35 + 0.65 * vent : 1.0;
+  c += t * edges(0.004 * e.y / 0.15) * (0.45 + 0.8 * vInfo.y);
+  c += t * vInfo.y * 0.16 * max(-n.z, 0.0) * smoothstep(0.45, 1.0, max(q.x, q.y));
+  return c;
 }
 #endif

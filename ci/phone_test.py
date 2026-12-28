@@ -98,7 +98,7 @@ def settings():
     an ordinary user afterwards: root may not hand the app permission to read a file."""
     import json
     adb("root", check=False); time.sleep(5); adb("wait-for-device")
-    look = dict(scenes=["skull"], palette="clash", custom=[328966, 16734774, 3659222, 16777215], colorMode="BEAT", cutRate="NORMAL", blend="MEDIUM", variety=0.0, chaos=0.8, lights=0.7,
+    look = dict(scenes=["skull"], palette="clash", custom=[328966, 16734774, 3659222, 16777215], colorMode="BEAT", stay="M1", blend="MEDIUM", variety=0.0, chaos=0.8, lights=0.7,
                 contrast=0.75, fx=[0.65, 0.45, 0.5, 0.75, 0.5, 0.35], timecode=True, text="", textPlace="BACK", seed=3, shape="SQUARE", quality=720, fps=30, part="WHOLE", engine=2)
     xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map><string name=\"v2\">" + json.dumps(look).replace('"', "&quot;") + "</string></map>"
     open("look.xml", "w").write(xml)

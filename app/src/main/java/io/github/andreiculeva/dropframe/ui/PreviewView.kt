@@ -98,9 +98,11 @@ class PreviewView(context: Context) : GLSurfaceView(context), GLSurfaceView.Rend
         beat = 33.18f
         from.beats = 9.2f
         travel = 24.3f
+        from.road = travel
+        from.age = 0.5f
         kick = 0.45f; bass = 0.6f; mid = 0.55f; high = 0.4f; hat = 0.3f; energy = 0.8f
         glow = 0.4f
-        contrast = 0.75f
+        contrast = if (s.usual) 0.35f else 0.75f
         time = 15f
         Tint.linear(p.bg, from.colors, 0)
         Tint.linear(p.main, from.colors, 3)

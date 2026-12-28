@@ -25,7 +25,7 @@ vec3 scene(vec2 p) {
   float d = box(q, vec2(0.545, 0.455) - 0.03) - 0.03;
   vec3 c = vec3(0.0);
   float metal = smoothstep(px.x * many, 0.0, abs(d + 0.012) - 0.006);
-  c += mix(uB, uC, 0.6) * metal * (0.05 + 0.25 * heat) * (0.6 + 0.4 * q.y);
+  c += mix(uB, uC, 0.6) * metal * (0.20 + 0.25 * heat) * (0.6 + 0.4 * q.y);
   // Bulbs: five by four, or three big ones
   vec2 bulbs = uSeed.y < 0.7 ? vec2(5.0, 4.0) : vec2(3.0, 2.0);
   vec2 h = (q / vec2(1.02, 0.84) + 0.5) * bulbs, bi = floor(h), bq = (fract(h) - 0.5) * vec2(1.0, 0.84 * bulbs.x / (1.02 * bulbs.y));
@@ -33,7 +33,7 @@ vec3 scene(vec2 p) {
   float inner = dice(n, 3.0) < 0.5 ? 1.0 : step(0.35, hash(bi + id * 5.0 + floor(uBeat * 2.0)));
   float r = length(bq), hot = heat * inner;
   vec3 tint = mix(uA, uC, 0.22 + 0.60 * smoothstep(0.6, 1.5, hot) * smoothstep(0.34, 0.10, r));
-  c += in_ * (tint * (smoothstep(0.36, 0.20, r) * hot * 3.2 + 0.10 * hot * exp(-r * 4.0)) + mix(uB, uC, 0.5) * smoothstep(0.03, 0.0, abs(r - 0.38)) * (0.05 + 0.18 * heat));
+  c += in_ * (tint * (smoothstep(0.36, 0.20, r) * hot * 3.2 + 0.10 * hot * exp(-r * 4.0)) + mix(uB, uC, 0.5) * smoothstep(0.06, 0.0, abs(r - 0.38)) * (0.22 + 0.18 * heat) + mix(uA, uB, 0.35) * smoothstep(0.38, 0.0, length(bq - vec2(-0.08, 0.10))) * 0.16);   // even a dark bulb shines a little
   // Light in the haze: every lit panel throws a soft ball, stretched where the smoke is thick
   float smoke = 0.55 + 0.9 * fbm(p * 1.4 + vec2(uBeat * 0.05, -uBeat * 0.08));
   vec3 fog = vec3(0.0);

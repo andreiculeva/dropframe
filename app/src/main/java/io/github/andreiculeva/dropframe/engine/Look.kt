@@ -7,7 +7,7 @@ import kotlin.math.sin
 
 /** Where a scene comes from, which also says how it is treated. */
 enum class Breed {
-    /** A place built from solid objects, with a camera in it. Has a .solid file next to its .frag. */
+    /** A place built from solid objects, with a camera in it. */
     PLACE,
     /** Light and hard shapes on black. */
     GRAPHIC,
@@ -27,8 +27,8 @@ enum class Scene(
     val id: String, val calm: Float, val hard: Float, val low: Float, val mid: Float, val high: Float,
     val breed: Breed = Breed.OLDER, val mono: Float = 0f,
 ) {
-    CITY("city", 0.7f, 0.9f, 0.5f, 0.3f, 0.1f, Breed.PLACE, 0.1f),
-    STAGE("stage", 0.3f, 1.1f, 0.5f, 0.1f, 0.4f, Breed.PLACE),
+    CITY("city", 1.1f, 1.25f, 0.3f, 0.2f, 0.1f, Breed.PLACE),
+    STAGE("stage", 0.4f, 1.15f, 0.4f, 0.1f, 0.3f, Breed.PLACE),
     ROOM("room", 0.5f, 1f, 0.4f, 0.2f, 0.3f, Breed.GRAPHIC),
     LEDCUBE("ledcube", 0.5f, 1f, 0.5f, 0f, 0.5f, Breed.PLACE),
     HALL("hall", 0.7f, 1f, 0.5f, 0.2f, 0.2f, Breed.PLACE),
@@ -114,6 +114,8 @@ enum class Scene(
     BARS("bars", 0.04f, 0.7f, 0.3f, -0.2f, 0.7f);
 
     val usual get() = breed != Breed.OLDER
+    /** Built from blocks by a .solid file. The city is the one place with a model of its own. */
+    val blocks get() = breed == Breed.PLACE && this != CITY
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }
@@ -189,7 +191,17 @@ data class Palette(val id: String, val bg: Int, val main: Int, val second: Int, 
 }
 
 enum class ColorMode { FIXED, SWAP, DROPS, BEAT }
-enum class CutRate(val factor: Float) { SLOW(2f), NORMAL(1f), FAST(0.5f) }
+/**
+ * How long a scene stays before another one takes over. Inside that time it shows a new view of
+ * itself every [view] beats.
+ */
+enum class Stay(val seconds: Float, val view: Float) {
+    S15(15f, 16f), S30(30f, 16f), M1(60f, 32f), M2(120f, 32f), M4(240f, 32f);
+    companion object {
+        /** From a saved name. Older versions had a slow, a normal and a fast pace instead. */
+        fun of(name: String?, pace: String? = null): Stay = entries.firstOrNull { it.name == name } ?: when (pace) { "SLOW" -> M2; "FAST" -> S30; else -> M1 }
+    }
+}
 /** How long scenes take to turn into each other, in beats before and after the beat they meet on. */
 enum class Blend(val beats: Float) { SHORT(1f), MEDIUM(2.25f), LONG(4.5f) }
 enum class TextPlace { BACK, CORNER }
@@ -199,19 +211,19 @@ data class Look(
     val scenes: Set<Scene> = Scene.usual,
     val palette: Palette = Palette.mix,
     val colorMode: ColorMode = ColorMode.BEAT,
-    val cutRate: CutRate = CutRate.NORMAL,
+    val stay: Stay = Stay.M1,
     val blend: Blend = Blend.MEDIUM,
-    /** How often scenes get mirrored, framed, reprinted or fused with one another. */
+    /** How often scenes get mirrored or interrupted by another one, and how much is done to the older drawings. */
     val variety: Float = 0.7f,
     /** How hard and how often the beat tears at the whole picture. */
-    val chaos: Float = 0.6f,
+    val chaos: Float = 0.5f,
     /** Beams, lasers and lamps in front of the scenes. */
     val lights: Float = 0.5f,
     val contrast: Float = 0.35f,
-    val glitch: Float = 0.45f,
+    val glitch: Float = 0.35f,
     val smear: Float = 0.45f,
     val glow: Float = 0.5f,
-    val punch: Float = 0.75f,
+    val punch: Float = 0.5f,
     val flash: Float = 0.5f,
     val grain: Float = 0.2f,
     val timecode: Boolean = false,

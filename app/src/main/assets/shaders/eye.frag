@@ -54,8 +54,8 @@ vec3 look(vec2 p, float seed) {
   float o = max(p.y - up, dn - p.y);
   vec2 s = p * 34.0; float pores = noise(s) * 0.6 + noise(s * 2.3) * 0.4, big = fbm(p * 3.0 + seed);
   float crease = exp(-pow((p.y - up - 0.135 - 0.03 * p.x * p.x) * 22.0, 2.0)) * step(p.y, 9.0) + 0.5 * exp(-pow((dn - p.y - 0.11) * 18.0, 2.0));
-  float light = 0.17 * smoothstep(0.0, 0.12, o) * exp(-o * 2.6) + 0.012;
-  light *= (0.72 + 0.55 * pores) * (0.75 + 0.5 * big) * (1.0 - 0.75 * crease) * (0.7 + 0.5 * smoothstep(0.9, -0.6, p.x));
+  float light = 0.21 * smoothstep(0.0, 0.12, o) * exp(-o * 1.05) + 0.03;
+  light *= (0.45 + 1.05 * pores) * (0.75 + 0.5 * big) * (1.0 - 0.75 * crease) * (0.7 + 0.5 * smoothstep(0.9, -0.6, p.x));
   float ridge = exp(-o * 75.0) * 0.12 * (0.6 + 0.6 * noise(vec2(p.x * 30.0, 2.0)));                                                  // the wet edge of the lid
   vec3 skin = mix(uC, uA, 0.16) * (light + ridge);
   c = mix(skin, c, smoothstep(-px, px, lid));
@@ -78,7 +78,8 @@ vec3 look(vec2 p, float seed) {
 }
 
 vec3 scene(vec2 p) {
-  float f, n = pose(8.0, f), wide = uSeed.x < 0.72 ? mix(0.42, 0.92, hop(8.0, 9.0)) - 0.03 * uKick : 0.0;
+  float f, n = pose(8.0, f), wide = uSeed.x < 0.72 ? mix(0.40, 0.76, hop(8.0, 9.0)) - 0.03 * uKick : 0.0;
+  if (uRes.y > uRes.x) wide *= 0.66;   // a tall frame goes closer, so that it is not all skin
   vec3 c;
   if (wide > 0.0) {
     // Close, from any side, and now and then mirrored into something else
@@ -91,5 +92,5 @@ vec3 scene(vec2 p) {
     vec2 g = p * 1.15 / vec2(1.55, 0.80); float row = floor(g.y + 0.5); g.x += 0.5 * mod(row, 2.0); vec2 id = floor(g + 0.5);
     c = look((g - id) * vec2(1.55, 0.80) * 1.10, hash(id + 3.0));
   }
-  float v = dot(p, p); return uBg * 0.5 + c * (1.0 - 0.75 * smoothstep(0.3, 2.8, v)) * 1.35;
+  float v = dot(p, p); return uBg * 0.5 + c * (1.0 - 0.45 * smoothstep(0.4, 3.2, v)) * 1.35;
 }

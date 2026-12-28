@@ -7,11 +7,11 @@ import android.os.Looper
 import android.util.Log
 import io.github.andreiculeva.dropframe.engine.Blend
 import io.github.andreiculeva.dropframe.engine.ColorMode
-import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
 import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
+import io.github.andreiculeva.dropframe.engine.Stay
 import io.github.andreiculeva.dropframe.engine.TextPlace
 import io.github.andreiculeva.dropframe.media.AudioDecoder
 import io.github.andreiculeva.dropframe.media.Codec
@@ -203,7 +203,7 @@ internal fun Look.toJson(): JSONObject = JSONObject()
     .put("palette", palette.id)
     .put("custom", palette.json())
     .put("colorMode", colorMode.name)
-    .put("cutRate", cutRate.name)
+    .put("stay", stay.name)
     .put("blend", blend.name)
     .put("variety", variety.toDouble())
     .put("chaos", chaos.toDouble())
@@ -224,7 +224,7 @@ internal fun lookFrom(j: JSONObject): Look {
         scenes = scenes.ifEmpty { Scene.usual },
         palette = if (j.getString("palette") == Palette.CUSTOM) j.getJSONArray("custom").palette() else Palette.byId(j.getString("palette")) ?: Palette.mix,
         colorMode = ColorMode.valueOf(j.getString("colorMode")),
-        cutRate = CutRate.valueOf(j.getString("cutRate")),
+        stay = Stay.of(j.optString("stay"), j.optString("cutRate")),
         blend = Blend.valueOf(j.getString("blend")),
         variety = g("variety"), chaos = g("chaos"), lights = g("lights"), contrast = g("contrast"),
         glitch = f(0), smear = f(1), glow = f(2), punch = f(3), flash = f(4), grain = f(5),

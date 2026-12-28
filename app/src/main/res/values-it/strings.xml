@@ -25,10 +25,8 @@
     <string name="blend_quick">Rapide</string>
     <string name="blend_smooth">Fluide</string>
     <string name="blend_long">Molto lunghe</string>
-    <string name="pace">Cambi di scena</string>
-    <string name="pace_slow">Rari</string>
-    <string name="pace_normal">Normali</string>
-    <string name="pace_fast">Frequenti</string>
+    <string name="stay">Durata delle scene</string>
+    <string name="stay_hint">Una scena resta per circa questo tempo e intanto si mostra da altri punti di vista. I cambi cadono sempre a tempo.</string>
     <string name="palettes">Tavolozza</string>
     <string name="palette_custom">I tuoi colori</string>
     <string name="palette_redline">Redline</string>
@@ -210,7 +208,7 @@
     <string name="all_scenes">Usa tutte</string>
     <string name="scenes_on">%1$d scene su %2$d attive</string>
     <string name="variety">Varietà</string>
-    <string name="variety_hint">Quanto spesso le scene vengono specchiate e quanto spesso ne irrompe un’altra.</string>
+    <string name="variety_hint">Quanto spesso le scene vengono specchiate o interrotte da un’altra.</string>
     <string name="palette_mix">Tutte</string>
     <string name="channel_ready">Video pronto</string>
     <string name="track_ready">Brano pronto</string>

@@ -26,10 +26,13 @@
     <string name="blend_quick">Quick</string>
     <string name="blend_smooth">Smooth</string>
     <string name="blend_long">Very long</string>
-    <string name="pace">Scenes change</string>
-    <string name="pace_slow">Rarely</string>
-    <string name="pace_normal">Normal</string>
-    <string name="pace_fast">Often</string>
+    <string name="stay">Scenes stay for</string>
+    <string name="stay_hint">A scene stays for about this long and shows itself from other angles meanwhile. Changes always fall on the beat.</string>
+    <string name="stay_15" translatable="false">15 s</string>
+    <string name="stay_30" translatable="false">30 s</string>
+    <string name="stay_60" translatable="false">1 min</string>
+    <string name="stay_120" translatable="false">2 min</string>
+    <string name="stay_240" translatable="false">4 min</string>
     <string name="palettes">Palette</string>
     <string name="palette_custom">Your colors</string>
     <string name="palette_redline">Redline</string>
@@ -212,7 +215,7 @@
     <string name="all_scenes">Use all</string>
     <string name="scenes_on">%1$d of %2$d scenes on</string>
     <string name="variety">Variety</string>
-    <string name="variety_hint">How often scenes are mirrored, and how often another one drops in.</string>
+    <string name="variety_hint">How often scenes are mirrored or interrupted by another one.</string>
     <string name="palette_mix">All palettes</string>
     <string name="channel_ready">Video ready</string>
     <string name="track_ready">Track ready</string>

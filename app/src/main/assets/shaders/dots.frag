@@ -17,13 +17,13 @@ vec3 lamps(vec2 g, float cells, float t, float fade) {
   float v = field(c, t);
   float h = hash(id + 40.0);
   float spark = step(0.965 - 0.03 * uHat, hash(id + floor(uBeat * 4.0) * 7.0)) * uHat;
-  float size = 0.05 + 0.40 * clamp(v, 0.0, 1.0);
+  float size = 0.13 + 0.32 * clamp(v, 0.0, 1.0);
   float aa = clamp(fwidth(q.x) + fwidth(q.y), 0.02, 0.9);
   float d = uSeed.z < 0.6 ? length(f) : max(abs(f.x), abs(f.y));
   float m = smoothstep(size + aa * 0.5, size - aa * 0.5, d);
   vec3 col = mix(uA, uB, smoothstep(0.35, 0.75, noise(c * 0.8 + 9.0 * uSeed.xy + t * 0.1)));
   col = mix(col, uC, clamp(v - 0.75, 0.0, 1.0) + spark);
-  return col * m * (0.10 + 1.5 * v + 2.5 * spark) * fade;
+  return col * m * (0.26 + 1.5 * v + 2.5 * spark) * fade;
 }
 
 vec3 scene(vec2 p) {
@@ -39,7 +39,7 @@ vec3 scene(vec2 p) {
     float d = abs(q.y) + 0.06;
     float z = 0.9 / d;
     vec2 g = vec2(q.x * z, z + uTravel * 0.8);
-    float fade = exp(-z * 0.16) * smoothstep(0.02, 0.2, abs(q.y));
+    float fade = exp(-z * 0.13) * smoothstep(0.02, 0.2, abs(q.y));
     float wave = 0.5 + 0.5 * sin(z * 1.5 - uBeat * PI);
     vec2 cg = g * 3.0;
     vec2 id = floor(cg), f = fract(cg) - 0.5;
@@ -62,10 +62,10 @@ vec3 scene(vec2 p) {
     float v = exp(-pow(r - fract(uBeat) * 1.7, 2.0) * 18.0) * pulse(fract(uBeat), 1.0);
     float want = 0.22 + 0.3 * uMid;
     v += mix(step(hash(id + floor(uBeat) - 1.0), want), step(hash(id + floor(uBeat)), want), glide(fract(uBeat))) * 0.55;
-    float size = 0.08 + 0.36 * clamp(v, 0.0, 1.0);
+    float size = 0.16 + 0.28 * clamp(v, 0.0, 1.0);
     float aa = rings * 2.0 / min(uRes.x, uRes.y) * 1.5;
     float m = smoothstep(size + aa, size - aa, length(f));
-    col = mix(mix(uA, uB, hash(id + 3.0)), uC, clamp(v - 0.7, 0.0, 1.0)) * m * (0.12 + 1.8 * v);
+    col = mix(mix(uA, uB, hash(id + 3.0)), uC, clamp(v - 0.7, 0.0, 1.0)) * m * (0.26 + 1.8 * v);
   }
   return uBg + col;
 }

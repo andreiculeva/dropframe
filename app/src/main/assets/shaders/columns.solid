@@ -1,4 +1,4 @@
-#define COUNT 3072
+#define COUNT 4224
 // A floor of columns that dances: waves, rings and steps run through it and the tops light up.
 #ifdef VERT
 float lift(vec2 c, float kind) {
@@ -8,28 +8,31 @@ float lift(vec2 c, float kind) {
   if (kind < 0.75) return mix(hash(c + floor(uBeat) - 1.0), hash(c + floor(uBeat)), snap(fract(uBeat))) * exp(-r * 0.03);
   return smoothstep(0.0, 1.0, 1.0 - abs(mod(max(abs(c.x), abs(c.y)) - uBeat * 4.0, 8.0) - 4.0) * 0.40);
 }
+void camera(out vec3 eye, out vec3 to, out float roll, out float lens);
 void place(int id, out vec3 at, out vec3 size, out mat3 turn, out vec4 info) {
-  bool top = id >= 1536; int i = id % 1536; vec2 c = vec2(i % 48, i / 48) - vec2(23.5, 15.5); c.y *= 1.0;
-  float f, n = pose(8.0, f), h = mix(lift(c, dice(n - 1.0, 1.0)), lift(c, dice(n, 1.0)), snap(f * 0.6)), tall;
+  // The field moves with the camera and never ends. Far away the columns are larger, so it reaches the haze.
+  const int NX = 44, NZ = 48; bool top = id >= NX * NZ; int i = id % (NX * NZ); vec2 g = vec2(i % NX, i / NX) - vec2(float(NX) * 0.5 - 0.5, 5.0), drift = vec2(0.35, 1.0) * uTravel * 0.28;
+  const float GAP = 0.52; vec2 first = floor(drift / GAP), c = g + first; vec2 q = g * GAP - mod(drift, GAP);
+  float f, n = pose(8.0, f), h = mix(lift(c - first, dice(n - 1.0, 1.0)), lift(c - first, dice(n, 1.0)), snap(f * 0.6)); h = mix(h, hash(c + 40.0), 0.12);
   vec3 eye, to; float roll, lens; camera(eye, to, roll, lens);   // nothing grows into the camera
-  tall = 0.15 + 2.3 * h * (0.55 + 0.6 * uEnergy) * smoothstep(1.0, 4.6, length(c * 0.5 - eye.xz));
-  turn = mat3(1.0);
-  if (top) { at = vec3(c.x * 0.5, tall * 2.0 + 0.012, c.y * 0.5); size = vec3(0.150, 0.012, 0.150); } else { at = vec3(c.x * 0.5, tall, c.y * 0.5); size = vec3(0.205, tall, 0.205); }
-  info = vec4(top ? 1.0 : 0.0, h, hash(c + 40.0), length(c));
+  float tall = 0.15 + 2.1 * h * (0.55 + 0.6 * uEnergy) * smoothstep(0.7, 3.8, length(q - eye.xz)); turn = mat3(1.0);
+  if (top) { at = vec3(q.x, tall * 2.0 + 0.012, q.y); size = vec3(0.150, 0.012, 0.150); } else { at = vec3(q.x, tall, q.y); size = vec3(0.240, tall, 0.240); }
+  info = vec4(top ? 1.0 : 0.0, h, hash(c + 40.0), length(g));
 }
 void camera(out vec3 eye, out vec3 to, out float roll, out float lens) {
-  float a = uSeed.x * 6.28 + 0.04 * uTravel + (hop(8.0, 5.0) - 0.5) * 2.0, up = mix(2.6, 13.0, pow(hop(8.0, 6.0), 1.4));
-  eye = vec3(cos(a) * 7.5, up * 0.7 + 2.6, sin(a) * 5.5); to = vec3(0.0, 0.6, 0.0); roll = (hop(4.0, 7.0) - 0.5) * 0.5; lens = 1.3 + 0.2 * uKick;
+  // Always looking down the long side of the field, from just above the tops to high over them
+  float up = pow(hop(8.0, 6.0), 1.5), a = (hop(8.0, 5.0) - 0.5) * 0.7; eye = vec3((uSeed.x - 0.5) * 3.0, mix(3.3, 7.6, up), 0.0);
+  to = eye + vec3(sin(a) * 6.0, mix(-3.0, -7.5, up) - (uRes.y > uRes.x ? 1.6 : 0.0), cos(a) * 6.0); roll = (hop(4.0, 7.0) - 0.5) * 0.45; lens = 1.05 + 0.35 * hop(8.0, 8.0) + 0.15 * uKick;
 }
 #else
 vec3 surface(vec3 pos, vec3 n, vec3 eye, float far) {
   vec3 v = normalize(eye - pos); float h = vInfo.y; vec3 t = mix(uB, uA, smoothstep(0.25, 0.75, h));
-  float fog = exp(-max(far - 7.0, 0.0) * 0.075);
-  if (vInfo.x > 0.5) return mix(t, uC, smoothstep(0.65, 1.0, h) * 0.7) * (0.12 + 2.6 * h * h) * fog;
+  float fog = exp(-max(far - 6.0, 0.0) * 0.085);
+  if (vInfo.x > 0.5) return mix(t, uC, smoothstep(0.65, 1.0, h) * 0.7) * (0.12 + 2.6 * h * h) * fog + mix(uB, uA, 0.35) * (0.05 + 0.10 * uKick) * (1.0 - fog);
   float down = 2.0 * vSize.y - pos.y;
   vec3 c = metal(n, v, t * 0.4, uC * 0.6) * 0.5 + t * exp(-down * 1.6) * (0.10 + 0.9 * h * h);
   c += t * edges(0.007) * (0.10 + 0.8 * h * h);
   c += uA * exp(-pos.y * 2.2) * 0.05;
-  return mix(uB * 0.02, c, fog);
+  return mix(mix(uB, uA, 0.35) * (0.05 + 0.10 * uKick), c, fog);
 }
 #endif

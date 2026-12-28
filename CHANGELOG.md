@@ -4,10 +4,14 @@
 
 New visuals.
 
-- Twelve places built in 3D: club stage with moving lamps, city, crystal, wireframe, steel hall, canyon, machine tunnel, dancing columns, light cube, debris, turning steel and machines
+- The real Midtown Manhattan at night: 7,800 buildings from New York's own 3D model, with traffic, lit windows and flights down the avenues and over the roofs
+- Eleven more places built in 3D: club stage with moving lamps, crystal cave, wireframe, steel hall, canyon, machine tunnel, dancing columns, light cube, debris, turning steel and machines
 - Thirteen new pictures made of light: light room, neon tunnel, lamp wall, laser fans, neon frames, gates, star web, arrows, LED wall, radar, vanishing point, hard shapes and a realistic eye
 - A hologram version of the skull
-- One world stays on for a phrase or two and shows new views of itself, instead of a new scene every few bars
+- Every scene fills the whole frame, edge to edge
+- A setting for how long a scene stays, from 15 seconds to 4 minutes
+- Camera moves that last a whole view: zoom-outs, flights backwards, zoom-outs in steps on the beat
+- Hard effects on the kick are kept for drops and fills
 - Things hold a pose and snap to the next one on the beat
 - Deeper black and a glow that spreads the way light does in haze
 - Six new palettes, and new presets for 3D places and for the earlier drawings

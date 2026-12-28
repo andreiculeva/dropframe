@@ -45,11 +45,11 @@ import android.widget.TextView
 import io.github.andreiculeva.dropframe.engine.Blend
 import io.github.andreiculeva.dropframe.engine.Breed
 import io.github.andreiculeva.dropframe.engine.ColorMode
-import io.github.andreiculeva.dropframe.engine.CutRate
 import io.github.andreiculeva.dropframe.engine.Look
 import io.github.andreiculeva.dropframe.engine.Palette
 import io.github.andreiculeva.dropframe.engine.Rates
 import io.github.andreiculeva.dropframe.engine.Scene
+import io.github.andreiculeva.dropframe.engine.Stay
 import io.github.andreiculeva.dropframe.engine.SectionType
 import io.github.andreiculeva.dropframe.engine.TextPlace
 import io.github.andreiculeva.dropframe.engine.demoAnalysis
@@ -710,6 +710,12 @@ class MainActivity : Activity() {
             secondary(R.string.all_scenes) { pickScenes(Session.look.scenes + Scene.usual) }.apply { minHeight = dp(44); textSize = 14f },
         ), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
 
+        b.heading(R.string.stay)
+        b.choice(listOf(R.string.stay_15, R.string.stay_30, R.string.stay_60, R.string.stay_120, R.string.stay_240), Session.look.stay.ordinal) {
+            Session.setLook(Session.look.copy(stay = Stay.entries[it]))
+        }
+        b.addView(label(getString(R.string.stay_hint), 12.5f, Kit.regular, Kit.DIM), lp(MATCH, WRAP, l = dp(16), r = dp(16), t = dp(8)))
+
         b.heading(R.string.older)
         b.addView(rows(older), lp(MATCH, WRAP))
         val all = secondary(R.string.older_on) {
@@ -737,10 +743,6 @@ class MainActivity : Activity() {
         b.heading(R.string.transitions)
         b.choice(listOf(R.string.blend_quick, R.string.blend_smooth, R.string.blend_long), Session.look.blend.ordinal) {
             Session.setLook(Session.look.copy(blend = Blend.entries[it]))
-        }
-        b.heading(R.string.pace)
-        b.choice(listOf(R.string.pace_slow, R.string.pace_normal, R.string.pace_fast), Session.look.cutRate.ordinal) {
-            Session.setLook(Session.look.copy(cutRate = CutRate.entries[it]))
         }
     }
 
@@ -860,14 +862,14 @@ class MainActivity : Activity() {
             l.copy(scenes = setOf(Scene.BORE, Scene.TRENCH, Scene.GYRO, Scene.DEVICES, Scene.DEBRIS, Scene.HALL, Scene.CITY, Scene.COLUMNS, Scene.RADAR, Scene.LINES, Scene.SKULL), palette = named("signal"), colorMode = ColorMode.FIXED, glitch = 0.6f, glow = 0.35f)
         },
         R.string.preset_dream to { l ->
-            l.copy(scenes = setOf(Scene.LIQUID, Scene.AURORA, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, cutRate = CutRate.SLOW, colorMode = ColorMode.SWAP, chaos = 0.15f, lights = 0.3f, contrast = 0.4f, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
+            l.copy(scenes = setOf(Scene.LIQUID, Scene.AURORA, Scene.SMOKE, Scene.JELLY, Scene.OCEAN, Scene.RIBBONS, Scene.FLOWER, Scene.PLANET, Scene.ECLIPSE, Scene.MOTH, Scene.BLOBS, Scene.RAIN, Scene.SWARM, Scene.BALLOONS, Scene.TERRAIN), palette = named("ultraviolet"), blend = Blend.LONG, stay = Stay.M2, colorMode = ColorMode.SWAP, chaos = 0.15f, lights = 0.3f, contrast = 0.4f, glitch = 0.1f, smear = 0.55f, glow = 0.6f, punch = 0.35f, flash = 0.1f, grain = 0.2f)
         },
         R.string.preset_creepy to { l ->
             l.copy(scenes = setOf(Scene.SKULL, Scene.EYE, Scene.TRENCH, Scene.STROBE, Scene.LINES, Scene.CRAWLER, Scene.INKBLOT, Scene.ECLIPSE), palette = named("signal"), colorMode = ColorMode.FIXED, grain = 0.4f)
         },
         R.string.preset_mono to { l -> l.copy(scenes = Scene.usual, palette = named("mono"), colorMode = ColorMode.FIXED) },
         R.string.preset_broken to { l ->
-            l.copy(scenes = Scene.usual, variety = 1f, chaos = 1f, lights = 1f, contrast = 0.5f, colorMode = ColorMode.BEAT, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, cutRate = CutRate.FAST)
+            l.copy(scenes = Scene.usual, variety = 1f, chaos = 1f, lights = 1f, contrast = 0.5f, colorMode = ColorMode.BEAT, glitch = 1f, smear = 1f, glow = 0.5f, punch = 0.8f, grain = 0.7f, timecode = true, stay = Stay.S15)
         },
         R.string.preset_drawings to { l -> l.copy(scenes = older(), variety = 0.8f, chaos = 0.8f, lights = 0.7f, contrast = 0.75f, colorMode = ColorMode.BEAT, glitch = 0.65f, smear = 0.45f, grain = 0.35f) },
         R.string.preset_clean to { l -> l.copy(variety = 0.25f, chaos = 0f, lights = 0f, contrast = 0.35f, colorMode = ColorMode.SWAP, glitch = 0f, smear = 0f, flash = 0f, grain = 0f, glow = 0.45f, punch = 0.4f, timecode = false) },
